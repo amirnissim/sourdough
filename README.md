@@ -1,0 +1,50 @@
+# מחשבון מחמצת
+
+A small static site that plans a sourdough bake **backwards**: you choose when the bread goes into the oven, and it builds the whole schedule (starter wake-up feedings, final feeding, mixing, folds, shaping, fridge, bake) around your sleep and work hours.
+
+Live at **https://sourdough.amirnissim.com** (GitHub Pages). First version.
+
+## Run locally
+
+No build step. Any static server works:
+
+```sh
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+## Tests
+
+The scheduling and recipe logic is plain JavaScript with no DOM, tested with Node's built-in runner:
+
+```sh
+TZ=Asia/Jerusalem node --test tests/engine.test.mjs
+```
+
+## Where things are
+
+| File | What's in it |
+| --- | --- |
+| `index.html` | Page shell |
+| `css/style.css` | Styles. Clay & linen palette; the season toggle switches colors via `body[data-season]` |
+| `js/engine.js` | Recipe (baker's percentages), feeding ratios and times, backward scheduling, conflict check against the weekly routine, alternative suggestions |
+| `js/content.js` | **All Hebrew texts**: step explanations, help pages, first-version note, WhatsApp number and default message. Edit texts here |
+| `js/app.js` | Screens: wizard, plan, kitchen mode, recipe, help pages; share link, calendar export |
+| `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
+| `tests/engine.test.mjs` | Engine tests |
+| `CNAME` | Custom domain for GitHub Pages |
+
+## How the plan is built
+
+- Times come from the spec: one value per range (the middle) for each season. See `SEASONS` and `RATIO_HOURS` in `js/engine.js`.
+- The plan is anchored to the oven time and built backwards. The fridge window (6 hours up to 18–24, depending on whole-wheat share) and the final feeding ratio are the two flexible parts.
+- Hands-on steps are checked against sleep and work hours. Folds may slide ±15 minutes. If something clashes, the plan page offers the closest alternative (fridge time and/or feeding ratio).
+- Wake-up feedings: 1, 2 or 3, depending on how long the starter sat in the fridge.
+- The whole plan lives in the URL, so a shared link opens the same plan. The last plan is also kept in the browser.
+
+## Deploy (GitHub Pages)
+
+1. Push to `main`.
+2. Repo **Settings → Pages**: Source "Deploy from a branch", branch `main`, folder `/ (root)`.
+3. Custom domain `sourdough.amirnissim.com` (already in `CNAME`), then turn on **Enforce HTTPS** once the certificate is ready.
+4. DNS: `CNAME sourdough → amirnissim.github.io`.
