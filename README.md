@@ -34,7 +34,7 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 | `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
 | `tests/engine.test.mjs` | Engine tests |
 | `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |
-| `tools/` | `texts-export.mjs` builds the editing doc, `texts-import.mjs` brings edits back |
+| `tools/` | `texts-export.mjs` builds the editing doc, `texts-import.mjs` brings edits back, `texts-docsync.py` updates the doc when the site's texts change |
 | `js/version.js` | The version shown at the bottom of every page |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Add to home screen and offline support |
 | `CHANGELOG.md` | What changed in each version |
@@ -58,6 +58,8 @@ The texts are edited in a Google Doc, one table per screen (where it appears | t
 2. The writer edits in Suggesting mode. Amir accepts or rejects the suggestions.
 3. Import: save the doc's Google Docs API JSON (`documents.get`) to a file and run `node tools/texts-import.mjs doc.json --dry` to see the changes, then without `--dry` to write them. Rows whose `{placeholders}` changed are refused and listed; pending suggestions are ignored. `index.html` and the manifest are updated too.
 4. Bump the version (below), run the tests, commit.
+
+When the site's texts change in code (new screen, reworded label), bring the doc up to date in place, so the link stays the same: `node tools/texts-dump.mjs > texts.json`, then `python3 tools/texts-docsync.py content doc.json texts.json` (new words, new rows, new sections) and, after reading the doc again, `python3 tools/texts-docsync.py style doc.json texts.json` (colors, widths, direction). Each prints the arguments for one `update_doc` call. Rows with a pending suggestion are skipped.
 
 ## Versions
 
