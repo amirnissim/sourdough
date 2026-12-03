@@ -2,13 +2,14 @@ import * as E from './engine.js';
 import * as C from './content.js';
 import { buildIcs } from './ics.js';
 import { APP_VERSION } from './version.js';
+import { T, t as tx } from './texts.js';
 
 const app = document.getElementById('app');
 const STORE_KEY = 'sourdough:last';
 const ACTIVE_KEY = 'sourdough:active';
 const INSTALL_KEY = 'sourdough:install-dismissed';
 const SPEAK_KEY = 'sourdough:speak-auto';
-const DAY_LETTERS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
+const DAY_LETTERS = T['days.letters'].split(',').map((x) => x.trim());
 
 // ---------- icons (inline SVG, stroke only) ----------
 const svg = (paths, size, label, color = 'currentColor') =>
@@ -35,7 +36,7 @@ const ICON = {
 // ---------- photos ----------
 // A slot for an optional photo. Shows the image if images/<key>.jpg exists, otherwise a placeholder.
 function photo(key, label, cls = '') {
-  return `<figure class="photo missing ${cls}"><img src="${C.IMAGE_DIR}${key}.jpg" alt="${label}" loading="lazy" onload="this.parentNode.classList.remove('missing')"><figcaption>${ICON.camera()}<span>מקום לתמונה: ${label}</span></figcaption></figure>`;
+  return `<figure class="photo missing ${cls}"><img src="${C.IMAGE_DIR}${key}.jpg" alt="${label}" loading="lazy" onload="this.parentNode.classList.remove('missing')"><figcaption>${ICON.camera()}<span>${tx('app.photo', { label })}</span></figcaption></figure>`;
 }
 
 // ---------- state ----------
@@ -192,8 +193,11 @@ function extraQ() {
 
 function ovenPhrase(ms) {
   const d = E.fmtDay(ms);
-  return /^(היום|מחר)/.test(d) ? `${d}, ב-${E.fmtTime(ms)}` : `ב${d} ב-${E.fmtTime(ms)}`;
+  const near = d.startsWith(T['days.today']) || d.startsWith(T['days.tomorrow']);
+  return tx(near ? 'when.near' : 'when.far', { day: d, time: E.fmtTime(ms) });
 }
+
+const loavesLabel = (n) => (n === 1 ? T['loaves.one'] : tx('loaves.many', { n }));
 
 const shareUrl = (qs = q()) => `${location.origin}${location.pathname}#/plan?${qs}`;
 
@@ -230,13 +234,13 @@ const link = (r, extra = '') => `#/${r}?${q()}${extra}`;
 
 function seasonChip() {
   const w = st.season === 'winter';
-  return `<button type="button" class="seasonchip" data-act="seasonToggle" aria-label="עונה: ${w ? 'חורף' : 'קיץ'}. לחיצה מחליפה ל${w ? 'קיץ' : 'חורף'}">${w ? ICON.snow() : ICON.sun()}<span>${w ? 'חורף' : 'קיץ'}</span></button>`;
+  return `<button type="button" class="seasonchip" data-act="seasonToggle" aria-label="${tx('a11y.season', { now: T[w ? 'season.winter' : 'season.summer'], other: T[w ? 'season.summer' : 'season.winter'] })}">${w ? ICON.snow() : ICON.sun()}<span>${T[w ? 'season.winter' : 'season.summer']}</span></button>`;
 }
 
 function header({ title, back, season = false, badge = false }) {
   return `<header class="pagehead">
     ${back ? `<a class="back" href="${back.href}" data-act="goBack">→ ${back.label}</a>` : ''}
-    <div class="titlerow"><h1>${title}${badge ? ' <span class="badge">גרסה ראשונה</span>' : ''}</h1>${season ? seasonChip() : ''}</div>
+    <div class="titlerow"><h1>${title}${badge ? ` <span class="badge">${T['app.badge']}</span>` : ''}</h1>${season ? seasonChip() : ''}</div>
   </header>`;
 }
 
@@ -250,16 +254,16 @@ function guideLink(r, s, text, dark = false) {
 }
 
 function whatsappCard(withPlan = false) {
-  return `<a class="linkcard big" href="${C.whatsappLink(withPlan ? shareUrl() : '')}" target="_blank" rel="noopener">${ICON.chat()}<span>נתקעת או שיש שאלה? כתבו לי בוואטסאפ</span><span class="arrow">←</span></a>
+  return `<a class="linkcard big" href="${C.whatsappLink(withPlan ? shareUrl() : '')}" target="_blank" rel="noopener">${ICON.chat()}<span>${T['wa.button']}</span><span class="arrow">←</span></a>
   <p class="small muted center">${C.WHATSAPP_FALLBACK}</p>
   <p class="small muted center">${C.FIRST_VERSION_NOTE}</p>`;
 }
 
-function durLabel(ms) {
+function durLabel(ms, about = true) {
   const mins = Math.round(ms / E.MIN);
-  if (mins < 60) return `${mins} דק׳`;
+  if (mins < 60) return tx('time.minutes', { n: mins });
   const h = Math.round(mins / 30) / 2;
-  return `כ-${h} שע׳`;
+  return tx(about ? 'time.hoursAbout' : 'time.hoursShort', { n: h });
 }
 
 function isStandalone() {
@@ -269,15 +273,15 @@ function isStandalone() {
 function installCard() {
   if (isStandalone() || load(INSTALL_KEY)) return '';
   const action = installPrompt
-    ? `<button type="button" class="btn small" data-act="install">התקנה</button>`
-    : `<button type="button" class="btn outline small" data-act="installHelp" aria-expanded="${showInstallHelp}">איך מוסיפים?</button>`;
+    ? `<button type="button" class="btn small" data-act="install">${T['install.button']}</button>`
+    : `<button type="button" class="btn outline small" data-act="installHelp" aria-expanded="${showInstallHelp}">${T['install.how']}</button>`;
   return `<section class="card install">
     ${ICON.phone()}
     <div class="grow">
-      <div class="q">הוסיפו למסך הבית</div>
+      <div class="q">${T['install.title']}</div>
       <p class="small muted">${C.INSTALL_TEXT}</p>
       ${showInstallHelp ? `<p class="small">${C.INSTALL_IOS}</p><p class="small">${C.INSTALL_ANDROID}</p>` : ''}
-      <div class="row-btns">${action}<button type="button" class="linkbtn" data-act="installDismiss">לא עכשיו</button></div>
+      <div class="row-btns">${action}<button type="button" class="linkbtn" data-act="installDismiss">${T['install.dismiss']}</button></div>
     </div>
   </section>`;
 }
@@ -287,9 +291,9 @@ function tabbar() {
   const tabOf = { mine: 'mine', bake: 'mine', wizard: 'wizard', plan: isLocked() ? 'mine' : 'wizard', recipe: isLocked() ? 'mine' : 'wizard' };
   const cur = tabOf[route] || 'guides';
   const tabs = [
-    ['mine', 'הלחם שלי', ICON.bread, a ? `#/mine?${a.q}` : link('mine')],
-    ['wizard', 'אפייה חדשה', ICON.plus, link('wizard')],
-    ['guides', 'מדריכים', ICON.book, link('guides')],
+    ['mine', T['tabs.mine'], ICON.bread, a ? `#/mine?${a.q}` : link('mine')],
+    ['wizard', T['tabs.wizard'], ICON.plus, link('wizard')],
+    ['guides', T['tabs.guides'], ICON.book, link('guides')],
   ];
   return tabs.map(([k, label, icon, href]) => {
     const on = k === cur;
@@ -309,31 +313,31 @@ function viewMine() {
     const sm = a.summary || {};
     const later = i >= 0 ? steps.slice(i + 1).filter((s) => E.dayKey(s.at) === E.dayKey(next.at)).slice(0, 4) : [];
     body = `<section class="card active">
-      <div class="spread"><span class="label">אפייה פעילה</span><span class="small muted">${sm.n === 1 ? 'ככר אחת' : `${sm.n} ככרות`} · לתנור ${sm.oven ? ovenPhrase(sm.oven) : ''}</span></div>
+      <div class="spread"><span class="label">${T['mine.active']}</span><span class="small muted">${tx('mine.summary', { loaves: loavesLabel(sm.n), when: sm.oven ? ovenPhrase(sm.oven) : '' })}</span></div>
       ${next
-        ? `<div><div class="small muted">הצעד הבא</div><div class="big">${next.title}</div><div class="when">${E.fmtDay(next.at)}, ${E.fmtTime(next.at)}</div></div>`
-        : `<div class="big">כל הצעדים הושלמו</div>`}
-      <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות"><div style="width:${pct}%"></div></div>
-      ${next ? `<div class="small muted">צעד ${i + 1} מתוך ${steps.length}</div>` : ''}
-      <a class="btn" href="#/bake?${a.q}">המשך לאפות</a>
+        ? `<div><div class="small muted">${T['mine.next']}</div><div class="big">${next.title}</div><div class="when">${E.fmtDay(next.at)}, ${E.fmtTime(next.at)}</div></div>`
+        : `<div class="big">${T['mine.allDone']}</div>`}
+      <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${T['a11y.progress']}"><div style="width:${pct}%"></div></div>
+      ${next ? `<div class="small muted">${tx('common.stepOf', { i: i + 1, n: steps.length })}</div>` : ''}
+      <a class="btn" href="#/bake?${a.q}">${T['mine.continue']}</a>
     </section>
-    ${later.length ? `<div class="spread"><div class="q">מה עוד ${E.fmtDay(next.at).startsWith('היום') ? 'היום' : 'באותו יום'}</div><a href="#/plan?${a.q}">כל התוכנית ←</a></div>
-    <div class="card list">${later.map((s) => `<div class="row mini"><div class="time">${E.fmtTime(s.at)}</div><div class="body"><div class="title">${s.title}</div></div>${s.presence ? ICON.house('צריך להיות בבית') : ''}</div>`).join('')}</div>`
-      : `<a class="btn outline" href="#/plan?${a.q}">כל התוכנית</a>`}
+    ${later.length ? `<div class="spread"><div class="q">${T[E.fmtDay(next.at).startsWith(T['days.today']) ? 'mine.moreToday' : 'mine.moreSameDay']}</div><a href="#/plan?${a.q}">${T['mine.fullPlanLink']}</a></div>
+    <div class="card list">${later.map((s) => `<div class="row mini"><div class="time">${E.fmtTime(s.at)}</div><div class="body"><div class="title">${s.title}</div></div>${s.presence ? ICON.house(T['common.house']) : ''}</div>`).join('')}</div>`
+      : `<a class="btn outline" href="#/plan?${a.q}">${T['mine.fullPlan']}</a>`}
     <p class="small muted pad">${C.LOCKED_NOTE}</p>
     <div class="btns">
-      <button type="button" class="btn outline small" data-act="finishBake">סיימתי לאפות</button>
-      <button type="button" class="btn outline small" data-act="cancelBake">${confirmCancel ? 'לבטל? לחצו שוב' : 'ביטול אפייה'}</button>
+      <button type="button" class="btn outline small" data-act="finishBake">${T['mine.finish']}</button>
+      <button type="button" class="btn outline small" data-act="cancelBake">${T[confirmCancel ? 'mine.cancelConfirm' : 'mine.cancel']}</button>
     </div>`;
   } else {
     body = `<section class="card empty">
       ${ICON.bread('var(--accent)')}
       <p>${C.MINE_EMPTY}</p>
-      <a class="btn" href="${link('wizard')}">תכנון אפייה חדשה</a>
-      <a class="btn outline" href="${link('starter')}">אין לי מחמצת עדיין</a>
+      <a class="btn" href="${link('wizard')}">${T['mine.newBake']}</a>
+      <a class="btn outline" href="${link('starter')}">${T['mine.noStarter']}</a>
     </section>`;
   }
-  return `${header({ title: 'הלחם שלי', badge: true })}
+  return `${header({ title: T['mine.title'], badge: true })}
   ${body}
   ${installCard()}
   ${whatsappCard()}`;
@@ -344,30 +348,30 @@ const WSTEPS = 5;
 
 function wizardStep() {
   if (wstep === 0) {
-    return `<h2 class="qbig" id="wq">יש לך מחמצת?</h2>
-      <div class="choices" role="group" aria-labelledby="wq">${choice('has', 'yes', 'כן')}${choice('has', 'no', 'עוד לא')}</div>
+    return `<h2 class="qbig" id="wq">${T['wizard.q1']}</h2>
+      <div class="choices" role="group" aria-labelledby="wq">${choice('has', 'yes', T['wizard.yes'])}${choice('has', 'no', T['wizard.no'])}</div>
       ${st.has === 'yes'
-        ? `<div class="small" id="wq2">מתי האכלת אותה לאחרונה?</div><div class="choices three-col" role="group" aria-labelledby="wq2">${Object.entries(E.STARTER_AGE).map(([k, v]) => choice('age', k, v.label)).join('')}</div>
-           <p class="small muted">לפי זה נדע כמה האכלות היא צריכה כדי להתעורר.</p>`
-        : `<div class="info">קודם מכינים מחמצת. זה לוקח שבוע עד שבועיים, ואז חוזרים לכאן ומתכננים.</div>`}
-      ${guideLink('equipment', '', 'מה צריך כדי להתחיל?')}
-      ${guideLink('glossary', '', 'מילון מונחים למתחילים')}`;
+        ? `<div class="small" id="wq2">${T['wizard.ageQ']}</div><div class="choices three-col" role="group" aria-labelledby="wq2">${Object.entries(E.STARTER_AGE).map(([k, v]) => choice('age', k, v.label)).join('')}</div>
+           <p class="small muted">${T['wizard.ageNote']}</p>`
+        : `<div class="info">${T['wizard.noStarter']}</div>`}
+      ${guideLink('equipment', '', T['wizard.linkEquipment'])}
+      ${guideLink('glossary', '', T['wizard.linkGlossary'])}`;
   }
   if (wstep === 1) {
-    return `<h2 class="qbig">כמה ככרות?</h2>
+    return `<h2 class="qbig">${T['wizard.q2']}</h2>
       <div class="card"><div class="stepper">
-        <button type="button" data-act="loaves" data-val="1" aria-label="יותר ככרות">+</button>
+        <button type="button" data-act="loaves" data-val="1" aria-label="${T['a11y.moreLoaves']}">+</button>
         <div class="val" aria-live="polite">${st.n}</div>
-        <button type="button" data-act="loaves" data-val="-1" aria-label="פחות ככרות">−</button>
+        <button type="button" data-act="loaves" data-val="-1" aria-label="${T['a11y.fewerLoaves']}">−</button>
       </div></div>
-      <p class="small muted">מומלץ להתחיל ב-2. עד 4, וכולן נאפות במקביל.</p>
+      <p class="small muted">${T['wizard.loavesNote']}</p>
       <p class="small muted">${C.MULTIPLY_NOTE}</p>`;
   }
   if (wstep === 2) {
-    return `<h2 class="qbig" id="wq">איזה קמח יש לך?</h2>
-      <div class="choices one" role="group" aria-labelledby="wq">${choice('flour', 'strong', 'קמח חזק', 'מניטובה, קמח פיצה, קמח לחם')}${choice('flour', 'regular', 'קמח רגיל', 'קמח לבן מהבית')}</div>
-      <p class="small muted">בשני הקמחים מתחילים ב-70% מים. במתכון אפשר לעלות בהדרגה.</p>
-      ${guideLink('water', '', 'למה מתחילים ב-70% מים?')}`;
+    return `<h2 class="qbig" id="wq">${T['wizard.q3']}</h2>
+      <div class="choices one" role="group" aria-labelledby="wq">${choice('flour', 'strong', T['wizard.strong'], T['wizard.strongSub'])}${choice('flour', 'regular', T['wizard.regular'], T['wizard.regularSub'])}</div>
+      <p class="small muted">${T['wizard.flourNote']}</p>
+      ${guideLink('water', '', T['wizard.linkWater'])}`;
   }
   if (wstep === 3) {
     const res = E.plan(toOpts(st));
@@ -376,36 +380,36 @@ function wizardStep() {
     const days = [];
     for (let i = 0; i < 8; i++) {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-      const name = i === 0 ? 'היום' : i === 1 ? 'מחר' : E.DAY_NAMES[d.getDay()];
+      const name = i === 0 ? T['days.today'] : i === 1 ? T['days.tomorrow'] : E.DAY_NAMES[d.getDay()];
       days.push(choice('day', isoDay(d), name, `${d.getDate()}.${d.getMonth() + 1}`));
     }
     if (!days.some((x) => x.includes(`data-val="${st.day}"`))) {
       const d = parseDay(st.day);
       days.push(choice('day', st.day, E.DAY_NAMES[d.getDay()], `${d.getDate()}.${d.getMonth() + 1}`));
     }
-    return `<h2 class="qbig" id="wq">מתי הלחם נכנס לתנור?</h2>
-      <p class="small muted">התוכנית נבנית אחורה מהרגע הזה, עד הוצאת המחמצת מהמקרר.</p>
+    return `<h2 class="qbig" id="wq">${T['wizard.q4']}</h2>
+      <p class="small muted">${T['wizard.timeNote']}</p>
       <div class="choices days" role="group" aria-labelledby="wq">${days.join('')}</div>
       <div class="card"><div class="stepper">
-        <button type="button" data-act="time" data-val="30" aria-label="חצי שעה מאוחר יותר">+</button>
+        <button type="button" data-act="time" data-val="30" aria-label="${T['a11y.later']}">+</button>
         <div class="val">${st.time}</div>
-        <button type="button" data-act="time" data-val="-30" aria-label="חצי שעה מוקדם יותר">−</button>
+        <button type="button" data-act="time" data-val="-30" aria-label="${T['a11y.earlier']}">−</button>
       </div>
-      <div class="choices three-col" role="group" aria-label="שעות מהירות">${choice('time', '08:00', 'בוקר', '08:00')}${choice('time', '13:00', 'צהריים', '13:00')}${choice('time', '19:00', 'ערב', '19:00')}</div></div>
-      ${res.tooSoon ? `<div class="note"><b>זה קרוב מדי</b><span>המחמצת צריכה זמן. הכי מוקדם אפשר להכניס לתנור ${ovenPhrase(res.earliest.getTime())}.</span><button type="button" class="btn" data-act="earliest">קח את הזמן הזה</button></div>` : ''}
-      ${guideLink('how', '', 'איך התכנון עובד?')}`;
+      <div class="choices three-col" role="group" aria-label="${T['a11y.quickTimes']}">${choice('time', '08:00', T['wizard.morning'], '08:00')}${choice('time', '13:00', T['wizard.noon'], '13:00')}${choice('time', '19:00', T['wizard.evening'], '19:00')}</div></div>
+      ${res.tooSoon ? `<div class="note"><b>${T['wizard.tooSoonTitle']}</b><span>${tx('wizard.tooSoonText', { when: ovenPhrase(res.earliest.getTime()) })}</span><button type="button" class="btn" data-act="earliest">${T['common.takeTime']}</button></div>` : ''}
+      ${guideLink('how', '', T['wizard.linkHow'])}`;
   }
-  return `<h2 class="qbig" id="wq">הלוז שלך</h2>
-    <p class="small muted">ככה נדע מתי אתה בבית, ונסדר את הצעדים סביב זה.</p>
+  return `<h2 class="qbig" id="wq">${T['wizard.q5']}</h2>
+    <p class="small muted">${T['wizard.scheduleNote']}</p>
     <div class="choices three-col" role="group" aria-labelledby="wq">${Object.entries(E.PRESETS).map(([k, v]) => `<button type="button" class="choice" data-act="preset" data-val="${k}" aria-pressed="${st.preset === k}">${v.label}</button>`).join('')}</div>
     <div class="card">
-      <div class="field"><span>שינה</span><span><input id="ss" type="time" aria-label="תחילת שינה" data-key="ss" value="${st.ss}"> עד <input id="se" type="time" aria-label="סוף שינה" data-key="se" value="${st.se}"></span></div>
-      <label class="check"><input type="checkbox" data-key="w" ${st.w ? 'checked' : ''}> אני בעבודה מחוץ לבית</label>
+      <div class="field"><span>${T['wizard.sleep']}</span><span><input id="ss" type="time" aria-label="${T['a11y.sleepStart']}" data-key="ss" value="${st.ss}"> ${T['wizard.until']} <input id="se" type="time" aria-label="${T['a11y.sleepEnd']}" data-key="se" value="${st.se}"></span></div>
+      <label class="check"><input type="checkbox" data-key="w" ${st.w ? 'checked' : ''}> ${T['wizard.workCheck']}</label>
       ${st.w ? `
-        <div class="daychips" role="group" aria-label="ימי עבודה">${DAY_LETTERS.map((l, i) => `<button type="button" data-act="wd" data-val="${i}" aria-pressed="${st.wd.includes(i)}" aria-label="יום ${E.DAY_NAMES[i]}">${l}</button>`).join('')}</div>
-        <div class="field"><span>שעות עבודה</span><span><input id="ws" type="time" aria-label="תחילת עבודה" data-key="ws" value="${st.ws}"> עד <input id="we" type="time" aria-label="סוף עבודה" data-key="we" value="${st.we}"></span></div>` : ''}
+        <div class="daychips" role="group" aria-label="${T['a11y.workDays']}">${DAY_LETTERS.map((l, i) => `<button type="button" data-act="wd" data-val="${i}" aria-pressed="${st.wd.includes(i)}" aria-label="${tx('a11y.day', { name: E.DAY_NAMES[i] })}">${l}</button>`).join('')}</div>
+        <div class="field"><span>${T['wizard.workHours']}</span><span><input id="ws" type="time" aria-label="${T['a11y.workStart']}" data-key="ws" value="${st.ws}"> ${T['wizard.until']} <input id="we" type="time" aria-label="${T['a11y.workEnd']}" data-key="we" value="${st.we}"></span></div>` : ''}
     </div>
-    <p class="small muted">איך אופים, בסיר או בתבנית, בוחרים בתוכנית, בצעד התנור.</p>`;
+    <p class="small muted">${T['wizard.methodNote']}</p>`;
 }
 
 function viewWizard() {
@@ -413,15 +417,15 @@ function viewWizard() {
   const last = wstep === WSTEPS - 1;
   const noStarter = wstep === 0 && st.has === 'no';
   const nextBtn = noStarter
-    ? `<a class="btn" href="${link('starter')}">למדריך מחמצת מאפס</a>`
+    ? `<a class="btn" href="${link('starter')}">${T['wizard.toStarter']}</a>`
     : last
-      ? `<a class="btn" href="${link('plan')}">תכנן לי את הלחם</a>`
-      : `<button type="button" class="btn" data-act="wnext">הבא ←</button>`;
-  return `${header({ title: 'אפייה חדשה', season: true })}
-  <div class="progress"><div class="segs" aria-hidden="true">${segs}</div><div class="small muted">שאלה ${wstep + 1} מתוך ${WSTEPS}</div></div>
+      ? `<a class="btn" href="${link('plan')}">${T['wizard.plan']}</a>`
+      : `<button type="button" class="btn" data-act="wnext">${T['nav.next']}</button>`;
+  return `${header({ title: T['wizard.title'], season: true })}
+  <div class="progress"><div class="segs" aria-hidden="true">${segs}</div><div class="small muted">${tx('wizard.progress', { i: wstep + 1, n: WSTEPS })}</div></div>
   ${wizardStep()}
   <div class="actionbar"><div class="inner">
-    <button type="button" class="btn outline" data-act="wback" ${wstep === 0 ? 'aria-disabled="true"' : ''}>→ הקודם</button>
+    <button type="button" class="btn outline" data-act="wback" ${wstep === 0 ? 'aria-disabled="true"' : ''}>${T['nav.back']}</button>
     ${nextBtn}
   </div></div>`;
 }
@@ -431,34 +435,34 @@ function stepRow(s, { locked }) {
   const time = E.fmtTime(s.at);
   if (s.type === 'wait') {
     const text = C.WAIT_TEXT[s.id.replace(/\d+$/, '')] || '';
-    return `<div class="row wait"><div class="time">${durLabel(s.until - s.at)}</div>${ICON.hourglass('הלחם עובד לבד')}<div class="body"><div>${s.title}</div><div class="small">${text}</div></div></div>`;
+    return `<div class="row wait"><div class="time">${durLabel(s.until - s.at)}</div>${ICON.hourglass(T['common.alone'])}<div class="body"><div>${s.title}</div><div class="small">${text}</div></div></div>`;
   }
   const t = C.STEP_TEXT[s.type] || {};
   const cls = s.conflict ? 'conflict' : s.type === 'eat' ? 'eat' : '';
-  const icon = s.presence ? ICON.house('צריך להיות בבית', s.conflict ? 'var(--warn-fg)' : undefined) : '';
-  const conflictLine = s.conflict ? `<div class="detail">נופל ב${C.CONFLICT_KIND[s.conflict]}</div>` : '';
-  const nudged = s.nudged ? `<div class="detail small">הוזז ב-${Math.abs(s.nudged)} דקות כדי להתאים ללוז</div>` : '';
+  const icon = s.presence ? ICON.house(T['common.house'], s.conflict ? 'var(--warn-fg)' : undefined) : '';
+  const conflictLine = s.conflict ? `<div class="detail">${tx('plan.fallsIn', { when: C.CONFLICT_KIND[s.conflict] })}</div>` : '';
+  const nudged = s.nudged ? `<div class="detail small">${tx('plan.nudged', { n: Math.abs(s.nudged) })}</div>` : '';
   const isBake = s.type === 'bake';
   const ph = isBake ? C.BAKE_PHOTO[st.method] : C.STEP_PHOTO[s.type];
   const g = C.STEP_GUIDE[s.type];
   const mixing = s.type === 'autolyse'
-    ? `${locked ? '' : `<div class="small muted" id="mxq">איך מערבבים?</div><div class="choices" role="group" aria-labelledby="mxq">${Object.entries(C.MIX).map(([k, v]) => `<button type="button" class="choice" data-act="mix" data-val="${k}" aria-pressed="${st.mx === k}">${v.label}</button>`).join('')}</div>`}<div>${C.MIX[st.mx].text}</div>`
+    ? `${locked ? '' : `<div class="small muted" id="mxq">${T['plan.mixQ']}</div><div class="choices" role="group" aria-labelledby="mxq">${Object.entries(C.MIX).map(([k, v]) => `<button type="button" class="choice" data-act="mix" data-val="${k}" aria-pressed="${st.mx === k}">${v.label}</button>`).join('')}</div>`}<div>${C.MIX[st.mx].text}</div>`
     : '';
   const ratioLine = s.ratio ? `<div class="small muted">${C.ratioExplain(s.ratio)}</div>` : '';
   const methods = isBake
     ? (locked
-      ? `<div class="small muted">אופים ב${E.METHODS[st.method].label}</div>`
-      : `<div class="small muted" id="mq">איך אתה אופה?</div><div class="choices three-col" role="group" aria-labelledby="mq">${Object.entries(E.METHODS).map(([k, v]) => `<button type="button" class="choice" data-act="method" data-val="${k}" aria-pressed="${st.method === k}">${v.label}</button>`).join('')}</div>`)
+      ? `<div class="small muted">${tx('plan.bakingIn', { method: E.METHODS[st.method].label })}</div>`
+      : `<div class="small muted" id="mq">${T['plan.methodQ']}</div><div class="choices three-col" role="group" aria-labelledby="mq">${Object.entries(E.METHODS).map(([k, v]) => `<button type="button" class="choice" data-act="method" data-val="${k}" aria-pressed="${st.method === k}">${v.label}</button>`).join('')}</div>`)
     : '';
   return `<details class="step" ${isBake ? 'open' : ''}><summary><div class="row ${cls}">
       <div class="time">${time}</div>
-      <div class="body"><div class="title">${s.title}</div>${s.detail && !isBake ? `<div class="detail">${s.detail}</div>` : ''}${conflictLine}${nudged}${isBake ? '' : '<span class="whyhint">למה? ואיך יודעים?</span>'}</div>
+      <div class="body"><div class="title">${s.title}</div>${s.detail && !isBake ? `<div class="detail">${s.detail}</div>` : ''}${conflictLine}${nudged}${isBake ? '' : `<span class="whyhint">${T['plan.whyHint']}</span>`}</div>
       ${icon}</div></summary>
     <div class="more">
       ${methods}${mixing}${ratioLine}
       ${isBake && s.detail ? `<div>${s.detail}</div>` : ''}
       ${ph ? photo(ph[0], ph[1]) : ''}
-      ${t.why ? `<div><b>למה:</b> ${t.why}</div>` : ''}${t.signs ? `<div><b>איך יודעים:</b> ${t.signs}</div>` : ''}
+      ${t.why ? `<div><b>${T['plan.why']}</b> ${t.why}</div>` : ''}${t.signs ? `<div><b>${T['plan.signs']}</b> ${t.signs}</div>` : ''}
       ${g ? guideLink(g[0], g[1], g[2]) : ''}
     </div>
   </details>`;
@@ -466,10 +470,10 @@ function stepRow(s, { locked }) {
 
 function describeAlt(cur, alt) {
   const parts = [];
-  if (alt.choice.fridge !== cur.fridge) parts.push(`להשאיר את הבצק ${E.fmtHours(alt.choice.fridge)} במקרר במקום ${E.fmtHours(cur.fridge)}`);
-  if (alt.choice.finalRatio !== cur.finalRatio) parts.push(`להאכיל בהאכלה הסופית ביחס ${E.ratioLabel(alt.choice.finalRatio)}`);
-  const end = alt.conflicts ? (alt.conflicts === 1 ? 'נשאר צעד אחד שמתנגש.' : `נשארים ${alt.conflicts} צעדים שמתנגשים.`) : 'ככה הכול מסתדר.';
-  return `אפשר ${parts.join(', ו')}. ${end}`;
+  if (alt.choice.fridge !== cur.fridge) parts.push(tx('plan.altFridge', { new: E.fmtHours(alt.choice.fridge), old: E.fmtHours(cur.fridge) }));
+  if (alt.choice.finalRatio !== cur.finalRatio) parts.push(tx('plan.altRatio', { ratio: E.ratioLabel(alt.choice.finalRatio) }));
+  const end = alt.conflicts ? (alt.conflicts === 1 ? T['plan.altOneLeft'] : tx('plan.altManyLeft', { n: alt.conflicts })) : T['plan.altAllGood'];
+  return tx('plan.altSentence', { parts: parts.join(T['plan.altAnd']), end });
 }
 
 function viewPlan() {
@@ -485,19 +489,19 @@ function viewPlan() {
     lastEarliest = res.earliest || null;
   }
   const oven = locked?.summary?.oven ?? opts.ovenTime.getTime();
-  const summary = `${st.n === 1 ? 'ככר אחת' : `${st.n} ככרות`} · ${E.FLOURS[st.flour].label} · ${st.wl}% מים · לתנור ${ovenPhrase(oven)}`;
+  const summary = tx('plan.summary', { loaves: loavesLabel(st.n), flour: E.FLOURS[st.flour].label, water: st.wl, when: ovenPhrase(oven) });
 
   let banner = '';
   if (locked) {
     banner = `<div class="info">${C.LOCKED_NOTE}</div>`;
   } else if (res.tooSoon) {
-    banner = `<div class="note"><b>התוכנית הייתה צריכה להתחיל כבר</b><span>הכי מוקדם אפשר להכניס לתנור ${ovenPhrase(res.earliest.getTime())}.</span><button type="button" class="btn" data-act="earliest">קח את הזמן הזה</button></div>`;
+    banner = `<div class="note"><b>${T['plan.tooLateTitle']}</b><span>${tx('plan.tooLateText', { when: ovenPhrase(res.earliest.getTime()) })}</span><button type="button" class="btn" data-act="earliest">${T['common.takeTime']}</button></div>`;
   } else if (res.conflicts.length) {
     const n = res.conflicts.length;
-    const head = n === 1 ? 'צעד אחד נופל בזמן שאתה לא זמין' : `${n} צעדים נופלים בזמן שאתה לא זמין`;
+    const head = n === 1 ? T['plan.conflictOne'] : tx('plan.conflictMany', { n });
     banner = res.alternative
-      ? `<div class="note"><b>${head}</b><span>${describeAlt(res.choice, res.alternative)}</span><button type="button" class="btn" data-act="applyAlt">החל את ההצעה</button></div>`
-      : `<div class="note"><b>${head}</b><span>לא מצאתי סידור שמסתדר לגמרי. אפשר לבחור שעת אפייה אחרת או לשנות את הלוז.</span><button type="button" class="btn" data-act="editPlan">שינוי פרטים</button></div>`;
+      ? `<div class="note"><b>${head}</b><span>${describeAlt(res.choice, res.alternative)}</span><button type="button" class="btn" data-act="applyAlt">${T['plan.applyAlt']}</button></div>`
+      : `<div class="note"><b>${head}</b><span>${T['plan.noAlt']}</span><button type="button" class="btn" data-act="editPlan">${T['plan.edit']}</button></div>`;
   }
 
   const groups = [];
@@ -509,49 +513,49 @@ function viewPlan() {
   }
   const timeline = groups.map((g, gi) => {
     const n = g.steps.filter((s) => s.presence).length;
-    return `<details class="day" ${gi === 0 ? 'open' : ''}><summary><span class="daylabel">${g.label}</span><span class="small muted">${n === 1 ? 'צעד אחד' : `${n} צעדים`}</span>${ICON.chevron()}</summary>
+    return `<details class="day" ${gi === 0 ? 'open' : ''}><summary><span class="daylabel">${g.label}</span><span class="small muted">${n === 1 ? T['plan.stepsOne'] : tx('plan.stepsMany', { n })}</span>${ICON.chevron()}</summary>
       <div class="card list">${g.steps.map((s) => stepRow(s, { locked: !!locked })).join('')}</div></details>`;
   }).join('');
 
   let tune = '';
   if (!locked) {
     const ratios = E.ratiosFor(st.season);
-    tune = `<details class="card tune"><summary><span class="q">כוונון מתקדם</span>${ICON.chevron()}</summary>
-    <div class="small muted">זמן במקרר (אפשר בין ${E.fmtHours(res.fridgeMin)} ל-${E.fmtHours(res.fridgeMax)})</div>
+    tune = `<details class="card tune"><summary><span class="q">${T['plan.tune']}</span>${ICON.chevron()}</summary>
+    <div class="small muted">${tx('plan.fridgeRange', { min: E.fmtHours(res.fridgeMin), max: E.fmtHours(res.fridgeMax) })}</div>
     <div class="stepper">
-      <button type="button" data-act="fridge" data-val="30" aria-label="חצי שעה יותר במקרר">+</button>
+      <button type="button" data-act="fridge" data-val="30" aria-label="${T['a11y.moreFridge']}">+</button>
       <div class="val">${E.fmtHours(res.choice.fridge)}</div>
-      <button type="button" data-act="fridge" data-val="-30" aria-label="חצי שעה פחות במקרר">−</button>
+      <button type="button" data-act="fridge" data-val="-30" aria-label="${T['a11y.lessFridge']}">−</button>
     </div>
     <div class="small muted">${C.FRIDGE_NOTE}</div>
-    <div class="small muted" id="rt">יחס בהאכלה הסופית: יחס גבוה יותר נותן למחמצת יותר זמן</div>
-    <div class="choices" role="group" aria-labelledby="rt">${ratios.map((r) => `<button type="button" class="choice" data-act="ratio" data-val="${r}" aria-pressed="${res.choice.finalRatio === r}">${E.ratioLabel(r)}<span class="sub">${E.RATIO_RANGES[st.season][r]} שע׳</span></button>`).join('')}</div>
+    <div class="small muted" id="rt">${T['plan.ratioQ']}</div>
+    <div class="choices" role="group" aria-labelledby="rt">${ratios.map((r) => `<button type="button" class="choice" data-act="ratio" data-val="${r}" aria-pressed="${res.choice.finalRatio === r}">${E.ratioLabel(r)}<span class="sub">${tx('plan.ratioHours', { range: E.RATIO_RANGES[st.season][r] })}</span></button>`).join('')}</div>
   </details>`;
   }
 
   const other = getActive();
   const main = locked
-    ? `<a class="btn" href="#/bake?${q()}">המשך לאפות</a>`
-    : `<button type="button" class="btn" data-act="start">מתחילים לאפות</button>`;
-  return `${header({ title: 'התוכנית שלך', back: locked ? { href: `#/mine?${locked.q}`, label: 'הלחם שלי' } : { href: link('wizard'), label: 'שינוי פרטים' }, season: !locked })}
+    ? `<a class="btn" href="#/bake?${q()}">${T['mine.continue']}</a>`
+    : `<button type="button" class="btn" data-act="start">${T['plan.start']}</button>`;
+  return `${header({ title: T['plan.title'], back: locked ? { href: `#/mine?${locked.q}`, label: T['mine.title'] } : { href: link('wizard'), label: T['plan.edit'] }, season: !locked })}
   <div class="pgrid">
   <div class="p-side">
   <p class="summary">${summary}</p>
-  <a class="linkcard" href="${link('recipe')}">${ICON.book('var(--accent)', 20)}<span>המתכון והכמויות</span><span class="arrow">←</span></a>
+  <a class="linkcard" href="${link('recipe')}">${ICON.book('var(--accent)', 20)}<span>${T['plan.recipeLink']}</span><span class="arrow">←</span></a>
   ${banner}
-  <div class="legend"><span>${ICON.house()} צריך להיות בבית</span><span>${ICON.hourglass()} הלחם עובד לבד</span></div>
+  <div class="legend"><span>${ICON.house()} ${T['common.house']}</span><span>${ICON.hourglass()} ${T['common.alone']}</span></div>
   </div>
   <div class="p-main">${timeline}</div>
   <div class="p-tune">${tune}</div>
   </div>
-  ${!locked ? `<p class="small muted center">${other ? 'האפייה הפעילה הקודמת תוחלף בזו. ' : ''}כשמתחילים לאפות, הזמנים ננעלים ואפשר לחזור לאותו צעד בכל רגע.</p>` : ''}
+  ${!locked ? `<p class="small muted center">${other ? `${T['plan.replaceNote']} ` : ''}${T['plan.startNote']}</p>` : ''}
   <div class="actionbar"><div class="inner">
-    <button type="button" class="btn outline" data-act="shareMenu" aria-expanded="${showShare}">שיתוף ויומן</button>
+    <button type="button" class="btn outline" data-act="shareMenu" aria-expanded="${showShare}">${T['plan.shareMenu']}</button>
     ${main}
   </div>
   ${showShare ? `<div class="sharemenu">
-    <button type="button" class="btn outline" data-act="ics">${ICON.calendar()} הוספה ליומן</button>
-    <button type="button" class="btn outline" data-act="share">${ICON.share()} שליחת קישור</button>
+    <button type="button" class="btn outline" data-act="ics">${ICON.calendar()} ${T['plan.ics']}</button>
+    <button type="button" class="btn outline" data-act="share">${ICON.share()} ${T['plan.share']}</button>
   </div>` : ''}</div>`;
 }
 
@@ -560,20 +564,20 @@ function viewBake() {
   // Baking mode always shows the active bake. Opening it without one starts (and locks) the current plan.
   const a = getActive() || startBake();
   const sm = a.summary || {};
-  const top = (label) => `<div class="top"><a class="back exit" href="#/mine?${a.q}">${ICON.close()} יציאה</a><span class="meta">${label}</span></div>`;
+  const top = (label) => `<div class="top"><a class="back exit" href="#/mine?${a.q}">${ICON.close()} ${T['bake.exit']}</a><span class="meta">${label}</span></div>`;
   const steps = a.steps.filter((s) => s.presence || s.type === 'eat');
   const i = steps.findIndex((s) => !a.done.includes(s.id));
   if (i === -1) {
     const next = E.nextWaterLevel(sm.flour || st.flour, sm.wl || st.wl);
     return `<div class="k">${top('')}
-      <h1>בתיאבון!</h1>
-      <p class="detail">סיימת את כל הצעדים. כל לחם מלמד משהו, והבא יהיה עוד יותר טוב.</p>
-      ${next ? `<div class="box"><small>בפעם הבאה</small>יצא טוב? אפשר לנסות ${next}% מים. <button type="button" class="ghost small" data-act="nextWater" data-val="${next}">כן, בפעם הבאה ${next}%</button></div>` : ''}
+      <h1>${T['bake.done']}</h1>
+      <p class="detail">${T['bake.doneText']}</p>
+      ${next ? `<div class="box"><small>${T['bake.nextTime']}</small>${tx('bake.nextWater', { n: next })} <button type="button" class="ghost small" data-act="nextWater" data-val="${next}">${tx('bake.nextWaterBtn', { n: next })}</button></div>` : ''}
       <div class="bottom">
-        <a class="ghost center-link" href="${C.whatsappLink(shareUrl(a.q))}" target="_blank" rel="noopener">ספרו לי איך יצא</a>
+        <a class="ghost center-link" href="${C.whatsappLink(shareUrl(a.q))}" target="_blank" rel="noopener">${T['bake.tellMe']}</a>
         <div class="row2">
-          <button type="button" class="ghost" data-act="back">→ הקודם</button>
-          <button type="button" class="done" data-act="finishBake">סיימתי לאפות</button>
+          <button type="button" class="ghost" data-act="back">${T['nav.back']}</button>
+          <button type="button" class="done" data-act="finishBake">${T['mine.finish']}</button>
         </div>
       </div></div>`;
   }
@@ -584,8 +588,8 @@ function viewBake() {
   const pct = Math.round((i / steps.length) * 100);
   const late = Math.round((Date.now() - s.at) / E.MIN);
   const timing = late > 10
-    ? `<div class="late">איחור של ${durLabel(late * E.MIN).replace('כ-', '')}, זה בסדר. הזמנים הבאים לא משתנים.</div>`
-    : late < -15 ? `<div class="late">הצעד הזה ב-${E.fmtTime(s.at)}. עד אז הלחם עובד לבד.</div>` : '';
+    ? `<div class="late">${tx('bake.late', { d: durLabel(late * E.MIN, false) })}</div>`
+    : late < -15 ? `<div class="late">${tx('bake.early', { time: E.fmtTime(s.at) })}</div>` : '';
   const ph = s.type === 'bake' ? C.BAKE_PHOTO[sm.method || 'pot'] : C.STEP_PHOTO[s.type];
   const mixText = s.type === 'autolyse' ? `<p class="detail">${C.MIX[sm.mx || 'hand'].text}</p>` : '';
   const ratioText = s.ratio ? `<p class="small kmuted">${C.ratioExplain(s.ratio)}</p>` : '';
@@ -594,30 +598,30 @@ function viewBake() {
     ? `<div class="speak"><button type="button" class="ghost small" data-act="speak" aria-pressed="${speaking}">${ICON.speaker()} ${speaking ? C.READ_ALOUD.stop : C.READ_ALOUD.on}</button>
        <label class="check kcheck"><input type="checkbox" data-act="autoSpeak" ${auto ? 'checked' : ''}> ${C.READ_ALOUD.auto}</label></div>`
     : '';
-  return `<div class="k">${top(`צעד ${i + 1} מתוך ${steps.length}`)}
-    <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות"><div style="width:${pct}%"></div></div>
+  return `<div class="k">${top(tx('common.stepOf', { i: i + 1, n: steps.length }))}
+    <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${T['a11y.progress']}"><div style="width:${pct}%"></div></div>
     <div class="meta">${E.fmtDay(s.at)} · ${E.fmtTime(s.at)}</div>
     ${timing}
     <div class="kcols"><div class="kmain">
     <h1>${s.title}</h1>
     ${s.detail ? `<p class="detail">${s.detail}</p>` : ''}
     ${mixText}${ratioText}
-    ${s.conflict ? `<p class="conflict">שים לב: הצעד הזה נופל ב${C.CONFLICT_KIND[s.conflict]}</p>` : ''}
+    ${s.conflict ? `<p class="conflict">${tx('bake.conflict', { when: C.CONFLICT_KIND[s.conflict] })}</p>` : ''}
     ${speech}
     </div><div class="kside">
     ${ph ? photo(ph[0], ph[1], 'dark') : ''}
-    ${t.signs ? `<div class="box"><small>ממשיכים כש</small>${t.signs}</div>` : ''}
+    ${t.signs ? `<div class="box"><small>${T['bake.continueWhen']}</small>${t.signs}</div>` : ''}
     <div class="why">
-      ${t.why ? `<button type="button" class="whylink" data-act="why" aria-expanded="${showWhy}"><span>למה עושים את זה?</span>${ICON.chevron()}</button>
+      ${t.why ? `<button type="button" class="whylink" data-act="why" aria-expanded="${showWhy}"><span>${T['bake.whyLink']}</span>${ICON.chevron()}</button>
       ${showWhy ? `<p>${t.why}</p>` : ''}` : ''}
-      ${g ? guideLink(g[0], g[1], `מדריך מלא: ${g[2].replace('מדריך: ', '')}`, true) : ''}
+      ${g ? guideLink(g[0], g[1], tx('guideLink.full', { name: g[2].slice(g[2].indexOf(':') + 1).trim() }), true) : ''}
     </div>
     </div></div>
     <div class="bottom">
-      ${nextStep ? `<div class="next">הבא: ${nextStep.title} ב-${E.fmtTime(nextStep.at)}</div>` : ''}
+      ${nextStep ? `<div class="next">${tx('bake.nextStep', { title: nextStep.title, time: E.fmtTime(nextStep.at) })}</div>` : ''}
       <div class="row2">
-        <button type="button" class="ghost" data-act="back" ${i === 0 ? 'aria-disabled="true"' : ''}>→ הקודם</button>
-        <button type="button" class="done" data-act="next" data-val="${s.id}">הבא ←</button>
+        <button type="button" class="ghost" data-act="back" ${i === 0 ? 'aria-disabled="true"' : ''}>${T['nav.back']}</button>
+        <button type="button" class="done" data-act="next" data-val="${s.id}">${T['nav.next']}</button>
       </div>
     </div></div>`;
 }
@@ -626,19 +630,19 @@ function viewBake() {
 function recipeTable() {
   const r = E.computeRecipe({ loaves: st.n, flour: st.flour, season: st.season, water: st.wl });
   return `<div class="card list"><table>
-    <thead><tr><th scope="col">רכיב</th><th scope="col">אחוז אופה</th><th scope="col" class="num">גרם</th></tr></thead>
+    <thead><tr><th scope="col">${T['recipe.thIngredient']}</th><th scope="col">${T['recipe.thPct']}</th><th scope="col" class="num">${T['recipe.thGrams']}</th></tr></thead>
     <tbody>${r.rows.map((x) => `<tr><td>${x.name}</td><td class="muted">${x.pct}</td><td class="num g">${x.grams}</td></tr>`).join('')}</tbody>
-  </table><div class="row small muted">משקל בצק כ-${(Math.round(r.total / 10) * 10).toLocaleString('he-IL')} גרם, כ-${r.perLoaf} גרם לככר</div></div>`;
+  </table><div class="row small muted">${tx('recipe.weight', { total: (Math.round(r.total / 10) * 10).toLocaleString('he-IL'), perLoaf: r.perLoaf })}</div></div>`;
 }
 
 function waterLevels() {
   const max = E.FLOURS[st.flour].maxWater;
   const txt = C.WATER_TEXT[st.wl];
   return `<section class="card">
-    <div class="spread"><div class="q" id="wq">כמה מים?</div><div class="small muted">${txt.name}</div></div>
+    <div class="spread"><div class="q" id="wq">${T['recipe.waterQ']}</div><div class="small muted">${txt.name}</div></div>
     <div class="levels" role="group" aria-labelledby="wq">${E.WATER_LEVELS.map((v) => {
       const off = v > max;
-      return `<button type="button" class="choice${off ? ' off' : ''}" data-act="water" data-val="${v}" aria-pressed="${st.wl === v}" ${off ? 'aria-disabled="true"' : ''}>${v}%${off ? '<span class="sub">קמח חזק</span>' : ''}</button>`;
+      return `<button type="button" class="choice${off ? ' off' : ''}" data-act="water" data-val="${v}" aria-pressed="${st.wl === v}" ${off ? 'aria-disabled="true"' : ''}>${v}%${off ? `<span class="sub">${T['recipe.strongOnly']}</span>` : ''}</button>`;
     }).join('')}</div>
     <div class="tip">${txt.tip}</div>
   </section>`;
@@ -649,36 +653,36 @@ function viewRecipe() {
   const ratio = st.r || 1;
   const ff = E.finalFeed(r.levain, ratio);
   const seasonNote = st.season === 'winter'
-    ? `מצב חורף: מחמצת ${Math.round(r.levainPct * 100)}% (טווח ${r.levainRange}). בקור היא עובדת לאט, אז שמים יותר.`
-    : `מצב קיץ: מחמצת ${Math.round(r.levainPct * 100)}% (טווח ${r.levainRange}). בחום היא עובדת מהר, אז שמים פחות.`;
-  return `${header({ title: 'המתכון', back: { href: link('plan'), label: 'לתוכנית' }, season: true })}
+    ? tx('recipe.winterNote', { pct: Math.round(r.levainPct * 100), range: r.levainRange })
+    : tx('recipe.summerNote', { pct: Math.round(r.levainPct * 100), range: r.levainRange });
+  return `${header({ title: T['recipe.title'], back: { href: link('plan'), label: T['recipe.back'] }, season: true })}
   <div class="two">
-    <section class="card"><div class="q">ככרות</div><div class="stepper">
-      <button type="button" data-act="loaves" data-val="1" aria-label="יותר ככרות">+</button><div class="val">${st.n}</div><button type="button" data-act="loaves" data-val="-1" aria-label="פחות ככרות">−</button>
+    <section class="card"><div class="q">${T['recipe.loaves']}</div><div class="stepper">
+      <button type="button" data-act="loaves" data-val="1" aria-label="${T['a11y.moreLoaves']}">+</button><div class="val">${st.n}</div><button type="button" data-act="loaves" data-val="-1" aria-label="${T['a11y.fewerLoaves']}">−</button>
     </div></section>
-    <section class="card"><div class="q" id="rf">קמח</div><div class="choices one" role="group" aria-labelledby="rf">${choice('flour', 'strong', 'חזק')}${choice('flour', 'regular', 'רגיל')}</div></section>
+    <section class="card"><div class="q" id="rf">${T['recipe.flour']}</div><div class="choices one" role="group" aria-labelledby="rf">${choice('flour', 'strong', T['recipe.strong'])}${choice('flour', 'regular', T['recipe.regular'])}</div></section>
   </div>
   ${waterLevels()}
   ${recipeTable()}
   <p class="small muted pad">${C.MULTIPLY_NOTE}</p>
   <div class="info">${seasonNote}</div>
   <section class="card">
-    <div class="q">ההאכלה הסופית, ${E.ratioLabel(ratio)}</div>
-    <div class="feed"><div><b>${ff.starter}</b><span>מחמצת</span></div><div><b>${ff.flour}</b><span>קמח</span></div><div><b>${ff.water}</b><span>מים</span></div></div>
-    <p class="small">${ff.starter} גרם מחמצת + ${ff.flour} גרם קמח + ${ff.water} גרם מים = כ-${ff.total} גרם. מזה ${r.levain} גרם נכנסים לבצק, והשאר, כ-${E.RESERVE} גרם, חוזר למקרר לפעם הבאה.</p>
+    <div class="q">${tx('recipe.feedTitle', { ratio: E.ratioLabel(ratio) })}</div>
+    <div class="feed"><div><b>${ff.starter}</b><span>${T['recipe.feedStarter']}</span></div><div><b>${ff.flour}</b><span>${T['recipe.feedFlour']}</span></div><div><b>${ff.water}</b><span>${T['recipe.feedWater']}</span></div></div>
+    <p class="small">${tx('recipe.feedSplit', { starter: ff.starter, flour: ff.flour, water: ff.water, total: ff.total, levain: r.levain, reserve: E.RESERVE })}</p>
     <p class="small muted">${C.ratioExplain(ratio)}</p>
   </section>
-  ${photo('water-compare', 'בצק ב-70% מול בצק ב-82%')}
-  ${guideLink('percent', '', 'למה מתכון הוא אחוזים?')}`;
+  ${photo('water-compare', T['photo.waterCompare'])}
+  ${guideLink('percent', '', T['recipe.linkPercent'])}`;
 }
 
 // ---------- guides ----------
 const guideTitle = (r) => (C.GUIDES.find((g) => g.route === r) || {}).title || '';
-const guideHeader = (r) => header({ title: guideTitle(r), back: { href: link('guides'), label: 'מדריכים' } });
+const guideHeader = (r) => header({ title: guideTitle(r), back: { href: link('guides'), label: T['guides.back'] } });
 
 function viewGuides() {
-  return `${header({ title: 'מדריכים' })}
-  <p class="muted">כל ההסברים במקום אחד. אפשר להגיע לכאן מכל מסך.</p>
+  return `${header({ title: T['guides.title'] })}
+  <p class="muted">${T['guides.intro']}</p>
   <div class="card list">${C.GUIDES.map((g) => g.route
     ? `<a class="row guide" href="${link(g.route)}"><span class="gicon">${ICON.book('var(--accent)', 20)}</span><span class="body"><span class="title">${g.title}</span><span class="detail">${g.sub}</span></span><span class="arrow">←</span></a>`
     : `<div class="row guide soon"><span class="gicon">${ICON.book('var(--muted)', 20)}</span><span class="body"><span class="title">${g.title}</span><span class="detail">${g.sub}</span></span></div>`).join('')}</div>
@@ -688,7 +692,7 @@ function viewGuides() {
 
 function viewGlossary() {
   return `${guideHeader('glossary')}
-  <p class="muted">המילים שחוזרות בתוכנית ובמדריכים, בשפה פשוטה.</p>
+  <p class="muted">${T['glossary.intro']}</p>
   <div class="card list">${C.GLOSSARY.map(([w, d]) => `<div class="row"><div class="body"><div class="title">${w}</div><div class="detail">${d}</div></div></div>`).join('')}</div>`;
 }
 
@@ -699,10 +703,10 @@ function viewEquipment() {
   <section class="card must">
     <div class="item">${photo(m.key, m.name, 'thumb')}<div><div class="q">${m.name}</div><div class="small accent">${m.note}</div><div class="small muted">${m.why}</div></div></div>
   </section>
-  <div class="daylabel">יש בבית</div>
-  <div class="card list">${C.EQUIPMENT.map((it) => `<div class="row item">${photo(it.key, it.name, 'thumb')}<div class="body"><div class="title">${it.name}</div>${it.size ? `<div class="size">גודל: ${it.size}</div>` : ''}<div class="detail">${it.why}</div><div class="small accent">אין? ${it.alt}</div></div></div>`).join('')}</div>
+  <div class="daylabel">${T['equipment.atHome']}</div>
+  <div class="card list">${C.EQUIPMENT.map((it) => `<div class="row item">${photo(it.key, it.name, 'thumb')}<div class="body"><div class="title">${it.name}</div>${it.size ? `<div class="size">${tx('equipment.size', { size: it.size })}</div>` : ''}<div class="detail">${it.why}</div><div class="small accent">${tx('equipment.alt', { alt: it.alt })}</div></div></div>`).join('')}</div>
   <div class="info">${C.FRIDGE_SPACE}</div>
-  <div class="daylabel">מצרכים</div>
+  <div class="daylabel">${T['equipment.ingredientsTitle']}</div>
   <div class="card"><p>${C.INGREDIENTS}</p></div>
   <p class="small muted pad">${C.EQUIPMENT_OUTRO}</p>`;
 }
@@ -711,19 +715,19 @@ function viewStarter() {
   const ready = { ...st, has: 'yes', age: 'week' };
   return `${guideHeader('starter')}
   <p class="muted">${C.STARTER_INTRO}</p>
-  <h2>לפני שמתחילים</h2>
+  <h2>${T['starter.beforeTitle']}</h2>
   <ul class="plain">${C.STARTER_BEFORE.map((x) => `<li>${x}</li>`).join('')}</ul>
-  <h2>יום אחרי יום</h2>
+  <h2>${T['starter.daysTitle']}</h2>
   <div class="card list">${C.STARTER_DAYS.map((d) => `<details class="step"><summary><div class="row">
-      <div class="time">${d.day}</div><div class="body"><div class="title">${d.do}</div><span class="whyhint">מה לצפות</span></div></div></summary>
-      <div class="more"><div><b>מה לצפות:</b> ${d.expect}</div>${photo(d.photo, `הצנצנת ב${d.day}`)}</div></details>`).join('')}</div>
+      <div class="time">${d.day}</div><div class="body"><div class="title">${d.do}</div><span class="whyhint">${T['starter.expectHint']}</span></div></div></summary>
+      <div class="more"><div><b>${T['starter.expect']}</b> ${d.expect}</div>${photo(d.photo, tx('photo.starterDay', { day: d.day }))}</div></details>`).join('')}</div>
   <div class="info">${C.STARTER_SEASON[st.season]}</div>
-  <h2>היא מוכנה כש</h2>
+  <h2>${T['starter.readyTitle']}</h2>
   <ul class="plain">${C.STARTER_READY.map((x) => `<li>${x}</li>`).join('')}</ul>
-  <h2>מה נורמלי</h2>
+  <h2>${T['starter.normalTitle']}</h2>
   <ul class="plain">${C.STARTER_NORMAL.map((x) => `<li>${x}</li>`).join('')}</ul>
-  <div class="note"><b>מתי מתחילים מחדש</b><span>${C.STARTER_NOT_NORMAL}</span></div>
-  <a class="btn" href="#/wizard?${q(ready)}">המחמצת מוכנה? בואו נתכנן לחם</a>`;
+  <div class="note"><b>${T['starter.restartTitle']}</b><span>${C.STARTER_NOT_NORMAL}</span></div>
+  <a class="btn" href="#/wizard?${q(ready)}">${T['starter.cta']}</a>`;
 }
 
 function viewTechnique() {
@@ -741,39 +745,35 @@ function viewWater() {
   return `${guideHeader('water')}
   <p>${C.WATER_GUIDE_INTRO}</p>
   <div class="card list">${E.WATER_LEVELS.map((v) => `<div class="row"><div class="time">${v}%</div><div class="body"><div class="title">${C.WATER_TEXT[v].name}</div><div class="detail">${C.WATER_TEXT[v].tip}</div></div></div>`).join('')}</div>
-  ${photo('water-compare', 'בצק ב-70% מול בצק ב-82%')}
-  <a class="btn outline" href="${link('recipe')}">לבחירת דרגה במתכון</a>`;
+  ${photo('water-compare', T['photo.waterCompare'])}
+  <a class="btn outline" href="${link('recipe')}">${T['waterGuide.button']}</a>`;
 }
 
 function viewSeasons() {
   const rows = [
-    ['האכלה סופית 1:1:1, עד השיא', '6–8 שעות', '3–4 שעות'],
-    ['עד הקיפול הראשון', '45–60 דקות', '30 דקות'],
-    ['בין קיפולים', '45–60 דקות', '30–45 דקות'],
-    ['תפיחה בקופסה', '5–6 שעות', '3–4 שעות'],
-    ['מחמצת בבצק', '25%', '20%'],
+    ...[1, 2, 3, 4, 5].map((i) => [T[`seasons.row${i}`], T[`seasons.row${i}.winter`], T[`seasons.row${i}.summer`]]),
   ];
-  return `${header({ title: guideTitle('seasons'), back: { href: link('guides'), label: 'מדריכים' }, season: true })}
+  return `${header({ title: guideTitle('seasons'), back: { href: link('guides'), label: T['guides.back'] }, season: true })}
   <p>${C.SEASONS_GUIDE_INTRO}</p>
   <div class="card list"><table>
-    <thead><tr><th scope="col"></th><th scope="col">חורף</th><th scope="col">קיץ</th></tr></thead>
+    <thead><tr><th scope="col"></th><th scope="col">${T['table.winter']}</th><th scope="col">${T['table.summer']}</th></tr></thead>
     <tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody>
   </table></div>
-  <h2>יחסי האכלה וזמנים</h2>
+  <h2>${T['seasons.ratiosTitle']}</h2>
   ${ratioTable()}`;
 }
 
 function viewHow() {
   return `${guideHeader('how')}
   ${C.HOW_GUIDE.map(([h, p]) => `<section class="card"><div class="q">${h}</div><p>${p}</p></section>`).join('')}
-  <div class="legend"><span>${ICON.house()} צריך להיות בבית</span><span>${ICON.hourglass()} הלחם עובד לבד</span></div>`;
+  <div class="legend"><span>${ICON.house()} ${T['common.house']}</span><span>${ICON.hourglass()} ${T['common.alone']}</span></div>`;
 }
 
 function ratioTable() {
   const all = [1, 2, 4, 8, 12];
   return `<div class="card list"><table>
-    <thead><tr><th scope="col">יחס</th><th scope="col">חורף</th><th scope="col">קיץ</th></tr></thead>
-    <tbody>${all.map((r) => `<tr><td>${E.ratioLabel(r)}</td><td>${E.RATIO_RANGES.winter[r] ? `${E.RATIO_RANGES.winter[r]} שעות` : 'לא מומלץ, איטי מדי'}</td><td>${E.RATIO_RANGES.summer[r]} שעות</td></tr>`).join('')}</tbody>
+    <thead><tr><th scope="col">${T['table.ratio']}</th><th scope="col">${T['table.winter']}</th><th scope="col">${T['table.summer']}</th></tr></thead>
+    <tbody>${all.map((r) => `<tr><td>${E.ratioLabel(r)}</td><td>${E.RATIO_RANGES.winter[r] ? tx('table.hours', { range: E.RATIO_RANGES.winter[r] }) : T['table.notRecommended']}</td><td>${tx('table.hours', { range: E.RATIO_RANGES.summer[r] })}</td></tr>`).join('')}</tbody>
   </table></div>`;
 }
 
@@ -794,7 +794,7 @@ function focusKey(el) {
   return null;
 }
 
-const TITLES = { mine: 'הלחם שלי', wizard: 'אפייה חדשה', plan: 'התוכנית שלך', bake: 'מצב אפייה', recipe: 'המתכון', guides: 'מדריכים' };
+const TITLES = { mine: T['mine.title'], wizard: T['wizard.title'], plan: T['plan.title'], bake: T['bake.title'], recipe: T['recipe.title'], guides: T['guides.title'] };
 
 function render(prevRoute) {
   const fk = focusKey(document.activeElement);
@@ -826,12 +826,12 @@ function render(prevRoute) {
   }
   // Keep number ranges like 6–8 in reading order inside right-to-left text.
   const fix = (x) => x.replace(/(\d[\d.,]*)–(\d[\d.,]*%?)/g, '⁦$1–$2⁩');
-  app.innerHTML = fix(html) + (bake ? '' : `<p class="version">גרסה ${APP_VERSION}</p>`);
+  app.innerHTML = fix(html) + (bake ? '' : `<p class="version">${tx('app.version', { v: APP_VERSION })}</p>`);
   const tabs = document.getElementById('tabbar');
   tabs.innerHTML = bake ? '' : tabbar();
   tabs.hidden = bake;
   const title = TITLES[route] || guideTitle(route);
-  document.title = title ? `${title} · מחשבון מחמצת` : 'מחשבון מחמצת';
+  document.title = title ? `${title} · ${T['app.name']}` : T['app.name'];
   if (prevRoute !== undefined && prevRoute !== route) {
     const target = sec && document.getElementById(`sec-${sec}`);
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
@@ -853,10 +853,10 @@ function currentStepText() {
   if (!a) return '';
   const steps = a.steps.filter((x) => x.presence || x.type === 'eat');
   const s = steps.find((x) => !a.done.includes(x.id));
-  if (!s) return 'בתיאבון! סיימת את כל הצעדים.';
+  if (!s) return T['bake.readDone'];
   const t = C.STEP_TEXT[s.type] || {};
   const mix = s.type === 'autolyse' ? C.MIX[(a.summary || {}).mx || 'hand'].text : '';
-  return [s.title, s.detail, mix, t.signs ? `ממשיכים כש${t.signs}` : ''].filter(Boolean).join('. ');
+  return [s.title, s.detail, mix, t.signs ? tx('bake.readSigns', { signs: t.signs }) : ''].filter(Boolean).join('. ');
 }
 
 function speakStep() {
@@ -917,7 +917,7 @@ app.addEventListener('click', async (e) => {
     case 'time': update({ time: shiftTime(Number(val)) }); break;
     case 'method': update({ method: val }, { keepTuning: true }); break;
     case 'water':
-      if (b.getAttribute('aria-disabled') === 'true') { toast('בקמח רגיל עוצרים ב-75% מים'); break; }
+      if (b.getAttribute('aria-disabled') === 'true') { toast(T['toast.regularMax']); break; }
       update({ wl: Number(val) }, { keepTuning: true });
       break;
     case 'preset': {
@@ -947,7 +947,7 @@ app.addEventListener('click', async (e) => {
     }
     case 'ratio': update({ r: Number(val) }, { keepTuning: true }); break;
     case 'applyAlt':
-      if (lastAlt) { update({ fr: lastAlt.choice.fridge, r: lastAlt.choice.finalRatio }, { keepTuning: true }); toast('עדכנתי את התוכנית'); }
+      if (lastAlt) { update({ fr: lastAlt.choice.fridge, r: lastAlt.choice.finalRatio }, { keepTuning: true }); toast(T['toast.updated']); }
       break;
     case 'earliest':
       if (lastEarliest) update({ day: isoDay(lastEarliest), time: `${pad(lastEarliest.getHours())}:${pad(lastEarliest.getMinutes())}` });
@@ -969,11 +969,11 @@ app.addEventListener('click', async (e) => {
       break;
     }
     case 'why': showWhy = !showWhy; render(); break;
-    case 'nextWater': update({ wl: Number(val) }, { keepTuning: true }); toast(`בפעם הבאה: ${val}% מים`); break;
-    case 'finishBake': setActive(null); toast('כל הכבוד! האפייה הסתיימה'); wstep = 0; go('mine'); break;
+    case 'nextWater': update({ wl: Number(val) }, { keepTuning: true }); toast(tx('toast.nextWater', { n: val })); break;
+    case 'finishBake': setActive(null); toast(T['toast.finished']); wstep = 0; go('mine'); break;
     case 'cancelBake':
       if (!confirmCancel) { confirmCancel = true; render(); break; }
-      confirmCancel = false; setActive(null); toast('האפייה בוטלה'); render();
+      confirmCancel = false; setActive(null); toast(T['toast.cancelled']); render();
       break;
     case 'install':
       if (installPrompt) { installPrompt.prompt(); try { await installPrompt.userChoice; } catch (err) { /* ignore */ } installPrompt = null; render(); }
@@ -992,14 +992,14 @@ app.addEventListener('click', async (e) => {
       document.body.appendChild(a);
       a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      toast('קובץ היומן ירד. פותחים אותו כדי להוסיף את הצעדים ליומן');
+      toast(T['toast.calendar']);
       break;
     }
     case 'share': {
       const url = shareUrl();
-      const text = `התוכנית שלי ללחם מחמצת: לתנור ${ovenPhrase(ovenDate(st).getTime())}`;
-      if (navigator.share) navigator.share({ title: 'מחשבון מחמצת', text, url }).catch(() => {});
-      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('הקישור הועתק'), () => toast('לא הצלחתי להעתיק את הקישור'));
+      const text = tx('share.text', { when: ovenPhrase(ovenDate(st).getTime()) });
+      if (navigator.share) navigator.share({ title: T['app.name'], text, url }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast(T['toast.copied']), () => toast(T['toast.copyFailed']));
       break;
     }
     default: break;

@@ -1,5 +1,6 @@
 # Versions
 
+- **3.3.0** – All site texts moved to one file (`js/texts.js`) so they can be edited in a Google Doc and brought back with `tools/texts-import.mjs`. No visible change.
 - **3.2.0** – Friendly rounded amounts (to the nearest 5 g, e.g. 90 instead of 92). Version number at the bottom of every page.
 - **3.1.0** – First user feedback: equipment sizes, oven thermometer, mixer option, fridge-space reminder, explained final feeding and ratios, glossary, back button fixes, stronger contrast and larger text, read aloud in baking mode, tablet layout.
 - **3.0.1** – WhatsApp link by username instead of a phone number.

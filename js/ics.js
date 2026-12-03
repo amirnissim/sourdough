@@ -1,5 +1,6 @@
 // Builds an .ics calendar file with one event (and a reminder) per hands-on step.
 import { MIN } from './engine.js';
+import { t as tx } from './texts.js';
 
 function stamp(ms) {
   return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -33,14 +34,14 @@ export function buildIcs(steps, { url = '', why = {} } = {}) {
   const now = stamp(Date.now());
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//sourdough.amirnissim.com//he', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   steps.filter((s) => s.presence || s.type === 'eat').forEach((s, i) => {
-    const desc = [s.detail, why[s.type]?.why, url ? `התוכנית: ${url}` : ''].filter(Boolean).join('\n\n');
+    const desc = [s.detail, why[s.type]?.why, url ? tx('ics.plan', { url }) : ''].filter(Boolean).join('\n\n');
     lines.push(
       'BEGIN:VEVENT',
       `UID:${s.id}-${s.at}-${i}@sourdough.amirnissim.com`,
       `DTSTAMP:${now}`,
       `DTSTART:${stamp(s.at)}`,
       `DTEND:${stamp(s.at + Math.max(s.dur || 10, 10) * MIN)}`,
-      fold(`SUMMARY:${esc('לחם: ' + s.title)}`),
+      fold(`SUMMARY:${esc(tx('ics.title', { title: s.title }))}`),
       fold(`DESCRIPTION:${esc(desc)}`),
       'BEGIN:VALARM', 'ACTION:DISPLAY', fold(`DESCRIPTION:${esc(s.title)}`), 'TRIGGER:-PT5M', 'END:VALARM',
       'END:VEVENT',

@@ -28,11 +28,13 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 | `index.html` | Page shell |
 | `css/style.css` | Styles. Clay & linen palette; the season toggle switches colors via `body[data-season]` |
 | `js/engine.js` | Recipe (baker's percentages), feeding ratios and times, backward scheduling, conflict check against the weekly routine, alternative suggestions |
-| `js/content.js` | **All Hebrew texts**: step explanations, help pages, equipment list, day-by-day starter guide, water levels, photo labels, WhatsApp number and message. `SHOW_PLACEHOLDERS` hides the empty photo slots |
+| `js/texts.js` | **Every word on the site**, in sections by screen: `[ID, where it appears, text]`. `{n}`, `{time}` and the like are filled in by the site |
+| `js/content.js` | How the texts are arranged: photos, lists, guide links, WhatsApp username. `SHOW_PLACEHOLDERS` hides the empty photo slots |
 | `js/app.js` | Screens and navigation: bottom tabs (my bread, new bake, guides), step-by-step wizard, plan, full-screen baking mode, recipe, guide pages; share link, calendar export |
 | `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
 | `tests/engine.test.mjs` | Engine tests |
 | `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |
+| `tools/` | `texts-export.mjs` builds the editing doc, `texts-import.mjs` brings edits back |
 | `js/version.js` | The version shown at the bottom of every page |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Add to home screen and offline support |
 | `CHANGELOG.md` | What changed in each version |
@@ -47,6 +49,15 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 - The whole plan lives in the URL, so a shared link opens the same plan. The last plan is also kept in the browser.
 - "Start baking" freezes the plan's times on the phone (the active bake). Reloading, going back or opening the site later never recalculates them; opening the site with no address goes straight to the current step.
 - Water starts at 70% and goes up one level at a time (70 → 72 → 75 → 78 → 82%; regular flour stops at 75%).
+
+## Editing the texts
+
+The texts are edited in a Google Doc, one table per screen (where it appears | text | ID).
+
+1. Export: `node tools/texts-export.mjs > /tmp/texts.html`, then upload it to Google Drive as a Google Doc.
+2. The writer edits in Suggesting mode. Amir accepts or rejects the suggestions.
+3. Import: save the doc's Google Docs API JSON (`documents.get`) to a file and run `node tools/texts-import.mjs doc.json --dry` to see the changes, then without `--dry` to write them. Rows whose `{placeholders}` changed are refused and listed; pending suggestions are ignored. `index.html` and the manifest are updated too.
+4. Bump the version (below), run the tests, commit.
 
 ## Versions
 

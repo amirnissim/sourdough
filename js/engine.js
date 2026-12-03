@@ -1,9 +1,11 @@
 // Scheduling and recipe engine. Pure functions, no DOM, so it runs in the browser and in node tests.
+// Words come from texts.js.
+import { T, t as tx } from './texts.js';
 
 export const MIN = 60 * 1000;
 export const HOUR = 60 * MIN;
 
-export const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+export const DAY_NAMES = [0, 1, 2, 3, 4, 5, 6].map((i) => T[`days.${i}`]);
 
 // Season settings (minutes). Single values are the middle of the ranges in the spec.
 export const SEASONS = {
@@ -23,8 +25,8 @@ export const RATIO_RANGES = {
 };
 
 export const FLOURS = {
-  strong: { maxWater: 82, label: 'קמח חזק', whiteName: 'קמח מניטובה (או קמח חזק אחר)' },
-  regular: { maxWater: 75, label: 'קמח רגיל', whiteName: 'קמח לבן' },
+  strong: { maxWater: 82, label: T['flour.strong'], whiteName: T['ing.whiteStrong'] },
+  regular: { maxWater: 75, label: T['flour.regular'], whiteName: T['ing.whiteRegular'] },
 };
 
 // Water levels (% of flour). Beginners start at 70% and go up one level at a time.
@@ -47,21 +49,21 @@ export const FLOUR_PER_LOAF = 350;
 export const RESERVE = 100; // grams of starter that go back to the fridge
 
 export const METHODS = {
-  pot: { label: 'סיר עם מכסה', preheat: 45, bake: 45 },
-  tray: { label: 'תבנית רגילה עם אדים', preheat: 40, bake: 45 },
-  stone: { label: 'אבן או משטח', preheat: 50, bake: 45 },
+  pot: { label: T['method.pot'], preheat: 45, bake: 45 },
+  tray: { label: T['method.tray'], preheat: 40, bake: 45 },
+  stone: { label: T['method.stone'], preheat: 50, bake: 45 },
 };
 
 export const STARTER_AGE = {
-  week: { label: 'עד שבוע', feeds: 1 },
-  twoWeeks: { label: 'שבוע עד שבועיים', feeds: 2 },
-  more: { label: 'יותר משבועיים', feeds: 3 },
+  week: { label: T['age.week'], feeds: 1 },
+  twoWeeks: { label: T['age.twoWeeks'], feeds: 2 },
+  more: { label: T['age.more'], feeds: 3 },
 };
 
 export const PRESETS = {
-  work: { label: 'יום עבודה', sleepStart: '23:00', sleepEnd: '07:00', work: true, workDays: [0, 1, 2, 3, 4], workStart: '08:30', workEnd: '17:00' },
-  weekend: { label: 'סוף שבוע', sleepStart: '23:00', sleepEnd: '08:00', work: false, workDays: [0, 1, 2, 3, 4], workStart: '08:30', workEnd: '17:00' },
-  home: { label: 'בבית כל היום', sleepStart: '23:00', sleepEnd: '07:00', work: false, workDays: [0, 1, 2, 3, 4], workStart: '08:30', workEnd: '17:00' },
+  work: { label: T['preset.work'], sleepStart: '23:00', sleepEnd: '07:00', work: true, workDays: [0, 1, 2, 3, 4], workStart: '08:30', workEnd: '17:00' },
+  weekend: { label: T['preset.weekend'], sleepStart: '23:00', sleepEnd: '08:00', work: false, workDays: [0, 1, 2, 3, 4], workStart: '08:30', workEnd: '17:00' },
+  home: { label: T['preset.home'], sleepStart: '23:00', sleepEnd: '07:00', work: false, workDays: [0, 1, 2, 3, 4], workStart: '08:30', workEnd: '17:00' },
 };
 
 export const FRIDGE_MIN = 6 * 60;
@@ -112,11 +114,11 @@ export function computeRecipe({ loaves = 2, flour = 'strong', season = 'winter',
   const pct = (x) => `${Math.round(x * 1000) / 10}%`.replace('.0%', '%');
   const rows = [
     { key: 'white', name: fl.whiteName, pct: pct(1 - WHOLE_SHARE), grams: white },
-    { key: 'whole', name: 'קמח מלא', pct: pct(WHOLE_SHARE), grams: whole },
-    { key: 'water', name: 'מים', pct: pct(hydration), grams: water },
-    { key: 'levain', name: 'מחמצת פעילה', pct: pct(s.levainPct), grams: levain },
-    { key: 'salt', name: 'מלח', pct: '2.1%', grams: salt },
-    { key: 'olives', name: 'זיתים או תוספת אחרת (לא חובה)', pct: '7%', grams: olives, optional: true },
+    { key: 'whole', name: T['ing.whole'], pct: pct(WHOLE_SHARE), grams: whole },
+    { key: 'water', name: T['ing.water'], pct: pct(hydration), grams: water },
+    { key: 'levain', name: T['ing.levain'], pct: pct(s.levainPct), grams: levain },
+    { key: 'salt', name: T['ing.salt'], pct: '2.1%', grams: salt },
+    { key: 'olives', name: T['ing.olives'], pct: '7%', grams: olives, optional: true },
   ];
   const total = white + whole + water + levain + salt;
   return { flourTotal: F, hydration, rows, white, whole, water, levain, salt, olives, total, perLoaf: round10(total / loaves), levainRange: s.levainRange, levainPct: s.levainPct };
@@ -205,68 +207,67 @@ export function buildSteps(opts, choice) {
     const r = choice.wakeRatios[i];
     steps.push({
       id: `wake${i + 1}`, type: 'wake', at: wakeTimes[i], dur: 10, presence: true,
-      title: i === 0 ? 'מוציאים את המחמצת ומאכילים' : `האכלת התעוררות ${i + 1}`,
-      detail: `משאירים ${wf[i].keep} גרם, מוסיפים ${wf[i].flour} גרם קמח ו-${wf[i].water} גרם מים (${ratioLabel(r)})`,
+      title: i === 0 ? T['step.wakeFirst'] : tx('step.wakeN', { n: i + 1 }),
+      detail: tx('step.wakeDetail', { keep: wf[i].keep, flour: wf[i].flour, water: wf[i].water, ratio: ratioLabel(r) }),
       ratio: r, hours: RATIO_RANGES[opts.season][r],
     });
     const next = i + 1 < nWake ? wakeTimes[i + 1] : finalAt;
-    steps.push({ id: `wakeWait${i + 1}`, type: 'wait', at: wakeTimes[i] + 10 * MIN, until: next, presence: false, title: 'המחמצת מתעוררת לבד' });
+    steps.push({ id: `wakeWait${i + 1}`, type: 'wait', at: wakeTimes[i] + 10 * MIN, until: next, presence: false, title: T['step.wakeWait'] });
   }
   steps.push({
     id: 'final', type: 'final', at: finalAt, dur: 10, presence: true,
-    title: `האכלה סופית ${ratioLabel(choice.finalRatio)}`,
-    detail: `${ff.starter} גרם מחמצת, ${ff.flour} גרם קמח, ${ff.water} גרם מים. ביחד כ-${ff.total} גרם: ${recipe.levain} לבצק, והשאר (כ-${RESERVE}) חוזר למקרר`,
+    title: tx('step.final', { ratio: ratioLabel(choice.finalRatio) }),
+    detail: tx('step.finalDetail', { starter: ff.starter, flour: ff.flour, water: ff.water, total: ff.total, levain: recipe.levain, reserve: RESERVE }),
     ratio: choice.finalRatio, hours: RATIO_RANGES[opts.season][choice.finalRatio],
   });
-  steps.push({ id: 'finalWait', type: 'wait', at: finalAt + 10 * MIN, until: autolyse, presence: false, title: 'המחמצת עובדת לבד' });
+  steps.push({ id: 'finalWait', type: 'wait', at: finalAt + 10 * MIN, until: autolyse, presence: false, title: T['step.finalWait'] });
   steps.push({
     id: 'autolyse', type: 'autolyse', at: autolyse, dur: 15, presence: true,
-    title: 'מערבבים קמח ומים',
-    detail: `${recipe.water} גרם מים, ${recipe.white} גרם ${opts.flour === 'regular' ? 'קמח לבן' : 'קמח מניטובה'}, ${recipe.whole} גרם קמח מלא`,
+    title: T['step.autolyse'],
+    detail: tx('step.autolyseDetail', { water: recipe.water, white: recipe.white, whiteName: T[opts.flour === 'regular' ? 'step.whiteRegular' : 'step.whiteStrong'], whole: recipe.whole }),
   });
   steps.push({
     id: 'levain', type: 'levain', at: peak, dur: 20, presence: true,
-    title: 'מוסיפים מחמצת, ואחריה מלח',
-    detail: `${recipe.levain} גרם מחמצת, ואחר כך ${recipe.salt} גרם מלח (אפשר עם מעט מים). ${RESERVE} גרם מחמצת חוזרים למקרר`,
+    title: T['step.levain'],
+    detail: tx('step.levainDetail', { levain: recipe.levain, salt: recipe.salt, reserve: RESERVE }),
   });
   const f1 = peak + s.firstFold * MIN;
   const f2 = f1 + s.foldGap * MIN;
   const f3 = f2 + s.foldGap * MIN;
-  steps.push({ id: 'fold1', type: 'fold', at: f1, dur: 5, tol: 15, presence: true, title: 'קיפול 1', detail: `אם רוצים זיתים, מוסיפים עכשיו: ${recipe.olives} גרם` });
-  steps.push({ id: 'fold2', type: 'fold', at: f2, dur: 5, tol: 15, presence: true, title: 'קיפול 2' });
-  steps.push({ id: 'fold3', type: 'fold', at: f3, dur: 5, tol: 15, presence: true, title: 'קיפול 3' });
+  steps.push({ id: 'fold1', type: 'fold', at: f1, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 1 }), detail: tx('step.fold1Detail', { olives: recipe.olives }) });
+  steps.push({ id: 'fold2', type: 'fold', at: f2, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 2 }) });
+  steps.push({ id: 'fold3', type: 'fold', at: f3, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 3 }) });
   const check = f3 + s.checkAfter * MIN;
-  steps.push({ id: 'check', type: 'check', at: check, dur: 5, tol: 30, presence: true, title: 'בודקים את הבצק', detail: 'אם הבצק חלש ומשתטח מהר, עושים עוד קיפול' });
-  steps.push({ id: 'bulkWait', type: 'wait', at: check + 5 * MIN, until: divide, presence: false, title: 'הבצק תופח לבד' });
+  steps.push({ id: 'check', type: 'check', at: check, dur: 5, tol: 30, presence: true, title: T['step.check'], detail: T['step.checkDetail'] });
+  steps.push({ id: 'bulkWait', type: 'wait', at: check + 5 * MIN, until: divide, presence: false, title: T['step.bulkWait'] });
   steps.push({
-    id: 'divide', type: 'divide', at: divide, dur: 15, presence: true, title: 'חלוקה ועיצוב ראשון',
-    detail: `${opts.loaves > 1 ? `${opts.loaves} ככרות של כ-${recipe.perLoaf} גרם` : `ככר אחת של כ-${recipe.perLoaf} גרם`}. כדאי לפנות עכשיו מקום במקרר ל${opts.loaves > 1 ? `-${opts.loaves} קערות` : 'קערה אחת'}`,
+    id: 'divide', type: 'divide', at: divide, dur: 15, presence: true, title: T['step.divide'],
+    detail: tx(opts.loaves > 1 ? 'step.divideMany' : 'step.divideOne', { n: opts.loaves, weight: recipe.perLoaf }),
   });
-  steps.push({ id: 'shape', type: 'shape', at: divide + 15 * MIN, dur: 15, presence: true, title: 'עיצוב שני, לסלסלות ולמקרר', detail: 'מנוחה של 10–15 דקות בין העיצובים' });
-  steps.push({ id: 'fridgeWait', type: 'wait', at: fridgeIn, until: oven - method.preheat * MIN, presence: false, title: `הבצק במקרר, ${fmtHours(choice.fridge)}` });
-  steps.push({ id: 'preheat', type: 'preheat', at: oven - method.preheat * MIN, dur: 5, presence: true, title: 'מחממים את התנור', detail: preheatDetail(opts.method) });
-  steps.push({ id: 'bake', type: 'bake', at: oven, dur: method.bake, presence: true, title: 'הלחם נכנס לתנור', detail: bakeDetail(opts.method, opts.loaves) });
+  steps.push({ id: 'shape', type: 'shape', at: divide + 15 * MIN, dur: 15, presence: true, title: T['step.shape'], detail: T['step.shapeDetail'] });
+  steps.push({ id: 'fridgeWait', type: 'wait', at: fridgeIn, until: oven - method.preheat * MIN, presence: false, title: tx('step.fridgeWait', { hours: fmtHours(choice.fridge) }) });
+  steps.push({ id: 'preheat', type: 'preheat', at: oven - method.preheat * MIN, dur: 5, presence: true, title: T['step.preheat'], detail: preheatDetail(opts.method) });
+  steps.push({ id: 'bake', type: 'bake', at: oven, dur: method.bake, presence: true, title: T['step.bake'], detail: bakeDetail(opts.method, opts.loaves) });
   const out = oven + method.bake * MIN;
-  steps.push({ id: 'eat', type: 'eat', at: out + 120 * MIN, presence: false, title: 'אפשר לאכול', detail: 'עדיין חם? פורסים מהקצוות, הם מתקררים ראשונים' });
+  steps.push({ id: 'eat', type: 'eat', at: out + 120 * MIN, presence: false, title: T['step.eat'], detail: T['step.eatDetail'] });
   return steps;
 }
 
 export function preheatDetail(method) {
-  if (method === 'tray') return '250°, 30–45 דקות, עם תבנית ריקה בתחתית התנור';
-  if (method === 'stone') return '250°, 45–60 דקות, עם האבן או המשטח בפנים';
-  return '250°, 45 דקות, עם הסיר בפנים';
+  if (method === 'tray') return T['step.preheatTray'];
+  if (method === 'stone') return T['step.preheatStone'];
+  return T['step.preheatPot'];
 }
 
 export function bakeDetail(method, loaves) {
-  if (method === 'tray') return '20 דקות ב-240°, אחרי ששופכים מים רותחים לתבנית התחתונה. אחר כך מוציאים את תבנית המים, ועוד 20–25 דקות ב-220°';
-  if (method === 'stone') return '20 דקות ב-240° עם אדים, ואחר כך עוד 20–25 דקות ב-220°';
-  const extra = loaves > 1 ? ` אם יש סיר אחד בלבד, כל ככר נוספת מוסיפה כ-45–50 דקות.` : '';
-  return `20 דקות עם מכסה ב-250°, ואחר כך עוד 20–25 דקות בלי מכסה ב-230°.${extra}`;
+  if (method === 'tray') return T['step.bakeTray'];
+  if (method === 'stone') return T['step.bakeStone'];
+  return loaves > 1 ? `${T['step.bakePot']} ${T['step.bakePotMore']}` : T['step.bakePot'];
 }
 
 export function fmtHours(mins) {
   const h = mins / 60;
-  return Number.isInteger(h) ? `${h} שעות` : `${h.toFixed(1).replace('.0', '')} שעות`;
+  return tx('time.hours', { n: Number.isInteger(h) ? h : h.toFixed(1).replace('.0', '') });
 }
 
 // Checks presence steps against the routine. Folds and the check may slide within their tolerance.
@@ -395,8 +396,8 @@ export function fmtDay(ms, now = Date.now()) {
   const diff = Math.round((that - today) / (24 * HOUR));
   const date = `${d.getDate()}.${d.getMonth() + 1}`;
   const name = DAY_NAMES[d.getDay()];
-  if (diff === 0) return `היום, ${name} ${date}`;
-  if (diff === 1) return `מחר, ${name} ${date}`;
+  if (diff === 0) return tx('days.todayFull', { name, date });
+  if (diff === 1) return tx('days.tomorrowFull', { name, date });
   return `${name} ${date}`;
 }
 

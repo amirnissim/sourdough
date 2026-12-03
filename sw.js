@@ -1,7 +1,7 @@
 // Offline support. Keep VERSION equal to APP_VERSION in js/version.js, so phones pick up new files.
-const VERSION = 'v3.2.0';
+const VERSION = 'v3.3.0';
 const SHELL = [
-  './', 'index.html', 'css/style.css', 'js/app.js', 'js/engine.js', 'js/content.js', 'js/ics.js', 'js/version.js',
+  './', 'index.html', 'css/style.css', 'js/app.js', 'js/engine.js', 'js/content.js', 'js/ics.js', 'js/version.js', 'js/texts.js',
   'favicon.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 

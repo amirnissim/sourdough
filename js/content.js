@@ -1,127 +1,64 @@
-// All the site's explanatory texts live here, so they're easy to edit in one place.
-// Draft written for Amir to review and rewrite in his own voice.
+// Content structure for the screens. The words themselves live in texts.js
+// (that's the file the writer edits through the Google Doc); this file only
+// arranges them: which photo goes where, list order, links between guides.
+import { T, t } from './texts.js';
+
+const list = (prefix) => Object.keys(T).filter((k) => new RegExp(`^${prefix.replace('.', '\\.')}\\.\\d+$`).test(k)).map((k) => T[k]);
 
 // WhatsApp username (not a phone number), so no number is published on the site.
 export const WHATSAPP_USERNAME = 'amirnissim';
 
 export function whatsappLink(planUrl) {
-  let text = 'היי אמיר! אני מתכנן לאפות לחם מחמצת עם המחשבון שלך ויש לי שאלה:\n\n';
-  if (planUrl) text += `\n\nהתוכנית שלי: ${planUrl}`;
+  let text = `${T['wa.message']}\n\n`;
+  if (planUrl) text += `\n\n${t('wa.planLine', { url: planUrl })}`;
   return `https://wa.me/${WHATSAPP_USERNAME}?text=${encodeURIComponent(text)}`;
 }
 
 // Shown under the button, for phones where username links don't open a chat yet.
-export const WHATSAPP_FALLBACK = `הקישור לא נפתח? מחפשים בוואטסאפ את \u200E@${WHATSAPP_USERNAME}`;
+export const WHATSAPP_FALLBACK = t('wa.fallback', { user: `‎@${WHATSAPP_USERNAME}` });
 
-export const FIRST_VERSION_NOTE = 'זו גרסה ראשונה, ואני ממשיך לשפר אותה. נתקעת או שיש לך שאלה? כתוב לי.';
+export const FIRST_VERSION_NOTE = T['app.firstVersion'];
 
-export const INTRO = 'חמש שאלות, ותקבל תוכנית מדויקת: מתי להאכיל, מתי לקפל ומתי להכניס לתנור. מתחילים מהשעה שבה הלחם נכנס לתנור, ובונים אחורה.';
-
+const STEP_KEYS = ['wake', 'final', 'autolyse', 'levain', 'fold', 'check', 'divide', 'shape', 'preheat', 'bake', 'eat'];
 // "Why?" and "how do I know?" for each step type.
-export const STEP_TEXT = {
-  wake: {
-    why: 'המחמצת ישנה במקרר. ההאכלה מעירה אותה ומחזירה לה כוח לפני שהיא צריכה להתפיח בצק שלם. את רוב המחמצת זורקים, וזה בסדר גמור.',
-    signs: 'היא גדלה, יש בה בועות, והריח חמצמץ ונעים.',
-  },
-  final: {
-    why: 'זו המחמצת שתתפיח את הבצק. רוצים שהיא תגיע לשיא שלה בדיוק כשהבצק מוכן לקבל אותה.',
-    signs: 'היא לפחות הכפילה את הנפח שלה, מלאה בועות, והחלק העליון מעט מעוגל. אם היא כבר מתחילה לשקוע, היא עברה את השיא, וכדאי לא לחכות יותר.',
-  },
-  autolyse: {
-    why: 'כשקמח ומים נחים יחד, הקמח סופג את המים ומתחילה להיבנות רשת הגלוטן. ככה הבצק נהיה גמיש בלי לישה ארוכה. נוח לעבוד בקופסה סגורה.',
-    signs: 'אין קמח יבש, הכול מעורבב והבצק מכוסה.',
-  },
-  levain: {
-    why: 'המחמצת נכנסת בשיא הכוח שלה. המלח נכנס אחריה, כי הוא מאט את התסיסה ומחזק את הבצק. את מה שנשאר מהמחמצת מחזירים למקרר, וזו המחמצת לפעם הבאה.',
-    signs: 'הבצק אחיד, בלי פסים של מחמצת, והמלח כבר לא מורגש.',
-  },
-  fold: {
-    why: 'קיפולים בונים חוזק בבצק במקום לישה. בכל קיפול הבצק נהיה פחות דביק ויותר אלסטי. מרטיבים קצת את הידיים לפני.',
-    signs: 'הבצק איבד את המתח שלו והתפשט בקופסה. זה הזמן לקיפול הבא.',
-  },
-  check: {
-    why: 'שלב התפיחה הוא מה שקובע את המרקם של הלחם. לא ממהרים: מחכים שהבצק יתמלא בגזים.',
-    signs: 'אם הבצק עדיין חלש ומשתטח מהר, עושים עוד קיפול עדין.',
-  },
-  divide: {
-    why: 'העיצוב הראשון מסדר כל ככר לכדור. המנוחה הקצרה אחריו מרפה את הבצק, כדי שהעיצוב השני יהיה קל.',
-    signs: 'עוברים לעיצוב רק כשהבצק גדל בנפח, יש בועות קטנות בדפנות, והוא רוטט כשמזיזים את הקופסה. כדאי לסמן את הגובה על הקופסה בהתחלה.',
-  },
-  shape: {
-    why: 'העיצוב השני נותן לככר מתח על פני השטח, שעוזר לה לתפוח למעלה בתנור. מניחים בסלסלה עם התפר למעלה ומכסים.',
-    signs: 'פני הבצק חלקים ומתוחים.',
-  },
-  preheat: {
-    why: 'תנור וכלי אפייה חמים מאוד נותנים ללחם את הדחיפה הראשונה למעלה. לכן מחממים הרבה לפני.',
-    signs: 'התנור הגיע לחום, וכלי האפייה היה בפנים לכל הזמן.',
-  },
-  bake: {
-    why: 'בחלק הראשון, המכסה או האדים שומרים על הקרום רך כדי שהלחם יוכל לתפוח. בחלק השני הקרום מתייבש ומקבל צבע. הלחם יוצא ישר מהמקרר לתנור.',
-    signs: 'צבע אפוי ועמוק, ודפיקה בתחתית הלחם נשמעת חלולה. כל תנור שונה, אז אחרי האפייה הראשונה כדאי לכוונן.',
-  },
-  eat: {
-    why: 'הלחם ממשיך להתבשל ולהתייצב בזמן שהוא מתקרר על רשת. עוד קצת סבלנות, ופרוסה הרבה יותר טובה.',
-    signs: '',
-  },
-};
+export const STEP_TEXT = Object.fromEntries(STEP_KEYS.map((k) => [k, { why: T[`why.${k}`] || '', signs: T[`signs.${k}`] || '' }]));
 
-export const WAIT_TEXT = {
-  wakeWait: 'המחמצת מתעוררת לבד. אפשר ללכת לישון או לצאת מהבית.',
-  finalWait: 'המחמצת עובדת לבד. אפשר לצאת מהבית.',
-  bulkWait: 'הבצק תופח לבד. מחכים לבועות ולבצק רוטט.',
-  fridgeWait: 'המקרר מאט את הבצק, מעמיק את הטעם, ונותן לך גמישות בזמן האפייה.',
-};
+export const WAIT_TEXT = Object.fromEntries(['wakeWait', 'finalWait', 'bulkWait', 'fridgeWait'].map((k) => [k, T[`wait.${k}`]]));
 
-export const CONFLICT_KIND = { sleep: 'שעות השינה', work: 'שעות העבודה' };
+export const CONFLICT_KIND = { sleep: T['conflict.sleep'], work: T['conflict.work'] };
 
-export const FRIDGE_NOTE = 'קמח מלא ממשיך לתסוס מהר יותר גם בקור, כי יש בו יותר חומרי מזון. לכן כמה שיותר קמח מלא, כך הזמן המקסימלי במקרר קצר יותר.';
+export const FRIDGE_NOTE = T['plan.fridgeNote'];
 
-// ---------- Help pages (HTML strings, trusted: written here) ----------
+// ---------- Help pages (HTML built from texts.js) ----------
+const ul = (items) => `<ul>\n${items.map((x) => `<li>${x}</li>`).join('\n')}\n</ul>`;
 
 export const PAGE_PERCENT = `
-<h1>מתכון הוא אחוזים, לא כמויות</h1>
-<p>במתכון של לחם, הקמח הוא תמיד 100%. כל שאר הרכיבים נמדדים ביחס אליו. אם יש 1,000 גרם קמח ו-700 גרם מים, המים הם 70%.</p>
-<p>היתרון: אותו מתכון עובד לככר אחת או לארבע. משנים רק את כמות הקמח, וכל השאר מחושב ממנה.</p>
-<h2>המתכון שלי</h2>
+<h1>${T['percent.title']}</h1>
+<p>${T['percent.p1']}</p>
+<p>${T['percent.p2']}</p>
+<h2>${T['percent.recipeTitle']}</h2>
 <div data-slot="recipe-table"></div>
-<h2>איך מחשבים</h2>
-<p>כל ככר מתחילה ב-350 גרם קמח. לארבע ככרות זה 1,400 גרם קמח. המים: 1,400 כפול 82% = 1,150 גרם. המחמצת: 1,400 כפול 25% = 350 גרם. המלח: כ-2%, כלומר 30 גרם.</p>
-<h2>כמה מילים שכדאי להכיר</h2>
-<ul>
-<li><b>הידרציה:</b> אחוז המים ביחס לקמח. ככל שהיא גבוהה יותר, הבצק רך ודביק יותר, והלחם אוורירי יותר.</li>
-<li><b>קמח חזק:</b> מניטובה, קמח פיצה, קמח לחם או קמח לבן עם הרבה חלבון. הוא סופג יותר מים, ולכן אצלי 82%.</li>
-<li><b>קמח רגיל:</b> סופג פחות מים. מתחילים ב-70%, ואפשר לעלות בהדרגה עד 75%.</li>
-<li><b>מחמצת 100%:</b> מחמצת שיש בה אותה כמות קמח ומים. ככה מתנהגת המחמצת שלנו, כשמאכילים אותה ביחס 1:1:1.</li>
-</ul>
+<h2>${T['percent.howTitle']}</h2>
+<p>${T['percent.how']}</p>
+<h2>${T['percent.wordsTitle']}</h2>
+${ul([1, 2, 3, 4].map((i) => `<b>${T[`percent.word.${i}`]}:</b> ${T[`percent.word.${i}.text`]}`))}
 `;
 
 export const PAGE_STARTER_CARE = `
-<h1>תחזוקת מחמצת</h1>
-<p>המחמצת גרה במקרר בין אפייה לאפייה. בקור היא כמעט לא פעילה, ולכן לפני כל אפייה מעירים אותה בהאכלה אחת עד שלוש, ואז מאכילים אותה האכלה סופית לבצק.</p>
-<h2>אחרי כל אפייה</h2>
-<p>בהאכלה הסופית מכינים קצת יותר ממה שהבצק צריך. 100 גרם חוזרים למקרר, וזו המחמצת לפעם הבאה.</p>
-<h2>להעיר את המחמצת</h2>
-<ul>
-<li>זורקים כמעט את כל המחמצת ומשאירים 20–30 גרם.</li>
-<li>מאכילים בקמח ומים, עם קצת יותר קמח ממים.</li>
-<li>הכמות לא קריטית. המטרה היא רק שהמחמצת תחזור להיות פעילה אחרי התרדמה במקרר.</li>
-<li>כמה האכלות: עד שבוע במקרר, אחת. שבוע עד שבועיים, שתיים. יותר משבועיים, שלוש.</li>
-</ul>
-<p>זה בסדר לזרוק מחמצת. ככה היא נשארת חזקה.</p>
-<h2>יחס האכלה וזמן</h2>
-<p>יחס 1:2:2 פירושו חלק מחמצת, שני חלקים קמח ושני חלקים מים. ככל שהיחס גבוה יותר, למחמצת לוקח יותר זמן להגיע לשיא. ככה מתאימים את המחמצת ללוח הזמנים שלך.</p>
+<h1>${T['care.title']}</h1>
+<p>${T['care.intro']}</p>
+<h2>${T['care.afterTitle']}</h2>
+<p>${T['care.after']}</p>
+<h2>${T['care.wakeTitle']}</h2>
+${ul(list('care.wake'))}
+<p>${T['care.discard']}</p>
+<h2>${T['care.ratioTitle']}</h2>
+<p>${T['care.ratio']}</p>
 <div data-slot="ratio-table"></div>
-<p>הזמנים הם הערכה. קוראים את המחמצת, לא את השעון.</p>
-<h2>איך יודעים שהיא בשיא</h2>
-<ul>
-<li>היא לפחות הכפילה את הנפח שלה. כדאי לסמן את הגובה בגומייה על הצנצנת.</li>
-<li>היא מלאה בועות.</li>
-<li>הריח חמצמץ ונעים, לא חריף.</li>
-<li>החלק העליון מעט מעוגל. אם הוא כבר שוקע, היא עברה את השיא.</li>
-</ul>
+<p>${T['care.estimate']}</p>
+<h2>${T['care.peakTitle']}</h2>
+${ul(list('care.peak'))}
 `;
-
-
 
 // ---------- Photos ----------
 // Every explanation can carry a photo. Drop a file named <key>.jpg into images/ and it shows up.
@@ -130,178 +67,90 @@ export const SHOW_PLACEHOLDERS = true;
 export const IMAGE_DIR = 'images/';
 
 // [file key, what the photo should show]
-export const STEP_PHOTO = {
-  wake: ['wake', 'המחמצת אחרי האכלת התעוררות'],
-  final: ['final-peak', 'מחמצת בשיא'],
-  autolyse: ['autolyse', 'קמח ומים אחרי ערבוב'],
-  levain: ['levain', 'הבצק אחרי שהמחמצת נבלעה'],
-  fold: ['fold', 'ככה עושים קיפול'],
-  check: ['check', 'בצק חזק מול בצק שצריך עוד קיפול'],
-  divide: ['divide', 'בצק מוכן לעיצוב: בועות ורטט'],
-  shape: ['shape', 'ככר בסלסלה, התפר למעלה'],
-  preheat: ['preheat', 'התנור והסיר מתחממים'],
-  bake: ['bake', 'הלחם בתנור'],
-  eat: ['crumb', 'הלחם פרוס'],
-};
+const STEP_FILE = { wake: 'wake', final: 'final-peak', autolyse: 'autolyse', levain: 'levain', fold: 'fold', check: 'check', divide: 'divide', shape: 'shape', preheat: 'preheat', bake: 'bake', eat: 'crumb' };
+export const STEP_PHOTO = Object.fromEntries(STEP_KEYS.map((k) => [k, [STEP_FILE[k], T[`photo.${k}`]]]));
 export const BAKE_PHOTO = {
-  pot: ['bake-pot', 'הבצק נכנס לסיר'],
-  tray: ['bake-tray', 'תבנית המים בתחתית התנור'],
-  stone: ['bake-stone', 'הלחם על האבן'],
+  pot: ['bake-pot', T['photo.bakePot']],
+  tray: ['bake-tray', T['photo.bakeTray']],
+  stone: ['bake-stone', T['photo.bakeStone']],
 };
 
 // ---------- Water levels ----------
-export const WATER_TEXT = {
-  70: { name: 'לחם ראשון', tip: 'פעם ראשונה? נשארים ב-70%. הבצק פחות דביק וקל יותר לעיצוב. אחרי לחם שיצא טוב, עולים דרגה.' },
-  72: { name: 'צעד קטן', tip: 'קצת יותר מים, לחם קצת יותר אוורירי. הבצק עדיין נוח לעבודה.' },
-  75: { name: 'בצק רך', tip: 'בצק רך ודביק יותר. מרטיבים ידיים בקיפולים ועובדים בעדינות. בקמח רגיל זו הדרגה הגבוהה.' },
-  78: { name: 'מתקדמים', tip: 'בצק רטוב. צריך כבר קצת ניסיון בעיצוב.' },
-  82: { name: 'המתכון המלא', tip: 'המתכון המלא שלי: לחם אוורירי מאוד, בצק רטוב שדורש ידיים מנוסות.' },
-};
+export const WATER_TEXT = Object.fromEntries([70, 72, 75, 78, 82].map((w) => [w, { name: T[`water.${w}.name`], tip: T[`water.${w}.tip`] }]));
 
 // ---------- Equipment ----------
-export const EQUIPMENT_INTRO = 'כמעט הכול כבר יש לך במטבח. לכל פריט יש תחליף מהבית.';
-export const EQUIPMENT_MUST = { key: 'eq-scale', name: 'משקל מטבח', note: 'הדבר היחיד ששווה לקנות', why: 'במחמצת עובדים בגרמים, לא בכוסות.' };
-export const EQUIPMENT = [
-  { key: 'eq-jar', name: 'צנצנת זכוכית עם מכסה', size: '0.5–1 ליטר', why: 'בית למחמצת. רואים דרכה כמה היא תפחה.', alt: 'צנצנת ריבה ריקה' },
-  { key: 'eq-box', name: 'קופסה גדולה עם מכסה', size: '4–5 ליטר לשתי ככרות', why: 'לבצק, לערבוב ולקיפולים. הבצק גדל בערך פי שניים, אז צריך מקום.', alt: 'קערה גדולה עם צלחת מעליה' },
-  { key: 'eq-bowl', name: 'קערה ומגבת מטבח', size: 'קערה בקוטר של כ-20 ס"מ, אחת לכל ככר', why: 'במקום סלסלת התפחה. מקמחים את המגבת היטב.', alt: 'כל קערה בגודל דומה' },
-  { key: 'eq-pot', name: 'סיר עם מכסה שנכנס לתנור', size: 'קוטר 24–26 ס"מ', why: 'הכי סלחני ללחם ראשון. בלי ידיות פלסטיק.', alt: 'תבנית תנור רגילה, ותבנית נוספת למים' },
-  { key: 'eq-paper', name: 'נייר אפייה', why: 'מניחים את הבצק על הנייר, ומורידים אותו לסיר החם כשמחזיקים בקצוות הנייר. ככה הידיים לא נוגעות בסיר.', alt: 'קמח על התבנית' },
-  { key: 'eq-thermo', name: 'מדחום תנור', why: 'כל תנור מתנהג קצת אחרת, והחום שמכוונים הוא לא תמיד החום האמיתי. מדחום קטן שנכנס לתנור מראה כמה חם באמת.', alt: 'אופים פעם ראשונה, ומכווננים לפעם הבאה לפי הצבע' },
-  { key: 'eq-knife', name: 'סכין חדה', why: 'לחריצה על הלחם לפני התנור.', alt: 'סכין משוננת או מספריים' },
-  { key: 'eq-rack', name: 'רשת לצינון', why: 'שהלחם לא יזיע מלמטה.', alt: 'רשת התנור' },
-  { key: 'eq-mixer', name: 'מיקסר (לא חובה)', why: 'נוח לערבוב הראשון של המים והקמח. את הבצק מותחים אחר כך בידיים.', alt: 'כף גדולה או יד רטובה' },
-];
-export const FRIDGE_SPACE = 'מקום במקרר: מדף אחד פנוי לקערות, בלילה שלפני האפייה.';
-export const INGREDIENTS = 'קמח חזק או קמח לבן רגיל · קמח מלא · מלח · מים מהברז · זיתים, אם רוצים';
-export const EQUIPMENT_OUTRO = 'סלסלות התפחה, סכין חריצה מיוחדת וסיר ברזל יצוק הם נחמדים, אבל לא חובה. אפשר להוסיף אותם אחרי כמה לחמים, אם בכלל.';
-export const OVEN_NOTE = 'כל תנור שונה: יש תנורים חמים יותר ויש קרירים יותר, ובמצב טורבו הכול מהיר יותר. מדחום תנור עוזר לדעת מה החום האמיתי. אחרי האפייה הראשונה מכווננים: צבע בהיר מדי, מוסיפים כמה דקות או מעלות. כהה מדי, מורידים.';
-export const MULTIPLY_NOTE = 'רוצים יותר מ-4 ככרות? מכפילים את כל הכמויות במספר הרצוי, ואופים בכמה סבבים.';
+export const EQUIPMENT_INTRO = T['equipment.intro'];
+export const EQUIPMENT_MUST = { key: 'eq-scale', name: T['eq.scale.name'], note: T['eq.scale.note'], why: T['eq.scale.why'] };
+export const EQUIPMENT = ['jar', 'box', 'bowl', 'pot', 'paper', 'thermo', 'knife', 'rack', 'mixer'].map((k) => {
+  const item = { key: `eq-${k}`, name: T[`eq.${k}.name`] };
+  if (T[`eq.${k}.size`]) item.size = T[`eq.${k}.size`];
+  item.why = T[`eq.${k}.why`];
+  item.alt = T[`eq.${k}.alt`];
+  return item;
+});
+export const FRIDGE_SPACE = T['equipment.fridge'];
+export const INGREDIENTS = T['equipment.ingredients'];
+export const EQUIPMENT_OUTRO = T['equipment.outro'];
+export const OVEN_NOTE = T['equipment.oven'];
+export const MULTIPLY_NOTE = T['common.multiply'];
 
 // ---------- Starter from scratch, day by day ----------
-export const STARTER_INTRO = 'מחמצת מאפס לוקחת בדרך כלל שבוע עד שבועיים. כל יום עושים אותו דבר פשוט, ומסתכלים מה קורה. צריך רק צנצנת, משקל, קמח ומים.';
-export const STARTER_BEFORE = [
-  'קמח: בימים הראשונים כדאי קמח מלא או קמח שיפון. אחר כך אפשר לעבור לקמח שתאפו איתו.',
-  'מים: מהברז.',
-  'מקום: על השיש, לא ליד התנור ולא בשמש.',
-  'מכסה: מניחים על הצנצנת בלי להדק, ומסמנים את הגובה בגומייה אחרי כל האכלה.',
-];
-export const STARTER_DAYS = [
-  { day: 'יום 1', photo: 'starter-day1', do: 'מערבבים 10 גרם קמח ו-10 גרם מים בצנצנת נקייה. מכסים בלי להדק.', expect: 'כלום. זה רק קמח ומים, וזה בסדר.' },
-  { day: 'יום 2', photo: 'starter-day2', do: 'משאירים 10 גרם מהתערובת וזורקים את השאר. מוסיפים 10 גרם קמח ו-10 גרם מים ומערבבים.', expect: 'אולי כמה בועות קטנות. אולי כלום.' },
-  { day: 'יום 3', photo: 'starter-day3', do: 'כמו אתמול: 10 גרם מחמצת, 10 גרם קמח, 10 גרם מים.', expect: 'לפעמים פתאום הרבה בועות וריח חזק ומוזר. זו עוד לא המחמצת, אלה חיידקים שבאים והולכים.' },
-  { day: 'יום 4', photo: 'starter-day4', do: 'אותו דבר: 10 גרם מחמצת, 10 גרם קמח, 10 גרם מים.', expect: 'הרבה פעמים יום שקט, ונראה כאילו הכול נעצר. כאן רוב האנשים מוותרים, ובדיוק כאן צריך סבלנות.' },
-  { day: 'יום 5', photo: 'starter-day5', do: 'אותו דבר: 10 גרם מחמצת, 10 גרם קמח, 10 גרם מים.', expect: 'הריח נהיה חמצמץ ונעים יותר, ויש קצת בועות אחרי האכלה.' },
-  { day: 'מיום 6', photo: 'starter-ready', do: 'ממשיכים להאכיל פעם ביום, באותה צורה, עד שהמחמצת מוכנה.', expect: 'היא מתחילה לגדול באופן קבוע אחרי כל האכלה. בחורף זה יכול לקחת עוד שבוע ויותר.' },
-];
-export const STARTER_READY = [
-  'היא מכפילה את הנפח שלה תוך 4–8 שעות אחרי האכלה,',
-  'מלאה בועות,',
-  'הריח חמצמץ ונעים,',
-  'וכל זה קורה כמה ימים ברצף.',
-];
-export const STARTER_NORMAL = [
-  'שכבת נוזל אפרפר למעלה: המחמצת רעבה. שופכים את הנוזל או מערבבים אותו פנימה, ומאכילים.',
-  'ריח חזק או מוזר בימים הראשונים: עובר לבד.',
-  'מחמצת איטית במטבח קר: נורמלי. אפשר לחפש לה פינה קצת יותר חמימה.',
-];
-export const STARTER_NOT_NORMAL = 'עובש, כלומר כתמים ורודים, כתומים או פלומה על הפנים: זורקים הכול ומתחילים מחדש. גם זה חלק מהדרך.';
-export const STARTER_SEASON = {
-  winter: 'בחורף הכול איטי יותר. אם המטבח קר, זה יכול לקחת שבועיים ויותר.',
-  summer: 'בקיץ היא מתעוררת מהר, אבל גם מתעייפת מהר. שומרים על האכלה קבועה, ואם חם מאוד, אפשר לעבור לפעמיים ביום.',
-};
+export const STARTER_INTRO = T['starter.intro'];
+export const STARTER_BEFORE = list('starter.before');
+const DAY_PHOTO = ['starter-day1', 'starter-day2', 'starter-day3', 'starter-day4', 'starter-day5', 'starter-ready'];
+export const STARTER_DAYS = DAY_PHOTO.map((photo, i) => ({
+  day: T[`starter.day.${i + 1}`], photo, do: T[`starter.day.${i + 1}.do`], expect: T[`starter.day.${i + 1}.expect`],
+}));
+export const STARTER_READY = list('starter.ready');
+export const STARTER_NORMAL = list('starter.normal');
+export const STARTER_NOT_NORMAL = T['starter.restart'];
+export const STARTER_SEASON = { winter: T['starter.winter'], summer: T['starter.summer'] };
 
 // ---------- Baking mode and active bake ----------
-export const LOCKED_NOTE = 'הזמנים של האפייה הזו נעולים. אפשר לרענן, לסגור ולחזור, והתוכנית לא תשתנה.';
-export const INSTALL_TEXT = 'האתר ייפתח כמו אפליקציה, ישר לצעד שבו עצרתם, ויעבוד גם בלי Wi-Fi במטבח.';
-export const INSTALL_IOS = 'באייפון: בספארי לוחצים על כפתור השיתוף, ואז "הוספה למסך הבית".';
-export const INSTALL_ANDROID = 'באנדרואיד: בכרום לוחצים על שלוש הנקודות, ואז "הוספה למסך הבית" או "התקנת אפליקציה".';
+export const LOCKED_NOTE = T['mine.locked'];
+export const INSTALL_TEXT = T['install.text'];
+export const INSTALL_IOS = T['install.ios'];
+export const INSTALL_ANDROID = T['install.android'];
 
 // ---------- Guides (the "מדריכים" tab) ----------
-export const GUIDES = [
-  { route: 'glossary', title: 'מילון מונחים', sub: 'מה זה שיא, קיפול, ומה אומר 1:1:1' },
-  { route: 'equipment', title: 'ציוד', sub: 'מה צריך כדי להתחיל, ומה יש כבר בבית' },
-  { route: 'starter', title: 'מחמצת מאפס', sub: 'יום אחרי יום, ומה נורמלי' },
-  { route: 'care', title: 'תחזוקת מחמצת', sub: 'להעיר אותה, יחסי האכלה וזמנים' },
-  { route: 'technique', title: 'קיפול, עיצוב ואפייה', sub: 'איך עושים, ואיך יודעים שהבצק מוכן' },
-  { route: 'water', title: 'כמה מים?', sub: 'דרגות מים למתחילים' },
-  { route: 'seasons', title: 'קיץ וחורף', sub: 'מה משתנה בין העונות' },
-  { route: 'how', title: 'איך התכנון עובד', sub: 'למה מתחילים מהתנור ובונים אחורה' },
-  { route: 'percent', title: 'אחוזי אופה', sub: 'למה מתכון הוא אחוזים' },
-  { route: null, title: 'שאלות נפוצות', sub: 'בקרוב' },
-];
+export const GUIDES = ['glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent', 'faq']
+  .map((r) => ({ route: r === 'faq' ? null : r, title: T[`guide.${r}`], sub: T[`guide.${r}.sub`] }));
 
 // Which guide to suggest next to each step: [route, section, link text]
 export const STEP_GUIDE = {
-  wake: ['care', '', 'מדריך: להעיר את המחמצת'],
-  final: ['care', '', 'מדריך: איך יודעים שהמחמצת בשיא'],
-  fold: ['technique', 'fold', 'מדריך: איך עושים קיפול'],
-  check: ['technique', 'ready', 'מדריך: מתי הבצק מוכן'],
-  divide: ['technique', 'ready', 'מדריך: מתי הבצק מוכן'],
-  shape: ['technique', 'shape', 'מדריך: איך מעצבים'],
-  preheat: ['technique', 'bake', 'מדריך: אפייה'],
-  bake: ['technique', 'bake', 'מדריך: אפייה'],
+  wake: ['care', '', T['guideLink.wake']],
+  final: ['care', '', T['guideLink.final']],
+  fold: ['technique', 'fold', T['guideLink.fold']],
+  check: ['technique', 'ready', T['guideLink.ready']],
+  divide: ['technique', 'ready', T['guideLink.ready']],
+  shape: ['technique', 'shape', T['guideLink.shape']],
+  preheat: ['technique', 'bake', T['guideLink.bake']],
+  bake: ['technique', 'bake', T['guideLink.bake']],
 };
 
-export const TECHNIQUE = [
-  { id: 'fold', title: 'קיפול', photo: 'fold', photoLabel: 'ככה עושים קיפול',
-    text: 'מרטיבים את הידיים. תופסים צד אחד של הבצק, מותחים אותו למעלה עד שמרגישים התנגדות, ומקפלים מעל הבצק. מסובבים את הקופסה רבע סיבוב וחוזרים, ארבע פעמים בסך הכול. מכסים.',
-    tip: 'הבצק נדבק? עוד קצת מים על הידיים, לא קמח.' },
-  { id: 'ready', title: 'מתי הבצק מוכן לעיצוב', photo: 'divide', photoLabel: 'בצק מוכן: בועות ורטט',
-    text: 'הבצק גדל בנפח, יש בועות קטנות בדפנות ובפנים, והוא רוטט כשמזיזים את הקופסה. כדאי לסמן את הגובה על הקופסה בהתחלה, כדי לראות כמה הוא גדל.',
-    tip: 'בחורף זה לוקח יותר זמן, בקיץ פחות. לא בטוחים? עדיף לחכות עוד קצת.' },
-  { id: 'shape', title: 'עיצוב', photo: 'shape', photoLabel: 'ככר בקערה, התפר למעלה',
-    text: 'עיצוב ראשון: מוציאים את הבצק למשטח, מחלקים לפי משקל, ומגלגלים כל חתיכה לכדור רפוי. נותנים לנוח 10–15 דקות. עיצוב שני: הופכים, מקפלים את הצדדים פנימה כמו מעטפה, ומגלגלים לכדור מתוח. מניחים בקערה עם מגבת מקומחת היטב, התפר למעלה, ומכסים.',
-    tip: 'פני הבצק צריכים להיות חלקים ומתוחים. אם הבצק נקרע, הוא עוד לא מוכן או שהידיים יבשות מדי.' },
-  { id: 'bake', title: 'אפייה', photo: 'bake-pot', photoLabel: 'הבצק נכנס לסיר',
-    text: 'הלחם יוצא ישר מהמקרר לתנור. הופכים את הקערה על נייר אפייה, חורצים חריץ אחד בסכין חדה, ומכניסים. בחלק הראשון הלחם מכוסה, במכסה או באדים, כדי שיתפח. בחלק השני מסירים את הכיסוי, והקרום מקבל צבע.',
-    tip: 'מוכן כשהצבע עמוק ודפיקה בתחתית נשמעת חלולה. מחכים שעתיים לפני שפורסים.' },
-  { id: 'oven', title: 'כל תנור שונה', photo: 'eq-thermo', photoLabel: 'מדחום תנור בתוך התנור',
-    text: 'יש תנורים חמים יותר ויש קרירים יותר, ובמצב טורבו הכול מהיר יותר. החום שמכוונים הוא לא תמיד החום האמיתי, ומדחום תנור קטן מראה כמה חם באמת.',
-    tip: 'אחרי האפייה הראשונה מכווננים: לחם בהיר מדי, מוסיפים כמה דקות או מעלות. כהה מדי, מורידים.' },
-];
+const TECH_PHOTO = { fold: 'fold', ready: 'divide', shape: 'shape', bake: 'bake-pot', oven: 'eq-thermo' };
+export const TECHNIQUE = Object.entries(TECH_PHOTO).map(([id, photo]) => ({
+  id, title: T[`tech.${id}.title`], photo, photoLabel: T[`tech.${id}.photo`], text: T[`tech.${id}.text`], tip: T[`tech.${id}.tip`],
+}));
 
-export const WATER_GUIDE_INTRO = 'ככל שיש יותר מים בבצק, הלחם אוורירי יותר, אבל הבצק רטוב ודביק יותר וקשה יותר לעבוד איתו. לכן מתחילים ב-70% ועולים דרגה אחת בכל פעם, אחרי לחם שיצא טוב. בקמח רגיל עוצרים ב-75%, כי הוא לא סופג יותר.';
-
-export const SEASONS_GUIDE_INTRO = 'בחום המחמצת והבצק עובדים מהר, ובקור לאט. מתג העונה, שנמצא בראש מסכי התכנון, מתאים את התוכנית. ברירת המחדל נקבעת לפי החודש: חורף מנובמבר עד אפריל, קיץ ממאי עד אוקטובר.';
-
-export const HOW_GUIDE = [
-  ['מתחילים מהתנור', 'בוחרים מתי הלחם נכנס לתנור, והתוכנית נבנית אחורה: מתי לחמם, מתי לעצב, מתי לקפל, מתי להאכיל ומתי להוציא את המחמצת מהמקרר.'],
-  ['שני סוגים של צעדים', 'בחלק מהצעדים צריך להיות בבית, וליד כל אחד מהם יש אייקון של בית. בשאר הזמן הלחם עובד לבד, ואפשר לישון, לעבוד או לצאת.'],
-  ['איפה יש גמישות', 'הבצק יכול לחכות במקרר בין 6 ל-20 שעות, ואת המחמצת אפשר להאכיל ביחס שנותן לה יותר או פחות זמן. ככה מזיזים את התוכנית בלי לפגוע בלחם.'],
-  ['כשמשהו מתנגש', 'אם צעד נופל בשעות השינה או העבודה, התוכנית מסמנת אותו ומציעה סידור אחר. אפשר גם לכוונן לבד, ב"כוונון מתקדם".'],
-  ['כשמתחילים לאפות', 'לוחצים "מתחילים לאפות", והזמנים ננעלים. אפשר לסגור ולחזור, והתוכנית לא תשתנה.'],
-  ['הזמנים הם הערכה', 'קוראים את הבצק ולא את השעון. בכל צעד מופיעים הסימנים שמראים שאפשר להמשיך.'],
-];
-
-export const MINE_EMPTY = 'אין כרגע אפייה פעילה. מתכננים אפייה, לוחצים "מתחילים לאפות", והיא תחכה לך כאן.';
-
+export const WATER_GUIDE_INTRO = T['waterGuide.intro'];
+export const SEASONS_GUIDE_INTRO = T['seasons.intro'];
+export const HOW_GUIDE = [1, 2, 3, 4, 5, 6].map((i) => [T[`how.${i}.title`], T[`how.${i}.text`]]);
+export const MINE_EMPTY = T['mine.empty'];
 
 // ---------- Mixing: by hand or with a mixer ----------
 export const MIX = {
-  hand: { label: 'ביד', text: 'מערבבים את המים והקמח בכף או ביד רטובה, רק עד שאין קמח יבש.' },
-  mixer: { label: 'במיקסר', text: 'מערבבים את המים והקמח במהירות נמוכה, כ-5 דקות, רק עד שאין קמח יבש. בקיץ שמים לב שהבצק לא מתחמם. המיקסר רק מערבב: את הגמישות בונים אחר כך, כשמותחים ומקפלים את הבצק בידיים.' },
+  hand: { label: T['mix.hand'], text: T['mix.handText'] },
+  mixer: { label: T['mix.mixer'], text: T['mix.mixerText'] },
 };
 
 // ---------- Glossary ----------
-export const GLOSSARY = [
-  ['מחמצת', 'קמח ומים שתוססים בזכות שמרי בר וחיידקים. היא מה שמתפיח את הלחם, במקום שמרים מהחנות.'],
-  ['האכלה', 'מוסיפים למחמצת קמח ומים, כדי שתתעורר ותתחזק.'],
-  ['יחס האכלה, למשל 1:2:2', 'חלק אחד מחמצת, 2 חלקים קמח ו-2 חלקים מים, לפי משקל. למשל 20 גרם מחמצת, 40 גרם קמח ו-40 גרם מים. ככל שהיחס גבוה יותר, לוקח למחמצת יותר זמן להגיע לשיא.'],
-  ['שיא', 'הרגע שבו המחמצת הכי חזקה: הכפילה נפח, מלאה בועות, והחלק העליון מעט מעוגל. זה הזמן להכניס אותה לבצק.'],
-  ['אוטוליזה', 'מערבבים קמח ומים ונותנים להם לנוח לפני שמוסיפים את המחמצת. הקמח סופג את המים והבצק נהיה גמיש יותר.'],
-  ['קיפול', 'מותחים צד של הבצק למעלה ומקפלים אותו מעל עצמו. ככה בונים חוזק בבצק בלי לישה.'],
-  ['תפיחה בקופסה', 'הזמן שבו הבצק תופח כגוש אחד, מהוספת המחמצת ועד החלוקה. שלב חשוב למרקם של הלחם.'],
-  ['עיצוב ראשון ושני', 'בראשון מסדרים כל ככר לכדור רפוי. בשני נותנים לה את הצורה הסופית ומתח על פני השטח.'],
-  ['אחוז מים (הידרציה)', 'כמה מים יש בבצק ביחס לקמח. 70% פירושו 700 גרם מים לכל קילו קמח.'],
-  ['אחוזי אופה', 'שיטה לכתוב מתכון: הקמח הוא 100%, וכל רכיב אחר נמדד ביחס אליו.'],
-  ['חריצה', 'חתך בפני הלחם לפני התנור, כדי שיתפח במקום שבחרתם ולא ייקרע סתם.'],
-];
+export const GLOSSARY = Object.keys(T).filter((k) => /^glossary\.\d+\.term$/.test(k)).map((k) => [T[k], T[k.replace('.term', '.text')]]);
 
 export function ratioExplain(r) {
-  const parts = (n) => (n === 1 ? 'חלק אחד' : `${n} חלקים`);
-  const and = r === 1 ? 'וחלק אחד' : `ו-${r} חלקים`;
-  return `${r === 1 ? '1:1:1' : `1:${r}:${r}`} פירושו חלק אחד מחמצת, ${parts(r)} קמח ${and} מים, לפי משקל.`;
+  const parts = r === 1 ? T['ratio.onePart'] : t('ratio.parts', { n: r });
+  const and = r === 1 ? T['ratio.andOne'] : t('ratio.andParts', { n: r });
+  return t('ratio.explain', { ratio: r === 1 ? '1:1:1' : `1:${r}:${r}`, parts, andParts: and });
 }
 
-export const READ_ALOUD = { on: 'הקראה', stop: 'עצירה', auto: 'הקראה אוטומטית בכל צעד' };
+export const READ_ALOUD = { on: T['bake.readAloud'], stop: T['bake.readStop'], auto: T['bake.readAuto'] };
