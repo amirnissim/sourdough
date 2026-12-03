@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'v2.0.0';
+const VERSION = 'v2.0.1';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/engine.js', 'js/content.js', 'js/ics.js',
   'favicon.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',

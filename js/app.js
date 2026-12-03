@@ -524,7 +524,7 @@ function viewBake() {
     ${ph ? photo(ph[0], ph[1], 'dark') : ''}
     ${t.signs ? `<div class="box"><small>ממשיכים כש</small>${t.signs}</div>` : ''}
     ${t.why ? `<div class="why">
-      <button type="button" class="whytoggle" data-act="why" aria-expanded="${showWhy}"><span>למה?</span><span class="switch" aria-hidden="true"><span></span></span></button>
+      <button type="button" class="whylink" data-act="why" aria-expanded="${showWhy}"><span>למה עושים את זה?</span>${svg('<path d="M6 9l6 6 6-6"/>', 18)}</button>
       ${showWhy ? `<p>${t.why}</p>` : ''}
     </div>` : ''}
     <div class="bottom">
