@@ -11,7 +11,7 @@ import { loadTexts, placeholders, rewriteTexts, syncStatic } from './texts-lib.m
 const [file, flag] = process.argv.slice(2);
 if (!file) { console.error('usage: node tools/texts-import.mjs doc.json [--dry]'); process.exit(1); }
 const raw = JSON.parse(readFileSync(file, 'utf8'));
-const doc = raw.document || raw;
+const doc = raw.document || raw.content || raw;
 
 let pending = 0;
 // Text of a list of structural elements, skipping suggested insertions (not accepted yet)
