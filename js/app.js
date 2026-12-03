@@ -10,7 +10,6 @@ const ACTIVE_KEY = 'sourdough:active';
 const INSTALL_KEY = 'sourdough:install-dismissed';
 const SPEAK_KEY = 'sourdough:speak-auto';
 const WELCOME_KEY = 'sourdough:welcomed';
-let firstVisit = false; // true while the welcome page is showing as the very first screen
 const DAY_LETTERS = T['days.letters'].split(',').map((x) => x.trim());
 
 // ---------- icons (inline SVG, stroke only) ----------
@@ -32,6 +31,7 @@ const ICON = {
   sun: () => svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>', 16),
   close: () => svg('<path d="M6 6l12 12M18 6L6 18"/>', 20),
   chevron: () => svg('<path d="M6 9l6 6 6-6"/>', 18),
+  sprout: (c) => svg('<path d="M12 21V11"/><path d="M12 11C12 7 9 4 5 4c0 4 3 7 7 7z"/><path d="M12 13c0-3 2.5-5.5 6-5.5 0 3.5-2.5 5.5-6 5.5z"/>', 22, '', c),
   speaker: () => svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', 20),
 };
 
@@ -175,7 +175,6 @@ if (!location.hash && getActive()) {
 } else if (!location.hash && !load(WELCOME_KEY)) {
   // First visit with no address: show the welcome page once. Shared plan links skip it.
   route = 'welcome';
-  firstVisit = true;
 }
 
 function save() {
@@ -294,8 +293,9 @@ function installCard() {
 function tabbar() {
   const a = getActive();
   const tabOf = { mine: 'mine', bake: 'mine', wizard: 'wizard', plan: isLocked() ? 'mine' : 'wizard', recipe: isLocked() ? 'mine' : 'wizard' };
-  const cur = firstVisit ? '' : tabOf[route] || 'guides';
+  const cur = route === 'welcome' ? 'welcome' : tabOf[route] || 'guides';
   const tabs = [
+    ['welcome', T['tabs.welcome'], ICON.sprout, link('welcome')],
     ['mine', T['tabs.mine'], ICON.bread, a ? `#/mine?${a.q}` : link('mine')],
     ['wizard', T['tabs.wizard'], ICON.plus, link('wizard')],
     ['guides', T['tabs.guides'], ICON.book, link('guides')],
@@ -769,7 +769,7 @@ function viewSeasons() {
 }
 
 function viewWelcome() {
-  return `${header({ title: T['welcome.title'], badge: true, back: firstVisit ? null : { href: link('guides'), label: T['guides.back'] } })}
+  return `${header({ title: T['welcome.title'], badge: true, })}
   <p class="lead">${T['welcome.lead']}</p>
   ${photo('welcome', T['welcome.photo'])}
   <p>${T['welcome.intro']}</p>
@@ -828,7 +828,6 @@ function render(prevRoute) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = bake ? '#3E3430' : st.season === 'winter' ? '#F2ECE6' : '#F8E9DD';
   let html;
-  if (route !== 'welcome') firstVisit = false;
   switch (route) {
     case 'welcome': html = viewWelcome(); store(WELCOME_KEY, true); break;
     case 'mine': html = viewMine(); break;

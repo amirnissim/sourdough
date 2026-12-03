@@ -115,7 +115,7 @@ export const INSTALL_IOS = T['install.ios'];
 export const INSTALL_ANDROID = T['install.android'];
 
 // ---------- Guides (the "מדריכים" tab) ----------
-export const GUIDES = ['welcome', 'glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent', 'faq']
+export const GUIDES = ['glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent', 'faq']
   .map((r) => ({ route: r === 'faq' ? null : r, title: T[`guide.${r}`], sub: T[`guide.${r}.sub`] }));
 
 // Which guide to suggest next to each step: [route, section, link text]

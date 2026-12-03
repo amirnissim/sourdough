@@ -1,5 +1,6 @@
 # Versions
 
+- **3.5.0** – "ברוכים הבאים" is its own tab (first on the right), opened by default on the first visit; removed from the guides list.
 - **3.4.0** – Welcome page ("על המחשבון"): what the site is, how it works and the principles. Shown once on the first visit and kept first in the guides. Beta label, beta note and version number moved there. The WhatsApp message now includes the version.
 - **3.3.0** – All site texts moved to one file (`js/texts.js`) so they can be edited in a Google Doc and brought back with `tools/texts-import.mjs`. No visible change.
 - **3.2.0** – Friendly rounded amounts (to the nearest 5 g, e.g. 90 instead of 92). Version number at the bottom of every page.
