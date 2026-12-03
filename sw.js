@@ -1,12 +1,16 @@
 // Offline support. Keep VERSION equal to APP_VERSION in js/version.js, so phones pick up new files.
-const VERSION = 'v3.5.0';
+const VERSION = 'v3.5.1';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/engine.js', 'js/content.js', 'js/ics.js', 'js/version.js', 'js/texts.js',
   'favicon.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 
+// Take every file straight from the server (not the browser's short-term cache, which GitHub Pages
+// keeps for up to 10 minutes), so a new version never starts with old code.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION)
+    .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -15,6 +19,14 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
+const keep = (key, res) => {
+  if (res.ok || res.type === 'opaque') {
+    const copy = res.clone();
+    caches.open(VERSION).then((c) => c.put(key, copy));
+  }
+  return res;
+};
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -22,25 +34,16 @@ self.addEventListener('fetch', (e) => {
   const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (url.origin !== location.origin && !isFont) return;
 
-  // Pages: network first, so updates show up; the cached copy when offline.
-  if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(VERSION).then((c) => c.put('index.html', copy));
-      return res;
-    }).catch(() => caches.match('index.html')));
+  // Fonts never change: cached copy first.
+  if (isFont) {
+    e.respondWith(caches.match(req).then((cached) => cached || fetch(req).then((res) => keep(req, res))));
     return;
   }
 
-  // Everything else: cached copy right away, refreshed in the background. Only good responses are kept.
-  e.respondWith(caches.match(req).then((cached) => {
-    const fresh = fetch(req).then((res) => {
-      if (res.ok || res.type === 'opaque') {
-        const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(req, copy));
-      }
-      return res;
-    }).catch(() => cached);
-    return cached || fresh;
-  }));
+  // The site's own files: always ask the server first (a quick check when nothing changed),
+  // and use the saved copy only when there is no connection, for example in the kitchen.
+  const key = req.mode === 'navigate' ? 'index.html' : req;
+  e.respondWith(fetch(req, { cache: 'no-cache' })
+    .then((res) => keep(key, res))
+    .catch(() => caches.match(key, { ignoreSearch: true })));
 });
