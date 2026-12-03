@@ -239,6 +239,7 @@ function guideLink(r, s, text, dark = false) {
 
 function whatsappCard(withPlan = false) {
   return `<a class="linkcard big" href="${C.whatsappLink(withPlan ? shareUrl() : '')}" target="_blank" rel="noopener">${ICON.chat()}<span>נתקעת או שיש שאלה? כתבו לי בוואטסאפ</span><span class="arrow">←</span></a>
+  <p class="small muted center">${C.WHATSAPP_FALLBACK}</p>
   <p class="small muted center">${C.FIRST_VERSION_NOTE}</p>`;
 }
 

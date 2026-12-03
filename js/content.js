@@ -1,13 +1,17 @@
 // All the site's explanatory texts live here, so they're easy to edit in one place.
 // Draft written for Amir to review and rewrite in his own voice.
 
-export const WHATSAPP_NUMBER = 'REMOVED';
+// WhatsApp username (not a phone number), so no number is published on the site.
+export const WHATSAPP_USERNAME = 'amirnissim';
 
 export function whatsappLink(planUrl) {
   let text = 'היי אמיר! אני מתכנן לאפות לחם מחמצת עם המחשבון שלך ויש לי שאלה:\n\n';
   if (planUrl) text += `\n\nהתוכנית שלי: ${planUrl}`;
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${WHATSAPP_USERNAME}?text=${encodeURIComponent(text)}`;
 }
+
+// Shown under the button, for phones where username links don't open a chat yet.
+export const WHATSAPP_FALLBACK = `הקישור לא נפתח? מחפשים בוואטסאפ את \u200E@${WHATSAPP_USERNAME}`;
 
 export const FIRST_VERSION_NOTE = 'זו גרסה ראשונה, ואני ממשיך לשפר אותה. נתקעת או שיש לך שאלה? כתוב לי.';
 
