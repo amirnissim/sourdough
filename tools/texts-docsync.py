@@ -12,6 +12,7 @@ Two passes, each producing the arguments for one Google Docs `update_doc` call:
   - rows whose "where" or "text" differ from texts.js get the new words
   - IDs missing from a table that has the rest of their section get a new row in place
   - sections with no table yet get a heading and a table, before the next section's heading
+  - rows whose ID is gone from texts.js are deleted
   - rows with a pending suggestion are left alone (listed on stderr): accept or reject first
 `style` makes every row look like the export: gray "where", small gray ID, right-to-left text.
 
@@ -167,6 +168,18 @@ def content(doc, body, tab, sections):
             for r, c in reversed(cells):
                 reqs.append({'insertText': {'location': loc(i + 4 + r * (2 * C + 1) + 2 * c, tab), 'text': rows[r][c]}})
             groups.append((h, reqs))
+
+    # 4. rows whose ID no longer exists on the site
+    known = {k for sec in sections for k, _, _ in sec['items']}
+    for t in tbls:
+        for i, r in enumerate(t['rows']):
+            if i == 0 or not r['id'] or r['id'] in known:
+                continue
+            if any(c['sugg'] for c in r['cells']):
+                warn.append(f"{r['id']}: no longer on the site, but has a pending suggestion; left as is")
+                continue
+            groups.append((r['row']['startIndex'], [{'deleteTableRow': {'tableCellLocation': {
+                'tableStartLocation': loc(t['el']['startIndex'], tab), 'rowIndex': i, 'columnIndex': 0}}}]))
 
     groups.sort(key=lambda g: g[0], reverse=True)
     requests = [r for _, g in groups for r in g]
