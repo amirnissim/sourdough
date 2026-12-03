@@ -5,7 +5,7 @@ import * as E from '../js/engine.js';
 
 const now = new Date(2026, 11, 2, 16, 50).getTime();
 const base = {
-  ovenTime: new Date(2026, 11, 4, 8, 0), season: 'winter', loaves: 4, flour: 'strong',
+  ovenTime: new Date(2026, 11, 4, 8, 0), season: 'winter', loaves: 4, flour: 'strong', water: 82,
   method: 'pot', starterAge: 'week', schedule: E.PRESETS.home,
 };
 
@@ -29,8 +29,13 @@ test('summer uses less starter', () => {
   assert.equal(E.computeRecipe({ ...base, season: 'summer' }).levain, 280);
 });
 
-test('regular flour uses 70% water', () => {
-  assert.equal(E.computeRecipe({ ...base, flour: 'regular' }).water, 980);
+test('beginners start at 70% water, regular flour stops at 75%', () => {
+  assert.equal(E.computeRecipe({ loaves: 2 }).water, 490);
+  assert.equal(E.computeRecipe({ ...base, flour: 'regular' }).water, 1050);
+  assert.equal(E.waterFor('regular', 82), 75);
+  assert.equal(E.nextWaterLevel('strong', 70), 72);
+  assert.equal(E.nextWaterLevel('regular', 75), null);
+  assert.equal(E.nextWaterLevel('strong', 82), null);
 });
 
 test('wake-up feedings leave enough for the next step', () => {

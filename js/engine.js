@@ -23,9 +23,24 @@ export const RATIO_RANGES = {
 };
 
 export const FLOURS = {
-  strong: { hydration: 1150 / 1400, label: 'קמח חזק', whiteName: 'קמח מניטובה (או קמח חזק אחר)' },
-  regular: { hydration: 0.70, label: 'קמח רגיל', whiteName: 'קמח לבן' },
+  strong: { maxWater: 82, label: 'קמח חזק', whiteName: 'קמח מניטובה (או קמח חזק אחר)' },
+  regular: { maxWater: 75, label: 'קמח רגיל', whiteName: 'קמח לבן' },
 };
+
+// Water levels (% of flour). Beginners start at 70% and go up one level at a time.
+export const WATER_LEVELS = [70, 72, 75, 78, 82];
+export const WATER_START = 70;
+
+export function waterFor(flour, level) {
+  const max = (FLOURS[flour] || FLOURS.strong).maxWater;
+  return Math.min(WATER_LEVELS.includes(level) ? level : WATER_START, max);
+}
+
+export function nextWaterLevel(flour, level) {
+  const cur = waterFor(flour, level);
+  const next = WATER_LEVELS.find((v) => v > cur);
+  return next && next <= (FLOURS[flour] || FLOURS.strong).maxWater ? next : null;
+}
 
 export const WHOLE_SHARE = 500 / 1400; // 36%
 export const FLOUR_PER_LOAF = 350;
@@ -74,14 +89,16 @@ export function ratioLabel(r) {
 
 // ---------- Recipe ----------
 
-export function computeRecipe({ loaves = 4, flour = 'strong', season = 'winter' } = {}) {
+export function computeRecipe({ loaves = 2, flour = 'strong', season = 'winter', water: level = WATER_START } = {}) {
   const F = FLOUR_PER_LOAF * loaves;
   const fl = FLOURS[flour] || FLOURS.strong;
+  const lvl = waterFor(flour, level);
+  const hydration = lvl === 82 ? 1150 / 1400 : lvl / 100; // 82% is the original recipe: 1150 g water per 1400 g flour
   const s = SEASONS[season] || SEASONS.winter;
   const g = (x) => Math.round(x);
   const white = g(F * (1 - WHOLE_SHARE));
   const whole = F - white;
-  const water = g(F * fl.hydration);
+  const water = g(F * hydration);
   const levain = g(F * s.levainPct);
   const salt = g(F * 30 / 1400);
   const olives = g(F * 100 / 1400);
@@ -89,13 +106,13 @@ export function computeRecipe({ loaves = 4, flour = 'strong', season = 'winter' 
   const rows = [
     { key: 'white', name: fl.whiteName, pct: pct(1 - WHOLE_SHARE), grams: white },
     { key: 'whole', name: 'קמח מלא', pct: pct(WHOLE_SHARE), grams: whole },
-    { key: 'water', name: 'מים', pct: pct(fl.hydration), grams: water },
+    { key: 'water', name: 'מים', pct: pct(hydration), grams: water },
     { key: 'levain', name: 'מחמצת פעילה', pct: pct(s.levainPct), grams: levain },
     { key: 'salt', name: 'מלח', pct: '2.1%', grams: salt },
     { key: 'olives', name: 'זיתים או תוספת אחרת (לא חובה)', pct: '7%', grams: olives, optional: true },
   ];
   const total = white + whole + water + levain + salt;
-  return { flourTotal: F, rows, white, whole, water, levain, salt, olives, total, perLoaf: g(total / loaves), levainRange: s.levainRange, levainPct: s.levainPct };
+  return { flourTotal: F, hydration, rows, white, whole, water, levain, salt, olives, total, perLoaf: g(total / loaves), levainRange: s.levainRange, levainPct: s.levainPct };
 }
 
 // Final feeding: enough starter for the dough plus the reserve, at ratio 1:r:r.

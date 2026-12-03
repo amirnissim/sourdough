@@ -2,7 +2,7 @@
 
 A small static site that plans a sourdough bake **backwards**: you choose when the bread goes into the oven, and it builds the whole schedule (starter wake-up feedings, final feeding, mixing, folds, shaping, fridge, bake) around your sleep and work hours.
 
-Live at **https://sourdough.amirnissim.com** (GitHub Pages). First version.
+Live at **https://sourdough.amirnissim.com** (GitHub Pages). Version 2: aimed at first-time bakers, with a path for people who already have a starter.
 
 ## Run locally
 
@@ -28,10 +28,12 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 | `index.html` | Page shell |
 | `css/style.css` | Styles. Clay & linen palette; the season toggle switches colors via `body[data-season]` |
 | `js/engine.js` | Recipe (baker's percentages), feeding ratios and times, backward scheduling, conflict check against the weekly routine, alternative suggestions |
-| `js/content.js` | **All Hebrew texts**: step explanations, help pages, first-version note, WhatsApp number and default message. Edit texts here |
-| `js/app.js` | Screens: wizard, plan, kitchen mode, recipe, help pages; share link, calendar export |
+| `js/content.js` | **All Hebrew texts**: step explanations, help pages, equipment list, day-by-day starter guide, water levels, photo labels, WhatsApp number and message. `SHOW_PLACEHOLDERS` hides the empty photo slots |
+| `js/app.js` | Screens: home (with the active bake), wizard, plan, baking mode, recipe, equipment, help pages; share link, calendar export |
 | `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
 | `tests/engine.test.mjs` | Engine tests |
+| `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Add to home screen and offline support. **Bump `VERSION` in `sw.js` on every deploy** |
 | `CNAME` | Custom domain for GitHub Pages |
 
 ## How the plan is built
@@ -41,6 +43,8 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 - Hands-on steps are checked against sleep and work hours. Folds may slide ±15 minutes. If something clashes, the plan page offers the closest alternative (fridge time and/or feeding ratio).
 - Wake-up feedings: 1, 2 or 3, depending on how long the starter sat in the fridge.
 - The whole plan lives in the URL, so a shared link opens the same plan. The last plan is also kept in the browser.
+- "Start baking" freezes the plan's times on the phone (the active bake). Reloading, going back or opening the site later never recalculates them; opening the site with no address goes straight to the current step.
+- Water starts at 70% and goes up one level at a time (70 → 72 → 75 → 78 → 82%; regular flour stops at 75%).
 
 ## Deploy (GitHub Pages)
 

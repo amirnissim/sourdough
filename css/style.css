@@ -134,7 +134,7 @@ footer { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; ali
 .k .seg { background: transparent; border-color: var(--k-line); }
 .k .seg button { color: var(--k-muted); }
 .k .seg button[aria-pressed="true"] { background: var(--k-btn); color: var(--k-bg); }
-.k .meta { font-size: 15px; color: var(--k-muted); }
+.k .meta { font-size: 14px; color: var(--k-muted); display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .k .bar { height: 6px; background: var(--k-box); border-radius: 999px; overflow: hidden; }
 .k .bar div { height: 6px; background: var(--k-btn); }
 .k h1 { font-size: 34px; line-height: 1.2; }
@@ -145,10 +145,75 @@ footer { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; ali
 .k .next { font-size: 15px; color: var(--k-muted); }
 .k .done { min-height: 72px; border-radius: 16px; border: none; background: var(--k-btn); color: var(--k-bg); font-size: 22px; font-weight: 700; }
 .k .ghost { min-height: 52px; border-radius: 16px; border: 1.5px solid var(--k-line); background: transparent; color: var(--k-fg); font-size: 17px; font-weight: 500; }
-.k .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.k .row2 { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .k .conflict { color: #F2C98A; }
 
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: 1; }
+
+/* photos: a slot next to every explanation */
+.photo { margin: 0; border-radius: 12px; overflow: hidden; }
+.photo img { display: block; width: 100%; height: auto; }
+.photo figcaption { display: none; }
+.photo.missing img { display: none; }
+.photo.missing { border: 1.5px dashed var(--line); background: var(--soft); min-height: 120px; display: flex; align-items: center; justify-content: center; }
+.photo.missing figcaption { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; text-align: center; padding: 10px; }
+.photo.thumb { width: 64px; height: 64px; flex: none; }
+.photo.thumb img { width: 64px; height: 64px; object-fit: cover; }
+.photo.thumb.missing { min-height: 64px; }
+.photo.thumb.missing figcaption span { display: none; }
+.photo.dark.missing { background: #463B36; border-color: var(--k-line); min-height: 110px; }
+.photo.dark.missing figcaption { color: var(--k-muted); }
+body.no-ph .photo.missing { display: none; }
+
+/* home: active bake, install, links */
+.card.active { border: 2px solid var(--accent); border-radius: 16px; }
+.spread { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.label { font-size: 13px; font-weight: 500; color: var(--accent); }
+.big { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.when { font-size: 18px; font-weight: 500; color: var(--accent); }
+.bar { height: 8px; background: var(--soft); border-radius: 999px; overflow: hidden; }
+.bar div { height: 8px; background: var(--accent); }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.three .btn { min-height: 44px; font-size: 13px; padding: 0 6px; }
+.pad { padding: 0 4px; }
+.center { text-align: center; }
+.install { flex-direction: row; align-items: flex-start; gap: 12px; }
+.install svg { flex: none; margin-top: 2px; }
+.grow { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.row-btns { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.row-btns .btn { min-height: 38px; font-size: 14px; }
+.linkbtn { background: none; border: none; color: var(--muted); font-size: 14px; text-decoration: underline; padding: 8px 4px; }
+.linkcard { display: flex; align-items: center; gap: 8px; background: var(--soft); border-radius: 10px; padding: 10px 12px; color: var(--text); text-decoration: none; font-size: 14px; min-height: 44px; }
+.linkcard span:nth-child(2) { flex: 1; }
+.arrow { color: var(--accent); }
+.choices.one { grid-template-columns: 1fr; }
+.choices.three-col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.accent { color: var(--accent); }
+
+/* recipe water levels */
+.levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.levels .choice { padding: 6px 2px; font-weight: 500; }
+.choice.off { background: var(--soft); color: var(--muted); }
+.tip { font-size: 14px; background: var(--soft); border-radius: 10px; padding: 10px 12px; }
+
+/* equipment and lists */
+.item { display: flex; gap: 12px; align-items: center; }
+.card.list .row.item { align-items: center; }
+.must { border: 2px solid var(--accent); }
+ul.plain { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+
+/* baking mode additions */
+.k .late { align-self: flex-start; font-size: 14px; background: var(--k-box); color: #F2D3A9; border-radius: 999px; padding: 4px 12px; }
+.k .why { border-top: 1px solid var(--k-box); border-bottom: 1px solid var(--k-box); }
+.k .why p { font-size: 16px; line-height: 1.6; color: #E2D8CE; padding-bottom: 12px; }
+.whytoggle { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; background: transparent; border: none; color: var(--k-fg); font-size: 17px; font-weight: 500; padding: 0; }
+.switch { width: 44px; height: 26px; border-radius: 999px; background: var(--k-line); padding: 3px; display: inline-flex; justify-content: flex-start; transition: background .2s; }
+.switch span { width: 20px; height: 20px; border-radius: 50%; background: var(--k-fg); }
+.whytoggle[aria-expanded="true"] .switch { background: var(--k-btn); justify-content: flex-end; }
+.k .ghost[aria-disabled="true"] { opacity: .4; }
+.k .ghost.small { min-height: 40px; font-size: 14px; margin-top: 8px; padding: 0 12px; display: block; }
+.center-link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.k a { color: var(--k-fg); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
