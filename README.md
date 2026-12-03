@@ -29,7 +29,7 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 | `css/style.css` | Styles. Clay & linen palette; the season toggle switches colors via `body[data-season]` |
 | `js/engine.js` | Recipe (baker's percentages), feeding ratios and times, backward scheduling, conflict check against the weekly routine, alternative suggestions |
 | `js/content.js` | **All Hebrew texts**: step explanations, help pages, equipment list, day-by-day starter guide, water levels, photo labels, WhatsApp number and message. `SHOW_PLACEHOLDERS` hides the empty photo slots |
-| `js/app.js` | Screens: home (with the active bake), wizard, plan, baking mode, recipe, equipment, help pages; share link, calendar export |
+| `js/app.js` | Screens and navigation: bottom tabs (my bread, new bake, guides), step-by-step wizard, plan, full-screen baking mode, recipe, guide pages; share link, calendar export |
 | `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
 | `tests/engine.test.mjs` | Engine tests |
 | `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |
