@@ -302,3 +302,9 @@ section.card[id] { scroll-margin-top: 16px; }
 .version { text-align: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Welcome page */
+.lead { font-size: 20px; font-weight: 500; line-height: 1.45; margin: 4px 0 12px; }
+.howsteps { list-style: none; padding: 0; margin: 0 0 8px; }
+.howsteps .row { display: flex; gap: 12px; align-items: flex-start; }
+.howsteps .num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--soft); color: var(--accent-text); font-weight: 700; display: grid; place-items: center; font-size: 15px; }

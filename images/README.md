@@ -10,6 +10,7 @@ Tips: landscape (4:3), about 1200 px wide, under ~250 KB. Daylight, from above o
 
 | File | What to shoot |
 | --- | --- |
+| `welcome.jpg` | A finished loaf, for the welcome page (the first thing new visitors see) |
 | `wake.jpg` | The starter a few hours after a wake-up feeding: bubbles, a little rise |
 | `final-peak.jpg` | The starter at its peak: doubled, full of bubbles, slightly domed top |
 | `autolyse.jpg` | Flour and water just mixed, no dry flour left |

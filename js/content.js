@@ -2,6 +2,7 @@
 // (that's the file the writer edits through the Google Doc); this file only
 // arranges them: which photo goes where, list order, links between guides.
 import { T, t } from './texts.js';
+import { APP_VERSION } from './version.js';
 
 const list = (prefix) => Object.keys(T).filter((k) => new RegExp(`^${prefix.replace('.', '\\.')}\\.\\d+$`).test(k)).map((k) => T[k]);
 
@@ -11,6 +12,7 @@ export const WHATSAPP_USERNAME = 'amirnissim';
 export function whatsappLink(planUrl) {
   let text = `${T['wa.message']}\n\n`;
   if (planUrl) text += `\n\n${t('wa.planLine', { url: planUrl })}`;
+  text += `\n\n${t('wa.versionLine', { v: APP_VERSION })}`;
   return `https://wa.me/${WHATSAPP_USERNAME}?text=${encodeURIComponent(text)}`;
 }
 
@@ -113,7 +115,7 @@ export const INSTALL_IOS = T['install.ios'];
 export const INSTALL_ANDROID = T['install.android'];
 
 // ---------- Guides (the "מדריכים" tab) ----------
-export const GUIDES = ['glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent', 'faq']
+export const GUIDES = ['welcome', 'glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent', 'faq']
   .map((r) => ({ route: r === 'faq' ? null : r, title: T[`guide.${r}`], sub: T[`guide.${r}.sub`] }));
 
 // Which guide to suggest next to each step: [route, section, link text]
@@ -137,6 +139,10 @@ export const WATER_GUIDE_INTRO = T['waterGuide.intro'];
 export const SEASONS_GUIDE_INTRO = T['seasons.intro'];
 export const HOW_GUIDE = [1, 2, 3, 4, 5, 6].map((i) => [T[`how.${i}.title`], T[`how.${i}.text`]]);
 export const MINE_EMPTY = T['mine.empty'];
+
+// ---------- Welcome page ----------
+export const WELCOME_HOW = [1, 2, 3].map((i) => T[`welcome.how.${i}`]);
+export const PRINCIPLES = [1, 2, 3, 4].map((i) => [T[`principle.${i}`], T[`principle.${i}.text`]]);
 
 // ---------- Mixing: by hand or with a mixer ----------
 export const MIX = {

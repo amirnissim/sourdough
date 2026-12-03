@@ -9,6 +9,8 @@ const STORE_KEY = 'sourdough:last';
 const ACTIVE_KEY = 'sourdough:active';
 const INSTALL_KEY = 'sourdough:install-dismissed';
 const SPEAK_KEY = 'sourdough:speak-auto';
+const WELCOME_KEY = 'sourdough:welcomed';
+let firstVisit = false; // true while the welcome page is showing as the very first screen
 const DAY_LETTERS = T['days.letters'].split(',').map((x) => x.trim());
 
 // ---------- icons (inline SVG, stroke only) ----------
@@ -115,7 +117,7 @@ function q(s = st) {
 }
 
 const ALIAS = { kitchen: 'bake', new: 'starter', home: '' };
-const ROUTES = ['mine', 'glossary', 'wizard', 'plan', 'bake', 'recipe', 'guides', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent'];
+const ROUTES = ['welcome', 'mine', 'glossary', 'wizard', 'plan', 'bake', 'recipe', 'guides', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent'];
 
 function readRoute() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -170,6 +172,10 @@ if (!location.hash && getActive()) {
   const a = getActive();
   st = fromQuery(a.q, st);
   route = 'bake';
+} else if (!location.hash && !load(WELCOME_KEY)) {
+  // First visit with no address: show the welcome page once. Shared plan links skip it.
+  route = 'welcome';
+  firstVisit = true;
 }
 
 function save() {
@@ -255,8 +261,7 @@ function guideLink(r, s, text, dark = false) {
 
 function whatsappCard(withPlan = false) {
   return `<a class="linkcard big" href="${C.whatsappLink(withPlan ? shareUrl() : '')}" target="_blank" rel="noopener">${ICON.chat()}<span>${T['wa.button']}</span><span class="arrow">←</span></a>
-  <p class="small muted center">${C.WHATSAPP_FALLBACK}</p>
-  <p class="small muted center">${C.FIRST_VERSION_NOTE}</p>`;
+  <p class="small muted center">${C.WHATSAPP_FALLBACK}</p>`;
 }
 
 function durLabel(ms, about = true) {
@@ -289,7 +294,7 @@ function installCard() {
 function tabbar() {
   const a = getActive();
   const tabOf = { mine: 'mine', bake: 'mine', wizard: 'wizard', plan: isLocked() ? 'mine' : 'wizard', recipe: isLocked() ? 'mine' : 'wizard' };
-  const cur = tabOf[route] || 'guides';
+  const cur = firstVisit ? '' : tabOf[route] || 'guides';
   const tabs = [
     ['mine', T['tabs.mine'], ICON.bread, a ? `#/mine?${a.q}` : link('mine')],
     ['wizard', T['tabs.wizard'], ICON.plus, link('wizard')],
@@ -337,7 +342,7 @@ function viewMine() {
       <a class="btn outline" href="${link('starter')}">${T['mine.noStarter']}</a>
     </section>`;
   }
-  return `${header({ title: T['mine.title'], badge: true })}
+  return `${header({ title: T['mine.title'] })}
   ${body}
   ${installCard()}
   ${whatsappCard()}`;
@@ -763,6 +768,22 @@ function viewSeasons() {
   ${ratioTable()}`;
 }
 
+function viewWelcome() {
+  return `${header({ title: T['welcome.title'], badge: true, back: firstVisit ? null : { href: link('guides'), label: T['guides.back'] } })}
+  <p class="lead">${T['welcome.lead']}</p>
+  ${photo('welcome', T['welcome.photo'])}
+  <p>${T['welcome.intro']}</p>
+  <h2>${T['welcome.howTitle']}</h2>
+  <ol class="card list howsteps">${C.WELCOME_HOW.map((x, i) => `<li class="row"><span class="num" aria-hidden="true">${i + 1}</span><span class="body">${x}</span></li>`).join('')}</ol>
+  <h2>${T['welcome.principlesTitle']}</h2>
+  ${C.PRINCIPLES.map(([h, p]) => `<section class="card"><div class="q">${h}</div><p>${p}</p></section>`).join('')}
+  <a class="btn" href="${link('wizard')}">${T['welcome.hasStarter']}</a>
+  <a class="btn outline" href="${link('starter')}">${T['welcome.noStarter']}</a>
+  ${whatsappCard()}
+  <p class="small muted center">${C.FIRST_VERSION_NOTE}</p>
+  <p class="version">${tx('app.version', { v: APP_VERSION })}</p>`;
+}
+
 function viewHow() {
   return `${guideHeader('how')}
   ${C.HOW_GUIDE.map(([h, p]) => `<section class="card"><div class="q">${h}</div><p>${p}</p></section>`).join('')}
@@ -794,7 +815,7 @@ function focusKey(el) {
   return null;
 }
 
-const TITLES = { mine: T['mine.title'], wizard: T['wizard.title'], plan: T['plan.title'], bake: T['bake.title'], recipe: T['recipe.title'], guides: T['guides.title'] };
+const TITLES = { welcome: T['welcome.title'], mine: T['mine.title'], wizard: T['wizard.title'], plan: T['plan.title'], bake: T['bake.title'], recipe: T['recipe.title'], guides: T['guides.title'] };
 
 function render(prevRoute) {
   const fk = focusKey(document.activeElement);
@@ -807,7 +828,9 @@ function render(prevRoute) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = bake ? '#3E3430' : st.season === 'winter' ? '#F2ECE6' : '#F8E9DD';
   let html;
+  if (route !== 'welcome') firstVisit = false;
   switch (route) {
+    case 'welcome': html = viewWelcome(); store(WELCOME_KEY, true); break;
     case 'mine': html = viewMine(); break;
     case 'plan': html = viewPlan(); break;
     case 'bake': html = viewBake(); break;
@@ -826,7 +849,7 @@ function render(prevRoute) {
   }
   // Keep number ranges like 6–8 in reading order inside right-to-left text.
   const fix = (x) => x.replace(/(\d[\d.,]*)–(\d[\d.,]*%?)/g, '⁦$1–$2⁩');
-  app.innerHTML = fix(html) + (bake ? '' : `<p class="version">${tx('app.version', { v: APP_VERSION })}</p>`);
+  app.innerHTML = fix(html);
   const tabs = document.getElementById('tabbar');
   tabs.innerHTML = bake ? '' : tabbar();
   tabs.hidden = bake;
