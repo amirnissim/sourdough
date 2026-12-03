@@ -1,7 +1,7 @@
-// Offline support. Bump VERSION on every deploy so phones pick up the new files.
-const VERSION = 'v3.1.0';
+// Offline support. Keep VERSION equal to APP_VERSION in js/version.js, so phones pick up new files.
+const VERSION = 'v3.2.0';
 const SHELL = [
-  './', 'index.html', 'css/style.css', 'js/app.js', 'js/engine.js', 'js/content.js', 'js/ics.js',
+  './', 'index.html', 'css/style.css', 'js/app.js', 'js/engine.js', 'js/content.js', 'js/ics.js', 'js/version.js',
   'favicon.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 

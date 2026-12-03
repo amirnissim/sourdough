@@ -33,7 +33,9 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 | `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
 | `tests/engine.test.mjs` | Engine tests |
 | `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |
-| `sw.js`, `manifest.webmanifest`, `icons/` | Add to home screen and offline support. **Bump `VERSION` in `sw.js` on every deploy** |
+| `js/version.js` | The version shown at the bottom of every page |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Add to home screen and offline support |
+| `CHANGELOG.md` | What changed in each version |
 | `CNAME` | Custom domain for GitHub Pages |
 
 ## How the plan is built
@@ -45,6 +47,10 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 - The whole plan lives in the URL, so a shared link opens the same plan. The last plan is also kept in the browser.
 - "Start baking" freezes the plan's times on the phone (the active bake). Reloading, going back or opening the site later never recalculates them; opening the site with no address goes straight to the current step.
 - Water starts at 70% and goes up one level at a time (70 → 72 → 75 → 78 → 82%; regular flour stops at 75%).
+
+## Versions
+
+On every change: bump `APP_VERSION` in `js/version.js`, set `VERSION` in `sw.js` to the same number (so phones load the new files), and add a line to `CHANGELOG.md`.
 
 ## Deploy (GitHub Pages)
 

@@ -1,6 +1,7 @@
 import * as E from './engine.js';
 import * as C from './content.js';
 import { buildIcs } from './ics.js';
+import { APP_VERSION } from './version.js';
 
 const app = document.getElementById('app');
 const STORE_KEY = 'sourdough:last';
@@ -627,7 +628,7 @@ function recipeTable() {
   return `<div class="card list"><table>
     <thead><tr><th scope="col">רכיב</th><th scope="col">אחוז אופה</th><th scope="col" class="num">גרם</th></tr></thead>
     <tbody>${r.rows.map((x) => `<tr><td>${x.name}</td><td class="muted">${x.pct}</td><td class="num g">${x.grams}</td></tr>`).join('')}</tbody>
-  </table><div class="row small muted">משקל בצק כ-${r.total.toLocaleString('he-IL')} גרם, כ-${r.perLoaf} גרם לככר</div></div>`;
+  </table><div class="row small muted">משקל בצק כ-${(Math.round(r.total / 10) * 10).toLocaleString('he-IL')} גרם, כ-${r.perLoaf} גרם לככר</div></div>`;
 }
 
 function waterLevels() {
@@ -664,7 +665,7 @@ function viewRecipe() {
   <section class="card">
     <div class="q">ההאכלה הסופית, ${E.ratioLabel(ratio)}</div>
     <div class="feed"><div><b>${ff.starter}</b><span>מחמצת</span></div><div><b>${ff.flour}</b><span>קמח</span></div><div><b>${ff.water}</b><span>מים</span></div></div>
-    <p class="small">${ff.starter} גרם מחמצת + ${ff.flour} גרם קמח + ${ff.water} גרם מים = כ-${ff.total} גרם. מזה ${r.levain} גרם נכנסים לבצק, ו-${E.RESERVE} גרם חוזרים למקרר לפעם הבאה.</p>
+    <p class="small">${ff.starter} גרם מחמצת + ${ff.flour} גרם קמח + ${ff.water} גרם מים = כ-${ff.total} גרם. מזה ${r.levain} גרם נכנסים לבצק, והשאר, כ-${E.RESERVE} גרם, חוזר למקרר לפעם הבאה.</p>
     <p class="small muted">${C.ratioExplain(ratio)}</p>
   </section>
   ${photo('water-compare', 'בצק ב-70% מול בצק ב-82%')}
@@ -825,7 +826,7 @@ function render(prevRoute) {
   }
   // Keep number ranges like 6–8 in reading order inside right-to-left text.
   const fix = (x) => x.replace(/(\d[\d.,]*)–(\d[\d.,]*%?)/g, '⁦$1–$2⁩');
-  app.innerHTML = fix(html);
+  app.innerHTML = fix(html) + (bake ? '' : `<p class="version">גרסה ${APP_VERSION}</p>`);
   const tabs = document.getElementById('tabbar');
   tabs.innerHTML = bake ? '' : tabbar();
   tabs.hidden = bake;

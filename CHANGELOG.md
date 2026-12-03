@@ -1,0 +1,9 @@
+# Versions
+
+- **3.2.0** – Friendly rounded amounts (to the nearest 5 g, e.g. 90 instead of 92). Version number at the bottom of every page.
+- **3.1.0** – First user feedback: equipment sizes, oven thermometer, mixer option, fridge-space reminder, explained final feeding and ratios, glossary, back button fixes, stronger contrast and larger text, read aloud in baking mode, tablet layout.
+- **3.0.1** – WhatsApp link by username instead of a phone number.
+- **3.0.0** – New navigation: bottom tabs, one question per screen, guides tab and new guides.
+- **2.0.1** – "Why?" in baking mode as a quiet link with an arrow.
+- **2.0.0** – Aimed at first-time bakers: water levels, baking mode, locked active bake, photos, equipment and starter guides, offline support.
+- **1.0.0** – First version.

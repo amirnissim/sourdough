@@ -299,4 +299,6 @@ section.card[id] { scroll-margin-top: 16px; }
   .p-tune { grid-area: tune; }
 }
 
+.version { text-align: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -89,13 +89,20 @@ export function ratioLabel(r) {
 
 // ---------- Recipe ----------
 
+// Friendly numbers for new bakers: amounts of 50 g and up go to the nearest 5 g (92 → 90),
+// small amounts (salt) stay to the gram so they don't drift too far.
+export function nice(x) {
+  return x >= 50 ? Math.round(x / 5) * 5 : Math.round(x);
+}
+const round10 = (x) => Math.round(x / 10) * 10;
+
 export function computeRecipe({ loaves = 2, flour = 'strong', season = 'winter', water: level = WATER_START } = {}) {
   const F = FLOUR_PER_LOAF * loaves;
   const fl = FLOURS[flour] || FLOURS.strong;
   const lvl = waterFor(flour, level);
   const hydration = lvl === 82 ? 1150 / 1400 : lvl / 100; // 82% is the original recipe: 1150 g water per 1400 g flour
   const s = SEASONS[season] || SEASONS.winter;
-  const g = (x) => Math.round(x);
+  const g = nice;
   const white = g(F * (1 - WHOLE_SHARE));
   const whole = F - white;
   const water = g(F * hydration);
@@ -112,14 +119,15 @@ export function computeRecipe({ loaves = 2, flour = 'strong', season = 'winter',
     { key: 'olives', name: 'זיתים או תוספת אחרת (לא חובה)', pct: '7%', grams: olives, optional: true },
   ];
   const total = white + whole + water + levain + salt;
-  return { flourTotal: F, hydration, rows, white, whole, water, levain, salt, olives, total, perLoaf: g(total / loaves), levainRange: s.levainRange, levainPct: s.levainPct };
+  return { flourTotal: F, hydration, rows, white, whole, water, levain, salt, olives, total, perLoaf: round10(total / loaves), levainRange: s.levainRange, levainPct: s.levainPct };
 }
 
 // Final feeding: enough starter for the dough plus the reserve, at ratio 1:r:r.
 export function finalFeed(levain, r) {
   const need = levain + RESERVE;
-  const starter = Math.ceil(need / (1 + 2 * r));
-  return { starter, flour: Math.round(starter * r), water: Math.round(starter * r), total: starter + 2 * Math.round(starter * r), need };
+  const starter = nice(need / (1 + 2 * r));
+  const part = nice(starter * r);
+  return { starter, flour: part, water: part, total: starter + 2 * part, need };
 }
 
 // Wake-up feedings: keep a little, feed a bit more flour than water. Amounts aren't critical;
@@ -207,7 +215,7 @@ export function buildSteps(opts, choice) {
   steps.push({
     id: 'final', type: 'final', at: finalAt, dur: 10, presence: true,
     title: `האכלה סופית ${ratioLabel(choice.finalRatio)}`,
-    detail: `${ff.starter} גרם מחמצת, ${ff.flour} גרם קמח, ${ff.water} גרם מים. ביחד כ-${ff.total} גרם: ${recipe.levain} לבצק ו-${RESERVE} חוזרים למקרר`,
+    detail: `${ff.starter} גרם מחמצת, ${ff.flour} גרם קמח, ${ff.water} גרם מים. ביחד כ-${ff.total} גרם: ${recipe.levain} לבצק, והשאר (כ-${RESERVE}) חוזר למקרר`,
     ratio: choice.finalRatio, hours: RATIO_RANGES[opts.season][choice.finalRatio],
   });
   steps.push({ id: 'finalWait', type: 'wait', at: finalAt + 10 * MIN, until: autolyse, presence: false, title: 'המחמצת עובדת לבד' });

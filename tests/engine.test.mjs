@@ -104,3 +104,11 @@ test('without a chosen fridge time, the earliest time works as is', () => {
   const p = E.plan({ ...o, ovenTime: E.earliestOven(o, now) }, {}, now);
   assert.equal(p.tooSoon, false);
 });
+
+test('amounts are rounded to friendly numbers', () => {
+  const r = E.computeRecipe({ loaves: 2, flour: 'strong', season: 'winter', water: 70 });
+  for (const row of r.rows) if (row.grams >= 50) assert.equal(row.grams % 5, 0, row.name);
+  const f = E.finalFeed(r.levain, 1);
+  assert.deepEqual([f.starter, f.flour, f.water], [90, 90, 90]);
+  assert.equal(E.computeRecipe({ loaves: 1 }).salt, 8);
+});
