@@ -207,7 +207,7 @@ export function buildSteps(opts, choice) {
   steps.push({
     id: 'final', type: 'final', at: finalAt, dur: 10, presence: true,
     title: `האכלה סופית ${ratioLabel(choice.finalRatio)}`,
-    detail: `${ff.starter} גרם מחמצת, ${ff.flour} גרם קמח, ${ff.water} גרם מים`,
+    detail: `${ff.starter} גרם מחמצת, ${ff.flour} גרם קמח, ${ff.water} גרם מים. ביחד כ-${ff.total} גרם: ${recipe.levain} לבצק ו-${RESERVE} חוזרים למקרר`,
     ratio: choice.finalRatio, hours: RATIO_RANGES[opts.season][choice.finalRatio],
   });
   steps.push({ id: 'finalWait', type: 'wait', at: finalAt + 10 * MIN, until: autolyse, presence: false, title: 'המחמצת עובדת לבד' });
@@ -232,7 +232,7 @@ export function buildSteps(opts, choice) {
   steps.push({ id: 'bulkWait', type: 'wait', at: check + 5 * MIN, until: divide, presence: false, title: 'הבצק תופח לבד' });
   steps.push({
     id: 'divide', type: 'divide', at: divide, dur: 15, presence: true, title: 'חלוקה ועיצוב ראשון',
-    detail: opts.loaves > 1 ? `${opts.loaves} ככרות של כ-${recipe.perLoaf} גרם` : `ככר אחת של כ-${recipe.perLoaf} גרם`,
+    detail: `${opts.loaves > 1 ? `${opts.loaves} ככרות של כ-${recipe.perLoaf} גרם` : `ככר אחת של כ-${recipe.perLoaf} גרם`}. כדאי לפנות עכשיו מקום במקרר ל${opts.loaves > 1 ? `-${opts.loaves} קערות` : 'קערה אחת'}`,
   });
   steps.push({ id: 'shape', type: 'shape', at: divide + 15 * MIN, dur: 15, presence: true, title: 'עיצוב שני, לסלסלות ולמקרר', detail: 'מנוחה של 10–15 דקות בין העיצובים' });
   steps.push({ id: 'fridgeWait', type: 'wait', at: fridgeIn, until: oven - method.preheat * MIN, presence: false, title: `הבצק במקרר, ${fmtHours(choice.fridge)}` });

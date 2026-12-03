@@ -6,6 +6,7 @@ const app = document.getElementById('app');
 const STORE_KEY = 'sourdough:last';
 const ACTIVE_KEY = 'sourdough:active';
 const INSTALL_KEY = 'sourdough:install-dismissed';
+const SPEAK_KEY = 'sourdough:speak-auto';
 const DAY_LETTERS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
 
 // ---------- icons (inline SVG, stroke only) ----------
@@ -27,6 +28,7 @@ const ICON = {
   sun: () => svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>', 16),
   close: () => svg('<path d="M6 6l12 12M18 6L6 18"/>', 20),
   chevron: () => svg('<path d="M6 9l6 6 6-6"/>', 18),
+  speaker: () => svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', 20),
 };
 
 // ---------- photos ----------
@@ -68,7 +70,7 @@ function firstGoodDay(st) {
 function defaults() {
   const p = E.PRESETS.work;
   const st = {
-    season: E.defaultSeason(), has: 'yes', age: 'week', method: 'pot', n: 2, flour: 'strong', wl: E.WATER_START, time: '08:00', preset: 'work',
+    season: E.defaultSeason(), has: 'yes', age: 'week', method: 'pot', mx: 'hand', n: 2, flour: 'strong', wl: E.WATER_START, time: '08:00', preset: 'work',
     ss: p.sleepStart, se: p.sleepEnd, w: p.work, wd: [...p.workDays], ws: p.workStart, we: p.workEnd, fr: null, r: null,
   };
   st.day = firstGoodDay(st);
@@ -84,6 +86,7 @@ function fromQuery(qs, base) {
   if (p.has('h')) st.has = pick(p.get('h'), ['yes', 'no'], st.has);
   if (p.has('a')) st.age = pick(p.get('a'), Object.keys(E.STARTER_AGE), st.age);
   if (p.has('m')) st.method = pick(p.get('m'), Object.keys(E.METHODS), st.method);
+  if (p.has('mx')) st.mx = pick(p.get('mx'), ['hand', 'mixer'], st.mx);
   if (p.has('n')) st.n = Math.min(4, Math.max(1, parseInt(p.get('n'), 10) || st.n));
   if (p.has('f')) st.flour = pick(p.get('f'), Object.keys(E.FLOURS), st.flour);
   if (p.has('wl')) st.wl = pick(parseInt(p.get('wl'), 10), E.WATER_LEVELS, st.wl);
@@ -101,7 +104,7 @@ function fromQuery(qs, base) {
 
 function q(s = st) {
   const p = new URLSearchParams({
-    s: s.season, h: s.has, a: s.age, m: s.method, n: s.n, f: s.flour, wl: s.wl, d: s.day, t: s.time, p: s.preset,
+    s: s.season, h: s.has, a: s.age, m: s.method, mx: s.mx, n: s.n, f: s.flour, wl: s.wl, d: s.day, t: s.time, p: s.preset,
     ss: s.ss, se: s.se, w: s.w ? '1' : '0', wd: s.wd.join(''), ws: s.ws, we: s.we,
   });
   if (s.fr != null) p.set('fr', s.fr);
@@ -110,14 +113,15 @@ function q(s = st) {
 }
 
 const ALIAS = { kitchen: 'bake', new: 'starter', home: '' };
-const ROUTES = ['mine', 'wizard', 'plan', 'bake', 'recipe', 'guides', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent'];
+const ROUTES = ['mine', 'glossary', 'wizard', 'plan', 'bake', 'recipe', 'guides', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent'];
 
 function readRoute() {
   const h = location.hash.replace(/^#\/?/, '');
   const [r, qs = ''] = h.split('?');
   let name = r in ALIAS ? ALIAS[r] : r;
   if (!ROUTES.includes(name)) name = getActive() ? 'mine' : 'wizard';
-  return { route: name, qs, sec: new URLSearchParams(qs).get('sec') };
+  const sp = new URLSearchParams(qs);
+  return { route: name, qs, sec: sp.get('sec'), step: Math.max(0, Math.min(4, parseInt(sp.get('step'), 10) || 0)) };
 }
 
 // ---------- storage ----------
@@ -154,7 +158,8 @@ let confirmCancel = false;
 let showInstallHelp = false;
 let installPrompt = null;
 let wakeLock = null;
-let wstep = 0;
+let wstep = readRoute().step;
+let speaking = false;
 let showShare = false;
 let sec = readRoute().sec;
 
@@ -174,8 +179,14 @@ function update(changes, { keepTuning = false } = {}) {
   st.wl = E.waterFor(st.flour, st.wl);
   if (!keepTuning) { st.fr = null; st.r = null; }
   save();
-  history.replaceState(null, '', `#/${route}?${q()}`);
+  history.replaceState(null, '', `#/${route}?${q()}${extraQ()}`);
   render();
+}
+
+function extraQ() {
+  if (route === 'wizard' && wstep) return `&step=${wstep}`;
+  if (sec) return `&sec=${sec}`;
+  return '';
 }
 
 function ovenPhrase(ms) {
@@ -206,8 +217,8 @@ function startBake() {
   const res = computePlan();
   const a = {
     q: q(), startedAt: Date.now(), done: [],
-    steps: res.steps.map(({ id, type, at, until, dur, presence, title, detail, conflict }) => ({ id, type, at, until, dur, presence, title, detail, conflict })),
-    summary: { n: st.n, flour: st.flour, wl: st.wl, method: st.method, oven: ovenDate(st).getTime() },
+    steps: res.steps.map(({ id, type, at, until, dur, presence, title, detail, conflict, ratio }) => ({ id, type, at, until, dur, presence, title, detail, conflict, ratio })),
+    summary: { n: st.n, flour: st.flour, wl: st.wl, method: st.method, mx: st.mx, oven: ovenDate(st).getTime() },
   };
   setActive(a);
   return a;
@@ -223,7 +234,7 @@ function seasonChip() {
 
 function header({ title, back, season = false, badge = false }) {
   return `<header class="pagehead">
-    ${back ? `<a class="back" href="${back.href}">→ ${back.label}</a>` : ''}
+    ${back ? `<a class="back" href="${back.href}" data-act="goBack">→ ${back.label}</a>` : ''}
     <div class="titlerow"><h1>${title}${badge ? ' <span class="badge">גרסה ראשונה</span>' : ''}</h1>${season ? seasonChip() : ''}</div>
   </header>`;
 }
@@ -338,7 +349,8 @@ function wizardStep() {
         ? `<div class="small" id="wq2">מתי האכלת אותה לאחרונה?</div><div class="choices three-col" role="group" aria-labelledby="wq2">${Object.entries(E.STARTER_AGE).map(([k, v]) => choice('age', k, v.label)).join('')}</div>
            <p class="small muted">לפי זה נדע כמה האכלות היא צריכה כדי להתעורר.</p>`
         : `<div class="info">קודם מכינים מחמצת. זה לוקח שבוע עד שבועיים, ואז חוזרים לכאן ומתכננים.</div>`}
-      ${guideLink('equipment', '', 'מה צריך כדי להתחיל?')}`;
+      ${guideLink('equipment', '', 'מה צריך כדי להתחיל?')}
+      ${guideLink('glossary', '', 'מילון מונחים למתחילים')}`;
   }
   if (wstep === 1) {
     return `<h2 class="qbig">כמה ככרות?</h2>
@@ -347,7 +359,8 @@ function wizardStep() {
         <div class="val" aria-live="polite">${st.n}</div>
         <button type="button" data-act="loaves" data-val="-1" aria-label="פחות ככרות">−</button>
       </div></div>
-      <p class="small muted">מומלץ להתחיל ב-2. עד 4, וכולן נאפות במקביל.</p>`;
+      <p class="small muted">מומלץ להתחיל ב-2. עד 4, וכולן נאפות במקביל.</p>
+      <p class="small muted">${C.MULTIPLY_NOTE}</p>`;
   }
   if (wstep === 2) {
     return `<h2 class="qbig" id="wq">איזה קמח יש לך?</h2>
@@ -427,6 +440,10 @@ function stepRow(s, { locked }) {
   const isBake = s.type === 'bake';
   const ph = isBake ? C.BAKE_PHOTO[st.method] : C.STEP_PHOTO[s.type];
   const g = C.STEP_GUIDE[s.type];
+  const mixing = s.type === 'autolyse'
+    ? `${locked ? '' : `<div class="small muted" id="mxq">איך מערבבים?</div><div class="choices" role="group" aria-labelledby="mxq">${Object.entries(C.MIX).map(([k, v]) => `<button type="button" class="choice" data-act="mix" data-val="${k}" aria-pressed="${st.mx === k}">${v.label}</button>`).join('')}</div>`}<div>${C.MIX[st.mx].text}</div>`
+    : '';
+  const ratioLine = s.ratio ? `<div class="small muted">${C.ratioExplain(s.ratio)}</div>` : '';
   const methods = isBake
     ? (locked
       ? `<div class="small muted">אופים ב${E.METHODS[st.method].label}</div>`
@@ -437,7 +454,7 @@ function stepRow(s, { locked }) {
       <div class="body"><div class="title">${s.title}</div>${s.detail && !isBake ? `<div class="detail">${s.detail}</div>` : ''}${conflictLine}${nudged}${isBake ? '' : '<span class="whyhint">למה? ואיך יודעים?</span>'}</div>
       ${icon}</div></summary>
     <div class="more">
-      ${methods}
+      ${methods}${mixing}${ratioLine}
       ${isBake && s.detail ? `<div>${s.detail}</div>` : ''}
       ${ph ? photo(ph[0], ph[1]) : ''}
       ${t.why ? `<div><b>למה:</b> ${t.why}</div>` : ''}${t.signs ? `<div><b>איך יודעים:</b> ${t.signs}</div>` : ''}
@@ -516,12 +533,16 @@ function viewPlan() {
     ? `<a class="btn" href="#/bake?${q()}">המשך לאפות</a>`
     : `<button type="button" class="btn" data-act="start">מתחילים לאפות</button>`;
   return `${header({ title: 'התוכנית שלך', back: locked ? { href: `#/mine?${locked.q}`, label: 'הלחם שלי' } : { href: link('wizard'), label: 'שינוי פרטים' }, season: !locked })}
+  <div class="pgrid">
+  <div class="p-side">
   <p class="summary">${summary}</p>
   <a class="linkcard" href="${link('recipe')}">${ICON.book('var(--accent)', 20)}<span>המתכון והכמויות</span><span class="arrow">←</span></a>
   ${banner}
   <div class="legend"><span>${ICON.house()} צריך להיות בבית</span><span>${ICON.hourglass()} הלחם עובד לבד</span></div>
-  ${timeline}
-  ${tune}
+  </div>
+  <div class="p-main">${timeline}</div>
+  <div class="p-tune">${tune}</div>
+  </div>
   ${!locked ? `<p class="small muted center">${other ? 'האפייה הפעילה הקודמת תוחלף בזו. ' : ''}כשמתחילים לאפות, הזמנים ננעלים ואפשר לחזור לאותו צעד בכל רגע.</p>` : ''}
   <div class="actionbar"><div class="inner">
     <button type="button" class="btn outline" data-act="shareMenu" aria-expanded="${showShare}">שיתוף ויומן</button>
@@ -565,13 +586,24 @@ function viewBake() {
     ? `<div class="late">איחור של ${durLabel(late * E.MIN).replace('כ-', '')}, זה בסדר. הזמנים הבאים לא משתנים.</div>`
     : late < -15 ? `<div class="late">הצעד הזה ב-${E.fmtTime(s.at)}. עד אז הלחם עובד לבד.</div>` : '';
   const ph = s.type === 'bake' ? C.BAKE_PHOTO[sm.method || 'pot'] : C.STEP_PHOTO[s.type];
+  const mixText = s.type === 'autolyse' ? `<p class="detail">${C.MIX[sm.mx || 'hand'].text}</p>` : '';
+  const ratioText = s.ratio ? `<p class="small kmuted">${C.ratioExplain(s.ratio)}</p>` : '';
+  const auto = !!load(SPEAK_KEY);
+  const speech = 'speechSynthesis' in window
+    ? `<div class="speak"><button type="button" class="ghost small" data-act="speak" aria-pressed="${speaking}">${ICON.speaker()} ${speaking ? C.READ_ALOUD.stop : C.READ_ALOUD.on}</button>
+       <label class="check kcheck"><input type="checkbox" data-act="autoSpeak" ${auto ? 'checked' : ''}> ${C.READ_ALOUD.auto}</label></div>`
+    : '';
   return `<div class="k">${top(`צעד ${i + 1} מתוך ${steps.length}`)}
     <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות"><div style="width:${pct}%"></div></div>
     <div class="meta">${E.fmtDay(s.at)} · ${E.fmtTime(s.at)}</div>
     ${timing}
+    <div class="kcols"><div class="kmain">
     <h1>${s.title}</h1>
     ${s.detail ? `<p class="detail">${s.detail}</p>` : ''}
+    ${mixText}${ratioText}
     ${s.conflict ? `<p class="conflict">שים לב: הצעד הזה נופל ב${C.CONFLICT_KIND[s.conflict]}</p>` : ''}
+    ${speech}
+    </div><div class="kside">
     ${ph ? photo(ph[0], ph[1], 'dark') : ''}
     ${t.signs ? `<div class="box"><small>ממשיכים כש</small>${t.signs}</div>` : ''}
     <div class="why">
@@ -579,6 +611,7 @@ function viewBake() {
       ${showWhy ? `<p>${t.why}</p>` : ''}` : ''}
       ${g ? guideLink(g[0], g[1], `מדריך מלא: ${g[2].replace('מדריך: ', '')}`, true) : ''}
     </div>
+    </div></div>
     <div class="bottom">
       ${nextStep ? `<div class="next">הבא: ${nextStep.title} ב-${E.fmtTime(nextStep.at)}</div>` : ''}
       <div class="row2">
@@ -626,11 +659,13 @@ function viewRecipe() {
   </div>
   ${waterLevels()}
   ${recipeTable()}
+  <p class="small muted pad">${C.MULTIPLY_NOTE}</p>
   <div class="info">${seasonNote}</div>
   <section class="card">
     <div class="q">ההאכלה הסופית, ${E.ratioLabel(ratio)}</div>
     <div class="feed"><div><b>${ff.starter}</b><span>מחמצת</span></div><div><b>${ff.flour}</b><span>קמח</span></div><div><b>${ff.water}</b><span>מים</span></div></div>
-    <p class="small muted">${r.levain} גרם לבצק, ו-${E.RESERVE} גרם חוזרים למקרר לפעם הבאה.</p>
+    <p class="small">${ff.starter} גרם מחמצת + ${ff.flour} גרם קמח + ${ff.water} גרם מים = כ-${ff.total} גרם. מזה ${r.levain} גרם נכנסים לבצק, ו-${E.RESERVE} גרם חוזרים למקרר לפעם הבאה.</p>
+    <p class="small muted">${C.ratioExplain(ratio)}</p>
   </section>
   ${photo('water-compare', 'בצק ב-70% מול בצק ב-82%')}
   ${guideLink('percent', '', 'למה מתכון הוא אחוזים?')}`;
@@ -650,6 +685,12 @@ function viewGuides() {
   ${whatsappCard()}`;
 }
 
+function viewGlossary() {
+  return `${guideHeader('glossary')}
+  <p class="muted">המילים שחוזרות בתוכנית ובמדריכים, בשפה פשוטה.</p>
+  <div class="card list">${C.GLOSSARY.map(([w, d]) => `<div class="row"><div class="body"><div class="title">${w}</div><div class="detail">${d}</div></div></div>`).join('')}</div>`;
+}
+
 function viewEquipment() {
   const m = C.EQUIPMENT_MUST;
   return `${guideHeader('equipment')}
@@ -658,7 +699,8 @@ function viewEquipment() {
     <div class="item">${photo(m.key, m.name, 'thumb')}<div><div class="q">${m.name}</div><div class="small accent">${m.note}</div><div class="small muted">${m.why}</div></div></div>
   </section>
   <div class="daylabel">יש בבית</div>
-  <div class="card list">${C.EQUIPMENT.map((it) => `<div class="row item">${photo(it.key, it.name, 'thumb')}<div class="body"><div class="title">${it.name}</div><div class="detail">${it.why}</div><div class="small accent">אין? ${it.alt}</div></div></div>`).join('')}</div>
+  <div class="card list">${C.EQUIPMENT.map((it) => `<div class="row item">${photo(it.key, it.name, 'thumb')}<div class="body"><div class="title">${it.name}</div>${it.size ? `<div class="size">גודל: ${it.size}</div>` : ''}<div class="detail">${it.why}</div><div class="small accent">אין? ${it.alt}</div></div></div>`).join('')}</div>
+  <div class="info">${C.FRIDGE_SPACE}</div>
   <div class="daylabel">מצרכים</div>
   <div class="card"><p>${C.INGREDIENTS}</p></div>
   <p class="small muted pad">${C.EQUIPMENT_OUTRO}</p>`;
@@ -757,6 +799,7 @@ function render(prevRoute) {
   const fk = focusKey(document.activeElement);
   const bake = route === 'bake';
   document.body.dataset.season = st.season;
+  document.body.dataset.route = route;
   document.body.classList.toggle('kitchen', bake);
   document.body.classList.toggle('has-actions', route === 'wizard' || route === 'plan');
   document.body.classList.toggle('no-ph', !C.SHOW_PLACEHOLDERS);
@@ -770,6 +813,7 @@ function render(prevRoute) {
     case 'recipe': html = viewRecipe(); break;
     case 'guides': html = viewGuides(); break;
     case 'equipment': html = viewEquipment(); break;
+    case 'glossary': html = viewGlossary(); break;
     case 'starter': html = viewStarter(); break;
     case 'technique': html = viewTechnique(); break;
     case 'water': html = viewWater(); break;
@@ -801,6 +845,38 @@ function releaseWakeLock() { if (wakeLock) { wakeLock.release().catch(() => {});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { if (route === 'bake') requestWakeLock(); render(); }
 });
+
+// ---------- read aloud (baking mode) ----------
+function currentStepText() {
+  const a = getActive();
+  if (!a) return '';
+  const steps = a.steps.filter((x) => x.presence || x.type === 'eat');
+  const s = steps.find((x) => !a.done.includes(x.id));
+  if (!s) return 'בתיאבון! סיימת את כל הצעדים.';
+  const t = C.STEP_TEXT[s.type] || {};
+  const mix = s.type === 'autolyse' ? C.MIX[(a.summary || {}).mx || 'hand'].text : '';
+  return [s.title, s.detail, mix, t.signs ? `ממשיכים כש${t.signs}` : ''].filter(Boolean).join('. ');
+}
+
+function speakStep() {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(currentStepText());
+  u.lang = 'he-IL';
+  const voice = window.speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('he'));
+  if (voice) u.voice = voice;
+  u.rate = 0.95;
+  u.onend = () => { speaking = false; if (route === 'bake') render(); };
+  u.onerror = u.onend;
+  speaking = true;
+  window.speechSynthesis.speak(u);
+  render();
+}
+
+function stopSpeaking() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (speaking) { speaking = false; }
+}
 
 let toastTimer;
 function toast(msg) {
@@ -854,9 +930,15 @@ app.addEventListener('click', async (e) => {
       update({ wd, preset: 'custom' });
       break;
     }
-    case 'wnext': wstep = Math.min(WSTEPS - 1, wstep + 1); render(); window.scrollTo(0, 0); break;
-    case 'wback': if (wstep > 0) { wstep -= 1; render(); window.scrollTo(0, 0); } break;
-    case 'editPlan': wstep = 0; go('wizard'); break;
+    case 'wnext': location.hash = `#/wizard?${q()}&step=${Math.min(WSTEPS - 1, wstep + 1)}`; break;
+    case 'wback': if (wstep > 0) history.back(); break;
+    case 'editPlan': location.hash = `#/wizard?${q()}`; break;
+    case 'goBack':
+      if (navStack.length > 1) { e.preventDefault(); history.back(); }
+      break;
+    case 'mix': update({ mx: val }, { keepTuning: true }); break;
+    case 'speak': if (speaking) stopSpeaking(); else speakStep(); break;
+    case 'autoSpeak': store(SPEAK_KEY, !load(SPEAK_KEY)); render(); if (load(SPEAK_KEY)) speakStep(); break;
     case 'fridge': {
       const cur = computePlan().choice.fridge;
       update({ fr: Math.max(E.FRIDGE_MIN, Math.min(E.fridgeMax(), cur + Number(val))) }, { keepTuning: true });
@@ -873,14 +955,16 @@ app.addEventListener('click', async (e) => {
     case 'next': {
       const a = getActive();
       if (a && !a.done.includes(val)) { a.done.push(val); setActive(a); }
-      showWhy = false; render(); window.scrollTo(0, 0);
+      showWhy = false; stopSpeaking(); render(); window.scrollTo(0, 0);
+      if (load(SPEAK_KEY)) speakStep();
       break;
     }
     case 'back': {
       if (b.getAttribute('aria-disabled') === 'true') break;
       const a = getActive();
       if (a && a.done.length) { a.done.pop(); setActive(a); }
-      showWhy = false; render(); window.scrollTo(0, 0);
+      showWhy = false; stopSpeaking(); render(); window.scrollTo(0, 0);
+      if (load(SPEAK_KEY)) speakStep();
       break;
     }
     case 'why': showWhy = !showWhy; render(); break;
@@ -929,11 +1013,17 @@ app.addEventListener('change', (e) => {
   else if (TIME_RE.test(el.value)) update({ [key]: el.value, preset: 'custom' });
 });
 
+// Our own record of visited screens, so "→ back" links go one step back when they can.
+const navStack = [location.hash.split('?')[0] + (readRoute().step ? `:${readRoute().step}` : '')];
 window.addEventListener('hashchange', () => {
   const prev = route;
   const r = readRoute();
+  const key = location.hash.split('?')[0] + (r.step ? `:${r.step}` : '');
+  if (navStack.length > 1 && navStack[navStack.length - 2] === key) navStack.pop(); else navStack.push(key);
+  if (r.route !== 'bake') stopSpeaking();
   route = r.route;
   sec = r.sec;
+  wstep = r.step;
   if (r.qs) st = fromQuery(r.qs, st);
   showShare = false;
   save();
@@ -950,5 +1040,5 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
-history.replaceState(null, '', `#/${route}?${q()}`);
+history.replaceState(null, '', `#/${route}?${q()}${extraQ()}`);
 render();
