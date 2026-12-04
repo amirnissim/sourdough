@@ -105,6 +105,7 @@ def content(doc, body, tab, sections):
             if r['id']:
                 by_id[r['id']] = (t, i)
 
+    new_sections = []
     for sec in sections:
         items = sec['items']
         ids = [k for k, _, _ in items]
@@ -146,8 +147,12 @@ def content(doc, body, tab, sections):
                 for c, val in sorted(enumerate([where, text, k]), reverse=True):
                     reqs.append({'insertText': {'location': loc(s + 2 + 2 * c, tab), 'text': val}})
                 groups.append((s, reqs))
-        # 3. a whole new section
+        # 3. a whole new section (built after the loop, so several at one spot keep their order)
         else:
+            new_sections.append(sec)
+    for sec in reversed(new_sections):
+        items = sec['items']
+        if True:
             nxt = None
             for later in sections[sections.index(sec) + 1:]:
                 hit = next((by_id[k][0] for k, _, _ in later['items'] if k in by_id), None)
@@ -182,6 +187,7 @@ def content(doc, body, tab, sections):
                 'tableStartLocation': loc(t['el']['startIndex'], tab), 'rowIndex': i, 'columnIndex': 0}}}]))
 
     groups.sort(key=lambda g: g[0], reverse=True)
+    content.groups = [g for _, g in groups]
     requests = [r for _, g in groups for r in g]
     return requests, warn
 
@@ -233,8 +239,27 @@ def style(doc, body, tab, sections):
 
 def main():
     mode, doc_path, texts_path = sys.argv[1:4]
+    limit = int(sys.argv[4]) if len(sys.argv) > 4 else 0  # optional: max characters per batch, whole changes only
     doc, body, tab, sections = load(doc_path, texts_path)
     reqs, warn = (content if mode == 'content' else style)(doc, body, tab, sections)
+    if limit and mode == 'content':
+        out, size = [], 0
+        for g in content.groups:
+            n = len(json.dumps(g, ensure_ascii=False))
+            if out and size + n > limit:
+                break
+            out += g; size += n
+        print(f'sending {len(out)} of {len(reqs)} requests', file=sys.stderr)
+        reqs = out
+    elif limit:
+        out, size = [], 0
+        for r in reqs:
+            n = len(json.dumps(r, separators=(',', ':')))
+            if out and size + n > limit:
+                break
+            out.append(r); size += n
+        print(f'sending {len(out)} of {len(reqs)} requests', file=sys.stderr)
+        reqs = out
     for w in warn:
         print('warning:', w, file=sys.stderr)
     print(f'{len(reqs)} requests', file=sys.stderr)
