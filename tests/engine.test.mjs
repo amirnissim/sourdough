@@ -112,3 +112,41 @@ test('amounts are rounded to friendly numbers', () => {
   assert.deepEqual([f.starter, f.flour, f.water], [90, 90, 90]);
   assert.equal(E.computeRecipe({ loaves: 1 }).salt, 8);
 });
+
+// ---------- 4.0: quiet night, stages, calendar blocks ----------
+const NOW = new Date('2026-12-04T15:14:00').getTime();
+const BASE = { loaves: 2, flour: 'strong', season: 'winter', water: 72, method: 'pot', starterAge: 'week', schedule: E.QUIET_NIGHT };
+
+test('suggested oven time keeps every step out of the night', () => {
+  const t = E.suggestOven(BASE, NOW);
+  assert.equal(t.getDate(), 6);
+  assert.equal(t.getHours(), 8);
+  const r = E.plan({ ...BASE, ovenTime: t }, {}, NOW);
+  assert.equal(r.conflicts.length, 0);
+  assert.equal(r.tooSoon, false);
+});
+
+test('a plan that falls in the night is flagged against the quiet night', () => {
+  const r = E.plan({ ...BASE, ovenTime: new Date('2026-12-05T18:00:00') }, {}, NOW);
+  assert.ok(r.conflicts.length > 0);
+  assert.ok(r.conflicts.every((c) => c.kind === 'sleep'));
+});
+
+test('home blocks merge steps less than an hour apart, per stage', () => {
+  const r = E.plan({ ...BASE, ovenTime: new Date('2026-12-06T08:00:00') }, {}, NOW);
+  const b = E.homeBlocks(r.steps);
+  assert.deepEqual(b.map((x) => E.STAGES[x.stage]), ['starter', 'starter', 'dough', 'rise', 'oven']);
+  assert.equal(b[2].steps.length, 6);
+  assert.equal(new Date(b[2].start).getHours(), 13);
+});
+
+test('progress follows done steps and waits', () => {
+  const r = E.plan({ ...BASE, ovenTime: new Date('2026-12-06T08:00:00') }, {}, NOW);
+  const done = ['wake1', 'final', 'autolyse', 'levain', 'fold1', 'fold2', 'fold3', 'check', 'divide', 'shape'];
+  const p = E.progress(r.steps, done, new Date('2026-12-06T01:00:00').getTime());
+  assert.equal(p.next.id, 'preheat');
+  assert.equal(p.waiting.id, 'fridgeWait');
+  assert.equal(E.STAGES[p.stage], 'fridge');
+  const all = r.steps.filter((s) => s.presence || s.type === 'eat').map((s) => s.id);
+  assert.equal(E.progress(r.steps, all, NOW).finished, true);
+});

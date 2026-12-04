@@ -138,7 +138,6 @@ export const TECHNIQUE = Object.entries(TECH_PHOTO).map(([id, photo]) => ({
 export const WATER_GUIDE_INTRO = T['waterGuide.intro'];
 export const SEASONS_GUIDE_INTRO = T['seasons.intro'];
 export const HOW_GUIDE = [1, 2, 3, 4, 5, 6].map((i) => [T[`how.${i}.title`], T[`how.${i}.text`]]);
-export const MINE_EMPTY = T['mine.empty'];
 
 // ---------- Welcome page ----------
 export const WELCOME_HOW = [1, 2, 3].map((i) => T[`welcome.how.${i}`]);

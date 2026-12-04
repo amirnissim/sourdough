@@ -66,6 +66,10 @@ export const PRESETS = {
   home: { label: T['preset.home'], sleepStart: '23:00', sleepEnd: '07:00', work: false, workDays: [0, 1, 2, 3, 4], workStart: '08:30', workEnd: '17:00' },
 };
 
+// No questions about work or sleep: the planner assumes a quiet night and nothing else.
+// The calendar shows the plan, and people judge the rest themselves.
+export const QUIET_NIGHT = { sleepStart: '23:00', sleepEnd: '07:00', work: false, workDays: [], workStart: '08:30', workEnd: '17:00' };
+
 export const FRIDGE_MIN = 6 * 60;
 export const FRIDGE_PREFERRED = 12 * 60;
 
@@ -404,4 +408,58 @@ export function fmtDay(ms, now = Date.now()) {
 export function dayKey(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+// ---------- Status and calendar helpers ----------
+
+// The five stages shown on the status screen.
+export const STAGES = ['starter', 'dough', 'rise', 'fridge', 'oven'];
+const STAGE_OF = { wake: 0, final: 0, autolyse: 1, levain: 1, fold: 1, check: 1, divide: 2, shape: 2, preheat: 4, bake: 4, eat: 4 };
+export function stageOf(step) {
+  if (step.type !== 'wait') return STAGE_OF[step.type] ?? 0;
+  if (step.id.startsWith('wake') || step.id.startsWith('final')) return 0;
+  if (step.id.startsWith('bulk')) return 2;
+  return 3; // fridgeWait
+}
+
+// Where the bake stands at a moment: the next step that needs you, and the stage now.
+export function progress(steps, done = [], now = Date.now()) {
+  const todo = steps.filter((s) => (s.presence || s.type === 'eat') && !done.includes(s.id));
+  const next = todo[0] || null;
+  const waiting = next ? steps.find((s) => s.type === 'wait' && s.at <= now && now < s.until && s.until <= next.at + MIN) : null;
+  const ref = waiting || next;
+  return { next, waiting, stage: ref ? stageOf(ref) : STAGES.length, finished: !next };
+}
+
+// Steps that need you, merged into blocks of time at home (steps less than an hour apart join).
+export function homeBlocks(steps, gap = 60) {
+  const blocks = [];
+  for (const s of steps) {
+    if (!s.presence) continue;
+    const end = s.at + (s.dur || 5) * MIN;
+    const last = blocks[blocks.length - 1];
+    if (last && s.at - last.end <= gap * MIN && stageOf(s) === last.stage) {
+      last.end = Math.max(last.end, end);
+      last.steps.push(s);
+    } else {
+      blocks.push({ start: s.at, end, stage: stageOf(s), steps: [s] });
+    }
+  }
+  return blocks;
+}
+
+// A first oven time to offer: the earliest that keeps every step out of the night.
+export function suggestOven(opts, now = Date.now()) {
+  const hours = [8, 9, 10, 12, 14, 16, 18, 19, 20];
+  const today = new Date(now);
+  for (let d = 0; d < 14; d++) {
+    for (const h of hours) {
+      const t = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d, h, 0);
+      if (t.getTime() <= now) continue;
+      const o = { ...opts, ovenTime: t };
+      const ev = evaluate(buildSteps(o, makeChoice(o, FRIDGE_PREFERRED, 1, now)), o.schedule, now);
+      if (!ev.tooSoon && !ev.conflicts.length) return t;
+    }
+  }
+  return earliestOven(opts, now);
 }
