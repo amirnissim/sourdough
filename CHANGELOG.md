@@ -1,5 +1,6 @@
 # Versions
 
+- **3.5.2** – The "add to home screen" card also appears on the welcome page.
 - **3.5.1** – Updates reach installed apps right away: the site checks the server on every open (saved copy only offline), new versions reload the screen by themselves, and the app checks again whenever it comes back to the screen.
 - **3.5.0** – "ברוכים הבאים" is its own tab (first on the right), opened by default on the first visit; removed from the guides list.
 - **3.4.0** – Welcome page ("על המחשבון"): what the site is, how it works and the principles. Shown once on the first visit and kept first in the guides. Beta label, beta note and version number moved there. The WhatsApp message now includes the version.

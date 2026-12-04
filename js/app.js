@@ -779,6 +779,7 @@ function viewWelcome() {
   ${C.PRINCIPLES.map(([h, p]) => `<section class="card"><div class="q">${h}</div><p>${p}</p></section>`).join('')}
   <a class="btn" href="${link('wizard')}">${T['welcome.hasStarter']}</a>
   <a class="btn outline" href="${link('starter')}">${T['welcome.noStarter']}</a>
+  ${installCard()}
   ${whatsappCard()}
   <p class="small muted center">${C.FIRST_VERSION_NOTE}</p>
   <p class="version">${tx('app.version', { v: APP_VERSION })}</p>`;
@@ -1056,7 +1057,7 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   installPrompt = e;
-  if (route === 'mine' || route === 'guides') render();
+  if (route === 'welcome' || route === 'mine' || route === 'guides') render();
 });
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
