@@ -96,6 +96,15 @@ export async function savePhoto(id, file) {
   return urls.get(id);
 }
 
+// Removes a past bake, its photo, and the "just done" mark if it was that bake.
+export function deleteEntry(id) {
+  saveHistory(getHistory().filter((x) => x.id !== id));
+  if (load(JUST_DONE_KEY) === id) clearJustDone();
+  if (urls.get(id)) URL.revokeObjectURL(urls.get(id));
+  urls.delete(id);
+  return tx('readwrite', (s) => s.delete(id)).catch(() => {});
+}
+
 // Ready-made address for a saved photo, or null. Loads it in the background the first time.
 export function photoUrl(id, onReady) {
   if (urls.has(id)) return urls.get(id);

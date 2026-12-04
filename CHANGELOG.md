@@ -1,5 +1,12 @@
 # Versions
 
+- **4.1.0** – Simpler screens and shorter texts.
+  - Tabs: ברוכים הבאים · המאפייה · עזרה. WhatsApp sits at the top of עזרה, and the "add to home screen" card (with the note about keeping bakes and photos) at its end only.
+  - From plan to bake in one tap: the times screen saves the plan, and the status card has a single "מתחילים לאפות". The full plan is a list to read. Baking method, mixing, fridge time and feeding ratio moved to "עוד אפשרויות" on the times screen.
+  - The starter question moved to the recipe step. The recipe shows grams only (percentages stay in the percent guide). Up to 8 loaves.
+  - Status: the next step appears once, the oven line is short, "סיימתי לאפות" shows from the oven stage, cancelling is a small link. Done screen: one "סגירה" button, the water tip only after "מעולה". Past bakes can be swiped aside to delete, or deleted from their own page.
+  - Baking mode: one time line, one read-aloud button, one "למה?" link that also leads to the guide, and the feeding ratio links to the glossary.
+  - Recipe during a bake is read-only. Season switch only when planning a new bake. Dates say "היום"/"מחר" without the date. Plural address everywhere. Shorter welcome page, equipment guide and starter days; percent guide example at 70%.
 - **4.0.0** – New structure. Three tabs: ברוכים הבאים · המאפייה · מדריכים.
   - "המאפייה" is one status screen with the same layout in every state (no bake, planned, needs you now, working by itself, done): status card, five-stage bar, what's next, actions, and previous bakes.
   - A new bake starts with the recipe ("אישור המתכון"), then the times: a 3–4 day calendar showing when you need to be home. No questions about work or sleep: the planner assumes a quiet night (23:00–07:00), offers a first oven time that keeps every step out of it, and rearranges fridge time and feeding ratio by itself when it can.

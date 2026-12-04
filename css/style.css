@@ -409,3 +409,18 @@ textarea { font: inherit; font-size: 16px; color: var(--text); border: 1px solid
 .legend .lg.fridge { background: repeating-linear-gradient(135deg, #EDE5DD 0 4px, #F8F4F0 4px 8px); border: 1px solid var(--line); }
 .legend .lg.home { background: var(--accent); }
 .legend .lg.oven { background: var(--accent-text); }
+
+/* 4.1: past bakes slide aside to show "מחיקה" */
+.row.hist.swipe { position: relative; padding: 0; display: block; overflow: hidden; }
+.swipein { position: relative; z-index: 1; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: var(--card); transition: transform .2s ease; touch-action: pan-y; }
+.swipein.dragging { transition: none; }
+.histdel { position: absolute; top: 0; bottom: 0; width: 88px; border: none; background: #A6452E; color: #fff; font-size: 15px; font-weight: 600; }
+.histdel.l { left: 0; }
+.histdel.r { right: 0; }
+.endlinks .linkbtn.small { font-size: 13px; }
+/* "עוד אפשרויות" on the times screen */
+.moretoggle { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 32px; padding: 0; border: none; background: none; color: inherit; text-align: start; }
+.moretoggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.principles .row { padding: 10px 14px; }
+.k .ratiolink { color: var(--k-muted); text-decoration: underline; text-underline-offset: 3px; }
+.swipein, .swipein a, .swipein img { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }

@@ -31,7 +31,7 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 | `js/texts.js` | **Every word on the site**, in sections by screen: `[ID, where it appears, text]`. `{n}`, `{time}` and the like are filled in by the site |
 | `js/store.js` | What stays on the phone: the plan being prepared, previous bakes (local storage) and their photos (IndexedDB, shrunk to 1200 px) |
 | `js/content.js` | How the texts are arranged: photos, lists, guide links, WhatsApp username. `SHOW_PLACEHOLDERS` hides the empty photo slots |
-| `js/app.js` | Screens and navigation: bottom tabs (my bread, new bake, guides), step-by-step wizard, plan, full-screen baking mode, recipe, guide pages; share link, calendar export |
+| `js/app.js` | Screens and navigation: bottom tabs (welcome, המאפייה status screen, help), new bake (recipe, then times), plan, full-screen baking mode, recipe, guide pages; share link, calendar export |
 | `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
 | `tests/engine.test.mjs` | Engine tests |
 | `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |

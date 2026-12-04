@@ -19,8 +19,6 @@ export function whatsappLink(planUrl) {
 // Shown under the button, for phones where username links don't open a chat yet.
 export const WHATSAPP_FALLBACK = t('wa.fallback', { user: `‎@${WHATSAPP_USERNAME}` });
 
-export const FIRST_VERSION_NOTE = T['app.firstVersion'];
-
 const STEP_KEYS = ['wake', 'final', 'autolyse', 'levain', 'fold', 'check', 'divide', 'shape', 'preheat', 'bake', 'eat'];
 // "Why?" and "how do I know?" for each step type.
 export const STEP_TEXT = Object.fromEntries(STEP_KEYS.map((k) => [k, { why: T[`why.${k}`] || '', signs: T[`signs.${k}`] || '' }]));
@@ -39,11 +37,9 @@ export const PAGE_PERCENT = `
 <p>${T['percent.p1']}</p>
 <p>${T['percent.p2']}</p>
 <h2>${T['percent.recipeTitle']}</h2>
-<div data-slot="recipe-table"></div>
+<div data-slot="recipe-table-pct"></div>
 <h2>${T['percent.howTitle']}</h2>
 <p>${T['percent.how']}</p>
-<h2>${T['percent.wordsTitle']}</h2>
-${ul([1, 2, 3, 4].map((i) => `<b>${T[`percent.word.${i}`]}:</b> ${T[`percent.word.${i}.text`]}`))}
 `;
 
 export const PAGE_STARTER_CARE = `
@@ -85,7 +81,6 @@ export const EQUIPMENT_INTRO = T['equipment.intro'];
 export const EQUIPMENT_MUST = { key: 'eq-scale', name: T['eq.scale.name'], note: T['eq.scale.note'], why: T['eq.scale.why'] };
 export const EQUIPMENT = ['jar', 'box', 'bowl', 'pot', 'paper', 'thermo', 'knife', 'rack', 'mixer'].map((k) => {
   const item = { key: `eq-${k}`, name: T[`eq.${k}.name`] };
-  if (T[`eq.${k}.size`]) item.size = T[`eq.${k}.size`];
   item.why = T[`eq.${k}.why`];
   item.alt = T[`eq.${k}.alt`];
   return item;
@@ -94,12 +89,11 @@ export const FRIDGE_SPACE = T['equipment.fridge'];
 export const INGREDIENTS = T['equipment.ingredients'];
 export const EQUIPMENT_OUTRO = T['equipment.outro'];
 export const OVEN_NOTE = T['equipment.oven'];
-export const MULTIPLY_NOTE = T['common.multiply'];
 
 // ---------- Starter from scratch, day by day ----------
 export const STARTER_INTRO = T['starter.intro'];
 export const STARTER_BEFORE = list('starter.before');
-const DAY_PHOTO = ['starter-day1', 'starter-day2', 'starter-day3', 'starter-day4', 'starter-day5', 'starter-ready'];
+const DAY_PHOTO = ['starter-day1', 'starter-day2', 'starter-ready'];
 export const STARTER_DAYS = DAY_PHOTO.map((photo, i) => ({
   day: T[`starter.day.${i + 1}`], photo, do: T[`starter.day.${i + 1}.do`], expect: T[`starter.day.${i + 1}.expect`],
 }));
@@ -111,12 +105,13 @@ export const STARTER_SEASON = { winter: T['starter.winter'], summer: T['starter.
 // ---------- Baking mode and active bake ----------
 export const LOCKED_NOTE = T['mine.locked'];
 export const INSTALL_TEXT = T['install.text'];
+export const INSTALL_KEEP = T['install.keep'];
 export const INSTALL_IOS = T['install.ios'];
 export const INSTALL_ANDROID = T['install.android'];
 
-// ---------- Guides (the "מדריכים" tab) ----------
-export const GUIDES = ['glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent', 'faq']
-  .map((r) => ({ route: r === 'faq' ? null : r, title: T[`guide.${r}`], sub: T[`guide.${r}.sub`] }));
+// ---------- Guides (the "עזרה" tab) ----------
+export const GUIDES = ['glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent']
+  .map((r) => ({ route: r, title: T[`guide.${r}`], sub: T[`guide.${r}.sub`] }));
 
 // Which guide to suggest next to each step: [route, section, link text]
 export const STEP_GUIDE = {
@@ -141,7 +136,7 @@ export const HOW_GUIDE = [1, 2, 3, 4, 5, 6].map((i) => [T[`how.${i}.title`], T[`
 
 // ---------- Welcome page ----------
 export const WELCOME_HOW = [1, 2, 3].map((i) => T[`welcome.how.${i}`]);
-export const PRINCIPLES = [1, 2, 3, 4].map((i) => [T[`principle.${i}`], T[`principle.${i}.text`]]);
+export const PRINCIPLES = [1, 2, 3, 4].map((i) => T[`principle.${i}`]);
 
 // ---------- Mixing: by hand or with a mixer ----------
 export const MIX = {
@@ -158,4 +153,4 @@ export function ratioExplain(r) {
   return t('ratio.explain', { ratio: r === 1 ? '1:1:1' : `1:${r}:${r}`, parts, andParts: and });
 }
 
-export const READ_ALOUD = { on: T['bake.readAloud'], stop: T['bake.readStop'], auto: T['bake.readAuto'] };
+export const READ_ALOUD = { off: T['bake.readAloud'], on: T['bake.readStop'] };
