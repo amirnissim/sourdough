@@ -609,7 +609,6 @@ function viewBake() {
   const head = `<header class="pagehead"><a class="back" href="#/mine" data-act="goBack">→ ${T['bakery.title']}</a>
     <div class="titlerow"><h1>${name}</h1><button type="button" class="iconbtn" data-act="menu" data-val="${b.id}" aria-label="${T['menu.label']}" aria-haspopup="menu" aria-expanded="${menuOpen === b.id}">${ICON.dots()}</button></div></header>`;
   let body = '';
-  let bar = '';
   if (t.state === 'home' && t.step) {
     const s = t.step;
     const acts = stepActions(s, b);
@@ -660,7 +659,10 @@ function viewBake() {
       const tStart = (b.tickAt && b.tickAt[s.id]) || null;
       const timerOn = cur && cur.timer && tStart;
       const tLeft = timerOn ? tStart + cur.timer * E.MIN - now : 0;
+      let bar = '';
       const st = C.STEP_TEXT[s.type] || {};
+      // The main action sits in the card, where reading the step ends; it no longer floats over the page.
+      bar = cur && cur.timer ? (timerOn ? (tLeft > 0 ? T['home.skipTimer'] : T['home.continue']) : T['home.startTimer']) : T['home.done'];
       body = `<section class="card status">${top}
         ${timerOn ? `<div class="timerrow">${ringFor(Math.max(0, tLeft), cur.timer * E.MIN)}<div><div class="q">${tLeft > 0 ? tx('home.timerUntil', { what: cur.text, time: E.fmtTime(tStart + cur.timer * E.MIN) }) : T['home.timerDone']}</div></div></div>` : ''}
         <div><div class="label">${T['home.now']}</div><div class="big">${s.title}</div>${late > 15 && curIdx === 0 ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
@@ -669,10 +671,10 @@ function viewBake() {
         ${actionList(b, s, acts, curIdx)}
         ${s.type === 'bake' && s.amt && s.amt.n > 1 && (s.amt.method || 'pot') === 'pot' ? `<p class="small muted">${T['act.bake.onePot']}</p>` : ''}
         ${st.done ? `<div class="box soft"><b>${T['cond.doneWhen']}</b><p>${st.done}</p></div>` : ''}
+        <button type="button" class="donebar inline" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>
         ${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : ''}
       </section>
       <div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}`;
-      bar = cur && cur.timer ? (timerOn ? (tLeft > 0 ? T['home.skipTimer'] : T['home.continue']) : T['home.startTimer']) : T['home.done'];
     }
   } else if (t.state === 'ready') {
     body = `<section class="card status">${chip(T['ready.chip'], '', ICON.check())}
@@ -707,7 +709,7 @@ function viewBake() {
     <div class="spread"><h2>${tx('away.homeTimes', { n: t.blocks.length })}</h2><a class="small" href="#/plan?${b.q}&id=${b.id}">${T['away.allSteps']}</a></div>
     ${homeTimes(t)}`;
   }
-  return `${head}${body}${bar ? `<button type="button" class="donebar" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>` : ''}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}`;
+  return `${head}${body}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}`;
 }
 
 function menuSheet(b, t) {
