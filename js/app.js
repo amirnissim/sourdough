@@ -615,7 +615,9 @@ function viewBake() {
     const curIdx = Math.min((b.ticks && b.ticks[s.id]) || 0, acts.length);
     const left = t.stepAt - now;
     const speak = 'speechSynthesis' in window ? `<button type="button" class="ghostpill" data-act="speak" aria-pressed="${!!load(SPEAK_KEY)}">${ICON.speaker()} ${T[load(SPEAK_KEY) ? 'speak.on' : 'speak.off']}</button>` : '';
-    const top = `<div class="spread">${chip(tx('home.chip', { time: E.fmtTime(t.block.end) }), 'strong')}${speak}</div>${sessionsBar(t, true)}`;
+    // A finished time at home, opened again to look at it, isn't late and has no end.
+    const look = B.reviewing(b, t.block, now);
+    const top = `<div class="spread">${chip(look ? T['home.chipLook'] : tx('home.chip', { time: E.fmtTime(t.block.end) }), 'strong')}${speak}</div>${sessionsBar(t, true)}`;
     // The first step of a time at home is shown as "now" as soon as the time at home opens.
     const opening = t.block.steps[0] === s && left <= 15 * E.MIN;
     if (left > E.MIN && !opening) {
@@ -641,7 +643,7 @@ function viewBake() {
       const pv = pick && B.previewDelay(b, s.id, pick.m);
       const pt = pv && B.track(pv.bake, now);
       body = `<section class="card status">${top}
-        <div><div class="label">${T['home.now']}</div><div class="big">${T['ready.q']}</div>${late > 15 ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
+        <div><div class="label">${T['home.now']}</div><div class="big">${T['ready.q']}</div>${late > 15 && !look ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
         <div class="box soft"><b>${T['cond.startWhen']}</b><p>${T['cond.divide.start']}</p></div>
         <div class="row2"><button type="button" class="btn" data-act="ready" data-val="${s.id}">${T['ready.yes']}</button><button type="button" class="btn outline" data-act="notYet" aria-expanded="${notYet}">${T['ready.no']}</button></div>
         ${pick ? `<div class="box soft"><b>${T['ready.howLong']}</b>
@@ -665,7 +667,7 @@ function viewBake() {
       bar = cur && cur.timer ? (timerOn ? (tLeft > 0 ? T['home.skipTimer'] : T['home.continue']) : T['home.startTimer']) : T['home.done'];
       body = `<section class="card status">${top}
         ${timerOn ? `<div class="timerrow">${ringFor(Math.max(0, tLeft), cur.timer * E.MIN)}<div><div class="q">${tLeft > 0 ? tx('home.timerUntil', { what: cur.text, time: E.fmtTime(tStart + cur.timer * E.MIN) }) : T['home.timerDone']}</div></div></div>` : ''}
-        <div><div class="label">${T['home.now']}</div><div class="big">${s.title}</div>${late > 15 && curIdx === 0 ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
+        <div><div class="label">${T['home.now']}</div><div class="big">${s.title}</div>${late > 15 && curIdx === 0 && !look ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
         ${st.start && curIdx === 0 ? `<div class="box soft"><b>${T['cond.startWhen']}</b><p>${st.start}</p></div>` : ''}
         ${acts.some((x) => x.weigh) ? `<p class="small muted">${T['act.tare']}</p>` : ''}
         ${actionList(b, s, acts, curIdx)}
@@ -705,7 +707,7 @@ function viewBake() {
     ${shape ? `<section class="card"><p class="q">${T['confirm.shape']}</p><div class="row2"><button type="button" class="btn" data-act="confirmShape" data-val="yes">${T['confirm.yes']}</button><button type="button" class="btn outline" data-act="confirmShape" data-val="no">${T['confirm.no']}</button></div><p class="small muted">${T['confirm.shapeNote']}</p></section>` : ''}
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}
-    ${justDone ? `<div class="grouphead"><h2>${T['away.whatDone']}</h2></div><ul class="card list ticks">${lastDone.steps.map((s) => `<li class="done"><span class="tick">${ICON.check()}</span><span class="txt">${s.title}</span><span class="tm">${E.fmtTime(b.marks[s.id])}</span></li>`).join('')}</ul>` : ''}
+    ${justDone ? `<div class="grouphead"><h2>${T['away.whatDone']}</h2></div><ul class="card list ticks">${lastDone.steps.map((s) => `<li class="done"><button type="button" class="tick" data-act="toggleMark" data-val="${s.id}" aria-pressed="true" aria-label="${tx('away.undo', { title: s.title })}">${ICON.check()}</button><span class="txt">${s.title}</span><span class="tm">${E.fmtTime(b.marks[s.id])}</span></li>`).join('')}</ul><p class="small muted">${T['away.undoHint']}</p>` : ''}
     <div class="spread"><h2>${tx('away.homeTimes', { n: t.blocks.length })}</h2><a class="small" href="#/plan?${b.q}&id=${b.id}">${T['away.allSteps']}</a></div>
     ${homeTimes(t)}`;
   }
@@ -1423,8 +1425,7 @@ app.addEventListener('click', async (e) => {
     case 'toggleMark': {
       const b = bakeOfRoute();
       if (!b) break;
-      if (b.marks[val] != null) delete b.marks[val]; else B.mark(b, val);
-      if (b.ticks) delete b.ticks[val];
+      if (b.marks[val] != null) B.unmark(b, val); else { B.mark(b, val); if (b.ticks) delete b.ticks[val]; }
       B.putBake(b); render();
       break;
     }

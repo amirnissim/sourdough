@@ -70,3 +70,23 @@ test('an old active bake is brought over once', () => {
   assert.ok(B.getBake('b123').marks.wake1);
   assert.equal(mem['sourdough:active'], undefined);
 });
+
+test('un-marking a done step brings its time at home back, even after the time is over', () => {
+  const b = makeBake();
+  const blk = E.homeBlocks(b.steps)[0];
+  const s = blk.steps[blk.steps.length - 1];
+  for (const x of blk.steps) B.mark(b, x.id, x.at);
+  const later = s.at + 2 * E.HOUR;
+  assert.notEqual(B.track(b, later).state, 'home');
+  B.unmark(b, s.id, later);
+  const t = B.track(b, later);
+  assert.equal(t.state, 'home');
+  assert.equal(t.step.id, s.id);
+  assert.ok(B.reviewing(b, t.block, later));
+  // Marked again, it keeps the time it was first done.
+  const b2 = JSON.parse(JSON.stringify(b));
+  B.mark(b2, s.id);
+  assert.equal(b2.marks[s.id], s.at);
+  // The reopened time closes again an hour later if the step is left alone.
+  assert.notEqual(B.track(b, later + 61 * E.MIN).state, 'home');
+});

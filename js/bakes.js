@@ -69,7 +69,9 @@ export function track(b, now = Date.now()) {
   const eat = steps.find((s) => s.type === 'eat');
   let current = -1;
   blocks.forEach((blk, i) => {
-    blk.done = blk.allMarked || now > blk.end + GRACE;
+    // A step un-marked after its time at home ended opens that time again, for an hour.
+    const reopened = b.reopen && b.reopen.id === blk.steps[0].id && now < b.reopen.at + GRACE;
+    blk.done = blk.allMarked || (now > blk.end + GRACE && !reopened);
     blk.current = !blk.done && now >= blk.start - EARLY;
     if (blk.current && current === -1) current = i;
   });
@@ -141,8 +143,25 @@ export function previewDelay(b, stepId, mins) {
   return { bake: copy, fridge, oven: copy.summary && copy.summary.oven };
 }
 
-export function mark(b, stepId, at = Date.now()) {
+// Un-marks a step, so its actions show again. A time at home already over opens again for an hour.
+// Un-marked after its time at home ended, the step is only being looked at again:
+// marking it once more keeps the time it was first done.
+export function unmark(b, stepId, now = Date.now()) {
+  const blk = track(b, now).blocks.find((x) => x.steps.some((s) => s.id === stepId));
+  const was = b.marks ? b.marks[stepId] : null;
+  if (blk && now > blk.end && was != null) b.reopen = { id: blk.steps[0].id, at: now, keep: { [stepId]: was } };
+  if (b.marks) delete b.marks[stepId];
+  if (b.ticks) delete b.ticks[stepId];
+  return b;
+}
+
+// A time at home opened again only to look back at it.
+export const reviewing = (b, blk, now = Date.now()) => !!(blk && b.reopen && b.reopen.id === blk.steps[0].id && now < b.reopen.at + GRACE && b.reopen.keep);
+
+export function mark(b, stepId, at) {
   b.marks = b.marks || {};
-  b.marks[stepId] = at;
+  const kept = b.reopen && b.reopen.keep && b.reopen.keep[stepId];
+  if (kept != null) delete b.reopen.keep[stepId];
+  b.marks[stepId] = at != null ? at : kept != null ? kept : Date.now();
   return b;
 }
