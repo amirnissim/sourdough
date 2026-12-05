@@ -422,6 +422,41 @@ function trackedBakes(now = Date.now()) {
   return out.sort((x, y) => key(x) - key(y));
 }
 
+// Days since the last bake: its leftover starter went into the fridge then.
+function starterDays() {
+  const last = S.getHistory()[0];
+  return last ? Math.max(0, Math.floor((Date.now() - last.at) / (24 * E.HOUR))) : null;
+}
+// The recipe of the last bake (with the water chosen for next time), to start the next one from.
+function lastRecipe() {
+  const en = S.getHistory()[0];
+  return en ? { n: en.n || st.n, flour: en.flour || st.flour, wl: E.waterFor(en.flour || st.flour, en.nextWl || en.wl || st.wl), method: en.method || st.method, mx: en.mx || st.mx } : {};
+}
+const ageFor = (days) => (days == null ? null : days <= 7 ? 'week' : days <= 14 ? 'twoWeeks' : 'more');
+
+// Nothing in progress or planned: offer the nearest convenient time, with last time's recipe.
+function nextBreadCard() {
+  const days = starterDays();
+  const base = { ...st, ...lastRecipe() };
+  const s = { ...base, ...suggested(base), fr: null, r: null, age: ageFor(days) || st.age };
+  const res = planFor(s);
+  const first = res.steps.find((x) => x.presence);
+  const n = E.homeBlocks(res.steps).length;
+  const oven = ovenDate(s).getTime();
+  const last = S.getHistory()[0];
+  return `<section class="card hero">
+    <span class="lead strong">${ICON.bread('#fff')}</span>
+    <div class="big">${T['bakery.heroTitle']}</div>
+    <p class="muted">${T['bakery.heroText']}</p>
+    <div class="box soft"><span class="label">${T['bakery.heroSuggest']}</span><b class="sugg">${tx('bakery.heroWhen', { when: ovenPhrase(oven) })}</b>
+      <span class="small">${tx('bakery.heroStart', { when: ovenPhrase(first.at), n })}${res.conflicts.length ? '' : ` ${T['bakery.heroNoNight']}`}</span>
+      <span class="small muted">${tx(last ? 'bakery.heroRecipeLast' : 'bakery.heroRecipe', { recipe: recipeLine(s.n, s.flour, s.wl) })}</span>
+      ${days != null ? `<span class="small muted">${days === 0 ? T['bakery.starterToday'] : days === 1 ? T['bakery.starterOneDay'] : tx('bakery.starterDays', { n: days })}</span>` : ''}</div>
+    <button type="button" class="btn" data-act="newBake">${T['bakery.heroButton']}</button>
+    <a class="center small" href="${link('starter')}">${T['status.empty.noStarter']}</a>
+  </section>`;
+}
+
 function viewMine() {
   const all = trackedBakes();
   const live = all.filter(({ t }) => t.state !== 'planned');
@@ -430,12 +465,13 @@ function viewMine() {
   const parts = [];
   if (live.length) parts.push(group(T['bakery.now'], live.length, live.map(({ b, t }) => bakeRow(b, t)).join('')));
   if (planned.length) parts.push(group(T['bakery.planned'], planned.length, planned.map(({ b, t }) => bakeRow(b, t)).join('')));
-  if (!live.length && !planned.length) parts.push(`<p class="muted emptyline">${T['bakery.empty']}</p>`);
+  const empty = !live.length && !planned.length;
+  if (empty) parts.push(nextBreadCard());
   if (past.length) parts.push(group(T['bakery.past'], past.length, past.slice(0, 30).map(pastRow).join('')) + `<p class="small muted center">${T['bakery.swipe']}</p>`);
-  if (!past.length && !all.length) parts.push(`<a class="center small" href="${link('starter')}">${T['status.empty.noStarter']}</a>`);
+  // The card already has the button; the floating one comes back once there is a bake.
   return `${header({ title: T['bakery.title'] })}
   ${parts.join('\n')}
-  <button type="button" class="fab" data-act="newBake">${ICON.plusPlain()}<span>${T['bakery.new']}</span></button>`;
+  ${empty ? '' : `<button type="button" class="fab" data-act="newBake">${ICON.plusPlain()}<span>${T['bakery.new']}</span></button>`}`;
 }
 
 // ---------- a past bake: how it came out, photo and notes ----------
@@ -1274,7 +1310,9 @@ app.addEventListener('click', async (e) => {
     }
     case 'newBake':
       editId = null;
+      Object.assign(st, lastRecipe());
       Object.assign(st, suggested(st)); st.fr = null; st.r = null;
+      if (ageFor(starterDays())) st.age = ageFor(starterDays());
       save(); go('newbake');
       break;
     case 'save': {

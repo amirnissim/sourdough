@@ -1,5 +1,6 @@
 # Versions
 
+- **5.1.0** – המאפייה with nothing on: instead of a line pointing at a button, a card that plans the next bread. It offers the nearest convenient oven time, says when to start and how many times you'll be home, starts from last time's recipe (with the water chosen for next time), and says how long the starter has been in the fridge. "תכנון הלחם" opens the new bake with all of it filled in, including the starter question. The floating button shows only when there is a bake.
 - **5.0.1** – עזרה: the "add to home screen" card is at the top, and WhatsApp at the bottom.
 - **5.0.0** – The bake follows the clock, and baking mode is gone.
   - "המאפייה" has three lists of the same shape: in progress, planned, finished. A fixed "אפייה חדשה" button creates a bake, and several bakes can run side by side. Finished bakes slide aside to delete.

@@ -539,3 +539,9 @@ body.sheet-open { overflow: hidden; }
 .calcol .blk.other { background: #EFE9E3; color: var(--muted); border: 1px dashed #C9BCAF; }
 .legend .lg.other { background: #EFE9E3; border: 1px dashed #C9BCAF; }
 .prevlink .block { margin-top: 2px; }
+/* המאפייה with nothing on: a card that plans the next bread */
+.card.hero { gap: 12px; padding: 20px 18px 16px; }
+.card.hero .lead { width: 52px; height: 52px; }
+.card.hero .box.soft { gap: 4px; }
+.card.hero .sugg { font-size: 18px; color: var(--accent-text); }
+.card.hero .center { align-self: center; min-height: 40px; display: inline-flex; align-items: center; }
