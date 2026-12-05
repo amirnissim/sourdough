@@ -751,11 +751,12 @@ function zoomSheet(b, t) {
 }
 
 // The bar above the tabs: the nearest thing any bake needs, from every screen.
-// The strip on top of the tabs, outside המאפייה: what comes next and when.
+// The strip on top of the tabs, on every screen: what comes next and when.
 // Quiet while the bread waits; full colour only when it is time to act.
+// Not on the page of the bake it would show: that page says it already.
 function liveBar() {
-  if (['mine', 'bake', 'plan', 'recipe', 'newbake', 'when', 'past'].includes(route)) return '';
-  const live = trackedBakes().filter(({ t }) => t.state !== 'planned');
+  const here = route === 'bake' ? routeId() : null;
+  const live = trackedBakes().filter(({ b, t }) => t.state !== 'planned' && b.id !== here);
   if (!live.length) return '';
   const { b, t } = live[0];
   const now = Date.now();
@@ -776,10 +777,8 @@ function liveBar() {
     aside = t.next ? whenShort(t.next.start) : '';
     icon = ICON.hourglass();
   }
-  const done = t.blocks.filter((x) => x.done).length + (t.state === 'home' ? 0.5 : 0);
-  const pct = t.state === 'ready' ? 100 : Math.round((done / Math.max(1, t.blocks.length)) * 100);
   const more = live.length > 1 ? `<span class="more">+${live.length - 1}</span>` : '';
-  return `<a class="livebar${hot ? ' hot' : ''}" href="${bakeHref(b)}" aria-label="${bakeName(b)}: ${text}${aside ? ` · ${aside}` : ''}"><span class="prog" style="width:${pct}%"></span>${icon}<span class="grow">${text}</span>${aside ? `<span class="aside">${aside}</span>` : ''}${more}<span aria-hidden="true">←</span></a>`;
+  return `<a class="livebar${hot ? ' hot' : ''}" href="${bakeHref(b)}" aria-label="${bakeName(b)}: ${text}${aside ? ` · ${aside}` : ''}">${icon}<span class="grow">${text}</span>${aside ? `<span class="aside">${aside}</span>` : ''}${more}<span aria-hidden="true">←</span></a>`;
 }
 // A short name for a time at home, by its first step: "האכלה סופית", "חלוקה ועיצוב".
 const sessWhatShort = (blk) => T[`live.what.${blk.steps[0].type}`] || blk.steps[0].title;

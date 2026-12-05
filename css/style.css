@@ -460,13 +460,13 @@ body[data-route="mine"] main { padding-bottom: calc(170px + env(safe-area-inset-
 .livebar { position: relative; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 16px; background: var(--card); color: var(--muted); border-top: 1px solid var(--line); text-decoration: none; font-size: 15px; overflow: hidden; }
 .livebar .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 500; }
 .livebar svg { margin: 0; flex: none; }
-.livebar .prog { position: absolute; top: 0; right: 0; height: 3px; background: var(--accent); }
 .livebar .more { flex: none; font-size: 12px; border: 1px solid currentColor; border-radius: 10px; padding: 0 6px; }
 .livebar.hot { background: var(--accent); color: #fff; border-top-color: var(--accent); }
 .livebar.hot .grow { color: #fff; }
-.livebar.hot .prog { background: rgba(255, 255, 255, .75); }
 .livebar.hot svg { stroke: #fff; }
 body.has-live main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+body.has-live .fab { bottom: calc(125px + env(safe-area-inset-bottom)); }
+body.has-live[data-route="mine"] main { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
 
 /* the bake page */
 .titlerow .iconbtn, .iconbtn { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--accent-text); display: inline-flex; align-items: center; justify-content: center; }
