@@ -103,7 +103,6 @@ export const STARTER_SEASON = { winter: T['starter.winter'], summer: T['starter.
 
 // ---------- Baking mode and active bake ----------
 export const INSTALL_TEXT = T['install.text'];
-export const INSTALL_KEEP = T['install.keep'];
 export const INSTALL_IOS = T['install.ios'];
 export const INSTALL_ANDROID = T['install.android'];
 

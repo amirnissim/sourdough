@@ -149,7 +149,6 @@ let route = readRoute().route;
 let lastEarliest = null;
 let showWhy = false;
 let confirmCancel = false;
-let showInstallHelp = false;
 let showMore = false;
 let confirmDelete = false;
 let installPrompt = null;
@@ -281,18 +280,15 @@ function isStandalone() {
   return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
 }
 
+// One line on why, then how, for each phone. The browser's own install button only where it offers one.
 function installCard() {
-  const action = installPrompt
-    ? `<button type="button" class="btn small" data-act="install">${T['install.button']}</button>`
-    : `<button type="button" class="btn outline small" data-act="installHelp" aria-expanded="${showInstallHelp}">${T['install.how']}</button>`;
   return `<section class="card install">
     ${ICON.phone()}
     <div class="grow">
       <div class="q">${T['install.title']}</div>
       <p class="small muted">${C.INSTALL_TEXT}</p>
-      <p class="small muted">${C.INSTALL_KEEP}</p>
-      ${showInstallHelp ? `<p class="small">${C.INSTALL_IOS}</p><p class="small">${C.INSTALL_ANDROID}</p>` : ''}
-      <div class="row-btns">${action}</div>
+      <p class="small">${C.INSTALL_IOS}</p><p class="small">${C.INSTALL_ANDROID}</p>
+      ${installPrompt ? `<div class="row-btns"><button type="button" class="btn small" data-act="install">${T['install.button']}</button></div>` : ''}
     </div>
   </section>`;
 }
@@ -1500,7 +1496,6 @@ app.addEventListener('click', async (e) => {
     case 'install':
       if (installPrompt) { installPrompt.prompt(); try { await installPrompt.userChoice; } catch (err) { /* ignore */ } installPrompt = null; render(); }
       break;
-    case 'installHelp': showInstallHelp = !showInstallHelp; render(); break;
     case 'ics': {
       const b = bk();
       menuOpen = false;
