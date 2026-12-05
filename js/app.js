@@ -1206,6 +1206,9 @@ let sw = null;
 let swallowClick = false;
 const setX = (el, x) => { el.dataset.x = x; el.style.transform = x ? `translateX(${x}px)` : ''; };
 app.addEventListener('pointerdown', (e) => {
+  // A finger on "מחיקה" must not close its row: the row would slide back under the finger
+  // before it lifts, and the tap would open the bake instead of deleting it.
+  if (e.target.closest('.histdel')) return;
   const el = e.target.closest('.swipein');
   app.querySelectorAll('.swipein[data-x]').forEach((o) => { if (o !== el && Number(o.dataset.x)) setX(o, 0); });
   if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;

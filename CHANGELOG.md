@@ -1,5 +1,6 @@
 # Versions
 
+- **4.1.1** – Fix: tapping "מחיקה" on a swiped past bake opened it instead of deleting it on phones.
 - **4.1.0** – Simpler screens and shorter texts.
   - Tabs: ברוכים הבאים · המאפייה · עזרה. WhatsApp sits at the top of עזרה, and the "add to home screen" card (with the note about keeping bakes and photos) at its end only.
   - From plan to bake in one tap: the times screen saves the plan, and the status card has a single "מתחילים לאפות". The full plan is a list to read. Baking method, mixing, fridge time and feeding ratio moved to "עוד אפשרויות" on the times screen.
