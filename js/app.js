@@ -447,9 +447,8 @@ function nextBreadCard() {
   return `<section class="card hero">
     <span class="lead strong">${ICON.bread('#fff')}</span>
     <div class="big">${T['bakery.heroTitle']}</div>
-    <p class="muted">${T['bakery.heroText']}</p>
-    <div class="box soft"><span class="label">${T['bakery.heroSuggest']}</span><b class="sugg">${tx('bakery.heroWhen', { when: ovenPhrase(oven) })}</b>
-      <span class="small">${tx('bakery.heroStart', { when: ovenPhrase(first.at), n })}${res.conflicts.length ? '' : ` ${T['bakery.heroNoNight']}`}</span>
+    <div class="box soft"><span class="label">${T['bakery.heroSuggest']}</span><b class="sugg">${dayTime(oven)}</b>
+      <span class="small">${tx(res.conflicts.length ? 'bakery.heroStart' : 'bakery.heroStartDay', { when: dayTime(first.at), n })}</span>
       <span class="small muted">${tx(last ? 'bakery.heroRecipeLast' : 'bakery.heroRecipe', { recipe: recipeLine(s.n, s.flour, s.wl) })}</span>
       ${days != null ? `<span class="small muted">${days === 0 ? T['bakery.starterToday'] : days === 1 ? T['bakery.starterOneDay'] : tx('bakery.starterDays', { n: days })}</span>` : ''}</div>
     <button type="button" class="btn" data-act="newBake">${T['bakery.heroButton']}</button>
