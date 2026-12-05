@@ -1194,7 +1194,8 @@ function render(prevRoute) {
   document.getElementById('tabbar').innerHTML = tabbar();
   let lb = document.getElementById('livebar');
   if (!lb) { lb = document.createElement('div'); lb.id = 'livebar'; document.body.insertBefore(lb, document.getElementById('tabbar')); }
-  const live = liveBar();
+  // A screen with its own action bar at the bottom (the new-bake flow) keeps that place for its button.
+  const live = app.querySelector('.actionbar') ? '' : liveBar();
   lb.innerHTML = fix(live);
   lb.hidden = !live;
   document.body.classList.toggle('has-live', !!live);
