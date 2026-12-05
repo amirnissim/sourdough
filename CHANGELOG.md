@@ -1,5 +1,6 @@
 # Versions
 
+- **5.0.1** – עזרה: the "add to home screen" card is at the top, and WhatsApp at the bottom.
 - **5.0.0** – The bake follows the clock, and baking mode is gone.
   - "המאפייה" has three lists of the same shape: in progress, planned, finished. A fixed "אפייה חדשה" button creates a bake, and several bakes can run side by side. Finished bakes slide aside to delete.
   - Each bake has its own page. The clock decides where it stands: a step whose time has passed is assumed done, and marking is a confirmation, not a condition. The page talks in times at home (the blocks on the calendar), with five dots for them.
