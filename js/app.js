@@ -1087,7 +1087,7 @@ function viewSeasons() {
 
 function viewWelcome() {
   return `${header({ title: T['welcome.title'], badge: true })}
-  <p class="lead">${T['welcome.lead']}</p>
+  <p class="intro">${T['welcome.lead']}</p>
   <h2>${T['welcome.howTitle']}</h2>
   <ol class="card list howsteps">${C.WELCOME_HOW.map((x, i) => `<li class="row"><span class="num" aria-hidden="true">${i + 1}</span><span class="body">${x}</span></li>`).join('')}</ol>
   <h2>${T['welcome.principlesTitle']}</h2>
