@@ -14,6 +14,13 @@ const WELCOME_KEY = 'sourdough:welcomed';
 // ---------- icons (inline SVG, stroke only) ----------
 const svg = (paths, size, label, color = 'currentColor') =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${paths}</svg>`;
+// The four principles: basic tools, discarding is fine, patience, every bread teaches.
+const PRINCIPLE_ICON = [
+  '<path d="M7 3v8"/><path d="M4.5 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M7 11v10"/><path d="M17 21V3c-2.2 1.5-3 4-3 7v3h3"/>',
+  '<path d="M20 12a8 8 0 0 1-13.7 5.7"/><path d="M4 12a8 8 0 0 1 13.7-5.7"/><path d="M18 2.5v4h-4"/><path d="M6 21.5v-4h4"/>',
+  '<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3c0 5 10 6 10 9s-10 4-10 9"/><path d="M17 3c0 5-10 6-10 9s10 4 10 9"/>',
+  '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+];
 const ICON = {
   house: (label, color) => svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', 18, label, color || 'var(--accent)'),
   hourglass: (label) => svg('<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3c0 5 10 6 10 9s-10 4-10 9"/><path d="M17 3c0 5-10 6-10 9s10 4 10 9"/>', 16, label, 'var(--muted)'),
@@ -1114,7 +1121,7 @@ function viewWelcome() {
   <h2>${T['welcome.howTitle']}</h2>
   <ol class="card list howsteps">${C.WELCOME_HOW.map((x, i) => `<li class="row"><span class="num" aria-hidden="true">${i + 1}</span><span class="body">${x}</span></li>`).join('')}</ol>
   <h2>${T['welcome.principlesTitle']}</h2>
-  <ul class="card list principles">${C.PRINCIPLES.map((p) => `<li class="row"><span class="body"><span class="title">${p}</span></span></li>`).join('')}</ul>
+  <ul class="principles">${C.PRINCIPLES.map((p, i) => `<li><span class="picon">${svg(PRINCIPLE_ICON[i], 22)}</span><span>${p}</span></li>`).join('')}</ul>
   <a class="btn" href="${link('newbake')}">${T['welcome.hasStarter']}</a>
   <a class="btn outline" href="${link('starter')}">${T['welcome.noStarter']}</a>`;
 }
