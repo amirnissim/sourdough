@@ -560,3 +560,16 @@ li.swipe .bakerow { flex: 1; min-width: 0; border-bottom: none; padding-inline-e
 .principles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .principles li { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; font-weight: 500; line-height: 1.35; }
 .principles .picon { width: 40px; height: 40px; border-radius: 12px; background: var(--soft); color: var(--accent-text); display: flex; align-items: center; justify-content: center; }
+/* 5.3.2: a ring around the strip's icon fills toward the next thing to do; it breathes while the bread works */
+.lring { position: relative; flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; }
+.lring .arc { position: absolute; inset: 0; margin: 0; }
+.lring .arc circle { fill: none; stroke-width: 3; }
+.lring .track { stroke: var(--soft); }
+.lring .fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+.lring > svg:not(.arc) { width: 14px; height: 14px; stroke: var(--accent-text); margin: 0; }
+.livebar.hot .lring .track { stroke: rgba(255, 255, 255, .3); }
+.livebar.hot .lring .fill { stroke: #fff; }
+.livebar.hot .lring > svg:not(.arc) { stroke: #fff; }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.lring.wait .fill { animation: breathe 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .lring.wait .fill { animation: none; } }

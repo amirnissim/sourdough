@@ -761,11 +761,17 @@ function liveBar() {
   const { b, t } = live[0];
   const now = Date.now();
   let text; let icon; let aside = ''; let hot = true;
+  // How far along the current wait is: the ring around the icon fills toward the next thing to do.
+  let from = now; let to = now;
   if (t.state === 'home' && t.step) {
     const left = t.stepAt - now;
     const opening = t.block.steps[0] === t.step && left <= 15 * E.MIN;
-    if (left > E.MIN && !opening) { text = tx('live.in', { title: t.step.title, d: inLabel(left) }); icon = ICON.clock(); }
-    else {
+    if (left > E.MIN && !opening) {
+      text = tx('live.in', { title: t.step.title, d: inLabel(left) }); icon = ICON.clock();
+      const i = t.block.steps.indexOf(t.step);
+      const prev = i > 0 ? t.block.steps[i - 1] : null;
+      from = prev && b.marks[prev.id] != null ? b.marks[prev.id] : t.stepAt - 60 * E.MIN; to = t.stepAt;
+    } else {
       text = tx('live.nowTitle', { title: t.step.title }); icon = ICON.house('', 'currentColor');
       if (t.block.end > now) aside = tx('cal.until', { time: E.fmtTime(t.block.end) });
     }
@@ -774,11 +780,18 @@ function liveBar() {
   } else {
     hot = false;
     text = t.next ? tx('live.next', { title: sessWhatShort(t.next) }) : T['live.waiting'];
-    aside = t.next ? whenShort(t.next.start) : '';
     icon = ICON.hourglass();
+    if (t.next) {
+      const prev = t.blocks[t.blocks.indexOf(t.next) - 1];
+      from = prev ? prev.end : (b.created || now); to = t.next.start;
+      aside = tx('live.inShort', { d: inLabel(Math.max(0, to - now)) });
+    }
   }
+  const p = to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1;
+  const C = 69.1; // 2πr, r = 11
+  const ring = `<span class="lring${hot ? '' : ' wait'}"><svg class="arc" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" class="track"/><circle cx="14" cy="14" r="11" class="fill" stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - p)).toFixed(1)}" transform="rotate(-90 14 14)"/></svg>${icon}</span>`;
   const more = live.length > 1 ? `<span class="more">+${live.length - 1}</span>` : '';
-  return `<a class="livebar${hot ? ' hot' : ''}" href="${bakeHref(b)}" aria-label="${bakeName(b)}: ${text}${aside ? ` · ${aside}` : ''}">${icon}<span class="grow">${text}</span>${aside ? `<span class="aside">${aside}</span>` : ''}${more}<span aria-hidden="true">←</span></a>`;
+  return `<a class="livebar${hot ? ' hot' : ''}" href="${bakeHref(b)}" aria-label="${bakeName(b)}: ${text}${aside ? ` · ${aside}` : ''}">${ring}<span class="grow">${text}</span>${aside ? `<span class="aside">${aside}</span>` : ''}${more}<span aria-hidden="true">←</span></a>`;
 }
 // A short name for a time at home, by its first step: "האכלה סופית", "חלוקה ועיצוב".
 const sessWhatShort = (blk) => T[`live.what.${blk.steps[0].type}`] || blk.steps[0].title;
