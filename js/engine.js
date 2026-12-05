@@ -213,7 +213,7 @@ export function buildSteps(opts, choice) {
       id: `wake${i + 1}`, type: 'wake', at: wakeTimes[i], dur: 10, presence: true,
       title: i === 0 ? T['step.wakeFirst'] : tx('step.wakeN', { n: i + 1 }),
       detail: tx('step.wakeDetail', { keep: wf[i].keep, flour: wf[i].flour, water: wf[i].water, ratio: ratioLabel(r) }),
-      ratio: r, hours: RATIO_RANGES[opts.season][r],
+      ratio: r, hours: RATIO_RANGES[opts.season][r], amt: { keep: wf[i].keep, flour: wf[i].flour, water: wf[i].water },
     });
     const next = i + 1 < nWake ? wakeTimes[i + 1] : finalAt;
     steps.push({ id: `wakeWait${i + 1}`, type: 'wait', at: wakeTimes[i] + 10 * MIN, until: next, presence: false, title: T['step.wakeWait'] });
@@ -222,23 +222,25 @@ export function buildSteps(opts, choice) {
     id: 'final', type: 'final', at: finalAt, dur: 10, presence: true,
     title: tx('step.final', { ratio: ratioLabel(choice.finalRatio) }),
     detail: tx('step.finalDetail', { starter: ff.starter, flour: ff.flour, water: ff.water, total: ff.total, levain: recipe.levain, reserve: RESERVE }),
-    ratio: choice.finalRatio, hours: RATIO_RANGES[opts.season][choice.finalRatio],
+    ratio: choice.finalRatio, hours: RATIO_RANGES[opts.season][choice.finalRatio], amt: { starter: ff.starter, flour: ff.flour, water: ff.water },
   });
   steps.push({ id: 'finalWait', type: 'wait', at: finalAt + 10 * MIN, until: autolyse, presence: false, title: T['step.finalWait'] });
   steps.push({
     id: 'autolyse', type: 'autolyse', at: autolyse, dur: 15, presence: true,
     title: T['step.autolyse'],
     detail: tx('step.autolyseDetail', { water: recipe.water, white: recipe.white, whiteName: T[opts.flour === 'regular' ? 'step.whiteRegular' : 'step.whiteStrong'], whole: recipe.whole }),
+    amt: { water: recipe.water, white: recipe.white, whole: recipe.whole, flour: opts.flour },
   });
   steps.push({
     id: 'levain', type: 'levain', at: peak, dur: 20, presence: true,
     title: T['step.levain'],
     detail: tx('step.levainDetail', { levain: recipe.levain, salt: recipe.salt, reserve: RESERVE }),
+    amt: { levain: recipe.levain, salt: recipe.salt, reserve: RESERVE },
   });
   const f1 = peak + s.firstFold * MIN;
   const f2 = f1 + s.foldGap * MIN;
   const f3 = f2 + s.foldGap * MIN;
-  steps.push({ id: 'fold1', type: 'fold', at: f1, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 1 }), detail: tx('step.fold1Detail', { olives: recipe.olives }) });
+  steps.push({ id: 'fold1', type: 'fold', at: f1, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 1 }), detail: tx('step.fold1Detail', { olives: recipe.olives }), amt: { olives: recipe.olives } });
   steps.push({ id: 'fold2', type: 'fold', at: f2, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 2 }) });
   steps.push({ id: 'fold3', type: 'fold', at: f3, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 3 }) });
   const check = f3 + s.checkAfter * MIN;
@@ -247,11 +249,12 @@ export function buildSteps(opts, choice) {
   steps.push({
     id: 'divide', type: 'divide', at: divide, dur: 15, presence: true, title: T['step.divide'],
     detail: tx(opts.loaves > 1 ? 'step.divideMany' : 'step.divideOne', { n: opts.loaves, weight: recipe.perLoaf }),
+    amt: { n: opts.loaves, weight: recipe.perLoaf },
   });
   steps.push({ id: 'shape', type: 'shape', at: divide + 15 * MIN, dur: 15, presence: true, title: T['step.shape'], detail: T['step.shapeDetail'] });
-  steps.push({ id: 'fridgeWait', type: 'wait', at: fridgeIn, until: oven - method.preheat * MIN, presence: false, title: tx('step.fridgeWait', { hours: fmtHours(choice.fridge) }) });
-  steps.push({ id: 'preheat', type: 'preheat', at: oven - method.preheat * MIN, dur: 5, presence: true, title: T['step.preheat'], detail: preheatDetail(opts.method) });
-  steps.push({ id: 'bake', type: 'bake', at: oven, dur: method.bake, presence: true, title: T['step.bake'], detail: bakeDetail(opts.method, opts.loaves) });
+  steps.push({ id: 'fridgeWait', type: 'wait', at: fridgeIn, fridgeMin: FRIDGE_MIN, until: oven - method.preheat * MIN, presence: false, title: tx('step.fridgeWait', { hours: fmtHours(choice.fridge) }) });
+  steps.push({ id: 'preheat', type: 'preheat', at: oven - method.preheat * MIN, dur: 5, presence: true, title: T['step.preheat'], detail: preheatDetail(opts.method), amt: { method: opts.method } });
+  steps.push({ id: 'bake', type: 'bake', at: oven, dur: method.bake, presence: true, title: T['step.bake'], detail: bakeDetail(opts.method, opts.loaves), amt: { method: opts.method, n: opts.loaves } });
   const out = oven + method.bake * MIN;
   steps.push({ id: 'eat', type: 'eat', at: out + 120 * MIN, presence: false, title: T['step.eat'], detail: T['step.eatDetail'] });
   return steps;

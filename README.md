@@ -31,7 +31,8 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 | `js/texts.js` | **Every word on the site**, in sections by screen: `[ID, where it appears, text]`. `{n}`, `{time}` and the like are filled in by the site |
 | `js/store.js` | What stays on the phone: the plan being prepared, previous bakes (local storage) and their photos (IndexedDB, shrunk to 1200 px) |
 | `js/content.js` | How the texts are arranged: photos, lists, guide links, WhatsApp username. `SHOW_PLACEHOLDERS` hides the empty photo slots |
-| `js/app.js` | Screens and navigation: bottom tabs (welcome, המאפייה status screen, help), new bake (recipe, then times), plan, full-screen baking mode, recipe, guide pages; share link, calendar export |
+| `js/bakes.js` | Bakes side by side: storage, where each bake stands by the clock (times at home, times counted from what was done), delays that come out of the fridge time first |
+| `js/app.js` | Screens and navigation: bottom tabs (welcome, המאפייה lists, help), a page per bake that follows the clock (actions, timers, ⋮ menu), live bar, new bake (recipe, then times), plan, full-screen baking mode, recipe, guide pages; share link, calendar export |
 | `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
 | `tests/engine.test.mjs` | Engine tests |
 | `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |
@@ -72,3 +73,7 @@ On every change: bump `APP_VERSION` in `js/version.js`, set `VERSION` in `sw.js`
 2. Repo **Settings → Pages**: Source "Deploy from a branch", branch `main`, folder `/ (root)`.
 3. Custom domain `sourdough.amirnissim.com` (already in `CNAME`), then turn on **Enforce HTTPS** once the certificate is ready.
 4. DNS: `CNAME sourdough → amirnissim.github.io`.
+
+## Writing texts
+
+Every text follows `docs/style.md`: written Hebrew, plural address, short buttons, maqaf after prefixes, one term per concept.

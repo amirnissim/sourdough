@@ -21,7 +21,8 @@ export const WHATSAPP_FALLBACK = t('wa.fallback', { user: `‎@${WHATSAPP_USERNA
 
 const STEP_KEYS = ['wake', 'final', 'autolyse', 'levain', 'fold', 'check', 'divide', 'shape', 'preheat', 'bake', 'eat'];
 // "Why?" and "how do I know?" for each step type.
-export const STEP_TEXT = Object.fromEntries(STEP_KEYS.map((k) => [k, { why: T[`why.${k}`] || '', signs: T[`signs.${k}`] || '' }]));
+// Each step: why it matters, when to start it (if the dough or the starter decides), and when it is done.
+export const STEP_TEXT = Object.fromEntries(STEP_KEYS.map((k) => [k, { why: T[`why.${k}`] || '', start: T[`cond.${k}.start`] || '', done: T[`cond.${k}.done`] || '' }]));
 
 export const WAIT_TEXT = Object.fromEntries(['wakeWait', 'finalWait', 'bulkWait', 'fridgeWait'].map((k) => [k, T[`wait.${k}`]]));
 
@@ -153,4 +154,3 @@ export function ratioExplain(r) {
   return t('ratio.explain', { ratio: r === 1 ? '1:1:1' : `1:${r}:${r}`, parts, andParts: and });
 }
 
-export const READ_ALOUD = { off: T['bake.readAloud'], on: T['bake.readStop'] };

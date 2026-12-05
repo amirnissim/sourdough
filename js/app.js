@@ -4,10 +4,10 @@ import { buildIcs } from './ics.js';
 import { APP_VERSION } from './version.js';
 import { T, t as tx } from './texts.js';
 import * as S from './store.js';
+import * as B from './bakes.js';
 
 const app = document.getElementById('app');
 const STORE_KEY = 'sourdough:last';
-const ACTIVE_KEY = 'sourdough:active';
 const SPEAK_KEY = 'sourdough:speak-auto';
 const WELCOME_KEY = 'sourdough:welcomed';
 
@@ -35,6 +35,13 @@ const ICON = {
   repeat: () => svg('<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>', 16),
   history: () => svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>', 18),
   speaker: () => svg('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', 20),
+  plusPlain: () => svg('<path d="M12 5v14M5 12h14"/>', 24),
+  dots: () => svg('<circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>', 22),
+  list: () => svg('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', 20),
+  pencil: () => svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>', 20),
+  clock: () => svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
+  bell: () => svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>', 24, '', 'var(--accent)'),
+  checkBig: () => svg('<path d="M5 12l5 5 9-10"/>', 24),
 };
 
 // ---------- photos ----------
@@ -120,11 +127,7 @@ function readRoute() {
 function load(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
 function store(key, val) { try { if (val == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* ignore */ } }
 
-function getActive() {
-  const a = load(ACTIVE_KEY);
-  return a && Array.isArray(a.steps) && a.q ? a : null;
-}
-function setActive(a) { store(ACTIVE_KEY, a); }
+const routeId = () => new URLSearchParams(readRoute().qs).get('id');
 
 function loadState() {
   const { qs } = readRoute();
@@ -153,10 +156,28 @@ let installPrompt = null;
 let wakeLock = null;
 let speaking = false;
 let sec = readRoute().sec;
+let menuOpen = false;
+let zoomId = null;
+let notYet = false;
+let notYetMins = 60;
+let editId = null;
+let lastSpoken = '';
+const alerted = new Set();
 
-// Opening the site with no address (for example from the home screen) shows המאפייה, the status screen.
-if (!location.hash && getActive()) {
-  st = fromQuery(getActive().q, st);
+// 4.x kept one active bake and one saved plan. Both become bakes in the list.
+B.migrate();
+{
+  const d = S.getDraft();
+  if (d && d.q) {
+    const ds = fromQuery(d.q, defaults());
+    if (ovenDate(ds) > new Date()) B.putBake(makeBake(ds));
+    S.setDraft(null);
+  }
+}
+
+// Opening the site with no address (for example from the home screen) shows המאפייה.
+if (!location.hash && B.getBakes().length) {
+  route = 'mine';
 } else if (!location.hash && !load(WELCOME_KEY)) {
   // First visit with no address: show the welcome page once. Shared plan links skip it.
   route = 'welcome';
@@ -177,7 +198,7 @@ function update(changes, { keepTuning = false } = {}) {
 
 function extraQ() {
   if (sec) return `&sec=${sec}`;
-  const id = route === 'past' && new URLSearchParams(readRoute().qs).get('id');
+  const id = ['past', 'bake', 'plan', 'recipe'].includes(route) && routeId();
   return id ? `&id=${id}` : '';
 }
 
@@ -203,28 +224,22 @@ function planFor(s) {
 }
 function computePlan() { return planFor(st); }
 
-// Season only changes colors and texts, so it doesn't count when matching a plan to the active bake.
-function coreQ(qs) {
-  const p = new URLSearchParams(qs);
-  return ['a', 'm', 'n', 'f', 'wl', 'd', 't'].map((k) => `${k}=${p.get(k)}`).join('&');
+// A new bake from a plan. It stays "planned" until its first time at home.
+function makeBake(s) {
+  const res = planFor(s);
+  return B.newBake({
+    q: q(s),
+    steps: res.steps.map(({ id, type, at, until, dur, presence, title, detail, conflict, ratio, amt, fridgeMin }) => ({ id, type, at, until, dur, presence, title, detail, conflict, ratio, amt, fridgeMin })),
+    summary: { n: s.n, flour: s.flour, wl: s.wl, method: s.method, mx: s.mx, oven: ovenDate(s).getTime() },
+  });
 }
 
-function isLocked() {
-  const a = getActive();
-  return a && coreQ(a.q) === coreQ(q()) ? a : null;
-}
-
-function startBake() {
-  const res = computePlan();
-  const a = {
-    q: q(), startedAt: Date.now(), done: [],
-    steps: res.steps.map(({ id, type, at, until, dur, presence, title, detail, conflict, ratio }) => ({ id, type, at, until, dur, presence, title, detail, conflict, ratio })),
-    summary: { n: st.n, flour: st.flour, wl: st.wl, method: st.method, mx: st.mx, oven: ovenDate(st).getTime() },
-  };
-  setActive(a);
-  S.setDraft(null);
-  S.clearJustDone();
-  return a;
+// The bake a screen is about (plan, recipe), from the address.
+const bakeOfRoute = () => { const id = routeId(); return id ? B.getBake(id) : null; };
+// Its steps at the times they now have.
+function effSteps(b) {
+  const t = B.track(b);
+  return b.steps.map((x) => ({ ...x, at: t.eff[x.id] ?? x.at }));
 }
 
 // ---------- small pieces ----------
@@ -284,11 +299,10 @@ function installCard() {
 }
 
 function tabbar() {
-  const a = getActive();
   const cur = route === 'welcome' ? 'welcome' : ['mine', 'bake', 'plan', 'recipe', 'newbake', 'when', 'past'].includes(route) ? 'mine' : 'guides';
   const tabs = [
     ['welcome', T['tabs.welcome'], ICON.sprout, link('welcome')],
-    ['mine', T['tabs.mine'], ICON.bread, a ? `#/mine?${a.q}` : link('mine')],
+    ['mine', T['tabs.mine'], ICON.bread, '#/mine'],
     ['guides', T['tabs.guides'], ICON.book, link('guides')],
   ];
   return tabs.map(([k, label, icon, href]) => {
@@ -297,207 +311,393 @@ function tabbar() {
   }).join('');
 }
 
-// ---------- המאפייה: one status screen ----------
 const STAGE_KEYS = E.STAGES;
 
-function stagesBar(current, allDone = false) {
-  const items = STAGE_KEYS.map((k, i) => {
-    const done = allDone || (current >= 0 && i < current);
-    const cur = !allDone && i === current;
-    const cls = done ? 'done' : cur ? 'cur' : '';
-    return `<li class="${cls}"${cur ? ' aria-current="step"' : ''}><span class="dot">${done ? ICON.check() : ''}</span><span>${T[`stage.${k}`]}</span></li>`;
-  }).join('');
-  const pct = allDone ? 100 : current < 0 ? 0 : (current / (STAGE_KEYS.length - 1)) * 100;
-  return `<div class="stages"><div class="track" aria-hidden="true"><div style="width:${pct}%"></div></div><ol aria-label="${T['a11y.stages']}">${items}</ol></div>`;
-}
+// ---------- המאפייה: three lists (in progress, planned, finished) ----------
+const sessName = (blk) => T[`sess.${blk.steps[0].type}`] || T[`cal.${STAGE_KEYS[blk.stage]}`];
+const sessWhat = (blk) => T[`sessWhat.${blk.steps[0].type}`] || blk.steps.map((s) => s.title).join(', ');
 
-// "15:40" today, "מחר 07:00", "ראשון 08:00".
-function whenShort(ms) {
+// "היום 15:40", "מחר 07:00", "שבת 08:00".
+function dayTime(ms) {
   const d = E.fmtDay(ms);
-  if (d.startsWith(T['days.today'])) return E.fmtTime(ms);
-  if (d.startsWith(T['days.tomorrow'])) return `${T['days.tomorrow']} ${E.fmtTime(ms)}`;
-  return `${E.DAY_NAMES[new Date(ms).getDay()]} ${E.fmtTime(ms)}`;
+  const day = d.startsWith(T['days.today']) ? T['days.today'] : d.startsWith(T['days.tomorrow']) ? T['days.tomorrow'] : E.DAY_NAMES[new Date(ms).getDay()];
+  return `${day} ${E.fmtTime(ms)}`;
 }
-
-// Like whenShort, but says "היום" for today.
-function whenLabel(ms) {
-  const w = whenShort(ms);
-  return /^\d/.test(w) ? `${T['days.today']} ${w}` : w;
+// "15:40" today, otherwise like dayTime.
+function whenShort(ms) {
+  return E.dayKey(ms) === E.dayKey(Date.now()) ? E.fmtTime(ms) : dayTime(ms);
 }
-
-function nextList(steps) {
-  if (!steps.length) return '';
-  return `<ul class="card list nextlist">${steps.map((s) => `<li class="row mini"><span class="time">${whenShort(s.at)}</span><span class="body"><span class="title">${s.title}</span></span>${s.presence ? ICON.house(T['common.house']) : ICON.hourglass(T['common.alone'])}</li>`).join('')}</ul>`;
+// "30 דקות", "שעה ו־20 דקות", "כ־6 שעות".
+function inLabel(ms) {
+  const mins = Math.max(1, Math.round(ms / E.MIN));
+  if (mins < 60) return mins === 1 ? T['time.oneMinute'] : tx('time.minutes', { n: mins });
+  const h = Math.floor(mins / 60); const m = mins % 60;
+  const hw = h === 1 ? T['time.oneHour'] : h === 2 ? T['time.twoHours'] : tx('time.hours', { n: h });
+  if (h >= 3 || m < 5) return h >= 3 ? tx('time.aboutHours', { n: Math.round(mins / 60) }) : hw;
+  return tx('time.hoursAndMinutes', { h: hw, m });
 }
-
+function bakeName(b) {
+  const oven = (b.summary && b.summary.oven) || Date.now();
+  const d = new Date(oven);
+  const far = oven - Date.now() > 6 * 24 * E.HOUR;
+  const date = `${d.getDate()}.${d.getMonth() + 1}`;
+  const key = d.getDay() === 6 ? (far ? 'bake.nameSatFar' : 'bake.nameSat') : (far ? 'bake.nameFar' : 'bake.name');
+  return tx(key, { day: E.DAY_NAMES[d.getDay()], date, time: E.fmtTime(oven) });
+}
+const bakeHref = (b) => `#/bake?${b.q}&id=${b.id}`;
 const chip = (text, cls = '', icon = '') => `<span class="chip ${cls}">${icon}${text}</span>`;
 const recipeLine = (n, flour, wl) => tx('hist.sub', { loaves: loavesLabel(n), water: wl, flour: E.FLOURS[flour].label });
+const noteText = (e) => [...(e.tags || []).map((k) => T[`tag.${k}`]), e.note].filter(Boolean).join('. ');
 
-function archive(a) {
-  const sm = a.summary || {};
-  const p = new URLSearchParams(a.q);
-  return S.addToHistory({
-    id: `b${a.startedAt}`, at: sm.oven || Date.now(), n: sm.n, flour: sm.flour, wl: sm.wl, method: sm.method, mx: sm.mx,
-    season: p.get('s') || st.season, rating: null, tags: [], note: '', photo: false,
-  });
+function miniDots(t) {
+  const n = t.blocks.length;
+  const dots = t.blocks.map((blk) => `<i class="${blk.done ? 'done' : blk.current ? 'cur' : ''}"></i>`).join('');
+  return `<span class="minidots" role="img" aria-label="${tx('a11y.homeTimes', { done: t.doneBlocks, n })}">${dots}</span>`;
+}
+
+// One line about where a bake stands: used in the lists and in the live bar.
+function liveLine(b, t, now = Date.now()) {
+  if (t.state === 'home' && t.step) {
+    const left = t.stepAt - now;
+    return {
+      status: left > E.MIN ? tx('live.in', { title: t.step.title, d: inLabel(left) }) : tx('live.now', { title: t.step.title }),
+      meta: tx('live.homeUntil', { time: E.fmtTime(t.block.end) }),
+    };
+  }
+  if (t.state === 'ready') return { status: T['live.ready'], meta: '' };
+  if (t.state === 'planned') return { status: tx('live.starts', { when: ovenPhrase(t.blocks[0].start) }), meta: recipeLine(b.summary.n, b.summary.flour, b.summary.wl) };
+  const what = t.wait ? (t.wait.id === 'fridgeWait' ? T['away.fridgeTitle'] : t.wait.title) : T['live.waiting'];
+  return { status: what, meta: t.next ? tx('live.freeUntil', { when: whenShort(t.next.start) }) : '' };
 }
 
 function photoThumb(entry, cls = 'thumb') {
   const url = entry.photo ? S.photoUrl(entry.id, () => render()) : null;
   return url
-    ? `<figure class="photo ${cls}"><img src="${url}" alt="${tx('past.title', { date: E.fmtDay(entry.at) })}"></figure>`
+    ? `<figure class="photo ${cls}"><img src="${url}" alt="${tx('past.title', { date: dayDate(entry.at) })}"></figure>`
     : `<figure class="photo missing ${cls}"><figcaption>${ICON.camera()}</figcaption></figure>`;
 }
+const dayDate = (ms) => { const d = new Date(ms); return `${E.DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`; };
 
-function historySection() {
-  const h = S.getHistory();
-  if (!h.length) return '';
-  const del = (e, side) => `<button type="button" class="histdel ${side}" data-act="delHist" data-val="${e.id}" tabindex="-1" aria-hidden="true">${T['hist.delete']}</button>`;
-  const rows = h.slice(0, 12).map((e) => `<li class="row hist swipe">${del(e, 'l')}${del(e, 'r')}<div class="swipein" draggable="false">
-      <a class="histthumb" href="#/past?${q()}&id=${e.id}" tabindex="-1" aria-hidden="true">${photoThumb(e)}</a>
-      <div class="body"><a class="histlink" href="#/past?${q()}&id=${e.id}"><span class="title">${E.fmtDay(e.at).replace(/^.*?, /, '')}${e.rating ? ` · <span class="accent">${T[`rate.${e.rating}`]}</span>` : ''}</span>
-      <span class="detail">${recipeLine(e.n, e.flour, e.wl)}</span>${noteText(e) ? `<span class="detail note-line">${tx('hist.note', { note: noteText(e) })}</span>` : ''}</a>
-      <button type="button" class="againbtn" data-act="again" data-val="${e.id}">${ICON.repeat()} ${T['hist.again']}</button></div></div></li>`).join('');
-  return `<div class="spread"><h2>${T['hist.title']}</h2></div>
-    <ul class="card list">${rows}</ul>`;
+function bakeRow(b, t) {
+  const l = liveLine(b, t);
+  const lead = t.state === 'planned'
+    ? `<span class="lead soft">${ICON.calendar()}</span>`
+    : `<span class="lead strong">${ICON.bread('#fff')}</span>`;
+  return `<li><a class="row bakerow" href="${bakeHref(b)}">${lead}
+    <span class="body"><span class="title">${bakeName(b)}</span><span class="status${t.state === 'home' ? ' hot' : ''}">${l.status}</span>
+    <span class="detail">${t.state === 'planned' ? '' : miniDots(t)}${l.meta}</span></span><span class="arrow" aria-hidden="true">←</span></a></li>`;
 }
 
-const noteText = (e) => [...(e.tags || []).map((k) => T[`tag.${k}`]), e.note].filter(Boolean).join('. ');
+function pastRow(e) {
+  const del = (side) => `<button type="button" class="histdel ${side}" data-act="delHist" data-val="${e.id}" tabindex="-1" aria-hidden="true">${T['hist.delete']}</button>`;
+  const status = [e.rating ? T[`rate.${e.rating}`] : T['hist.noRating'], noteText(e)].filter(Boolean).join(' · ');
+  return `<li class="row hist swipe">${del('l')}${del('r')}<div class="swipein" draggable="false">
+    <a class="bakerow" href="#/past?${q()}&id=${e.id}">${photoThumb(e)}
+    <span class="body"><span class="title">${dayDate(e.at)}</span><span class="status">${status}</span><span class="detail">${recipeLine(e.n, e.flour, e.wl)}</span></span><span class="arrow" aria-hidden="true">←</span></a></div></li>`;
+}
 
-function activeCard(a) {
-  const p = E.progress(a.steps, a.done);
-  const sm = a.summary || {};
-  const meta = sm.oven ? `<div class="small muted">${tx('status.meta', { when: whenLabel(sm.oven) })}</div>` : '';
-  const next = p.next;
-  const now = Date.now();
-  const steps = a.steps.filter((s) => s.presence || s.type === 'eat');
-  const i = steps.indexOf(steps.find((s) => s.id === next.id));
-  if (now >= next.at - 15 * E.MIN) {
-    const late = Math.round((now - next.at) / E.MIN);
-    return {
-      card: `<section class="card status">
-        ${chip(T['status.now.chip'], 'strong')}
-        <div><div class="big">${next.title}</div><div class="when">${ovenPhrase(next.at)}</div>
-        ${late > 10 ? `<div class="small muted">${tx('bake.late', { d: durLabel(late * E.MIN, false) })}</div>` : ''}</div>
-        ${stagesBar(p.stage)}${meta}
-        <a class="btn" href="#/bake?${a.q}">${T['status.now.button']}</a>
-      </section>`,
-      next: steps.slice(i + 1, i + 4),
-    };
+const group = (title, n, rows) => `<div class="grouphead"><h2>${title}</h2><span>${n}</span></div><ul class="card list">${rows}</ul>`;
+
+// Files a bake among the finished ones.
+function finish(b) {
+  const sm = b.summary || {};
+  const p = new URLSearchParams(b.q);
+  S.addToHistory({
+    id: b.id, at: sm.oven || Date.now(), n: sm.n, flour: sm.flour, wl: sm.wl, method: sm.method, mx: sm.mx,
+    season: p.get('s') || st.season, rating: null, tags: [], note: '', photo: false,
+  });
+  S.clearJustDone();
+  B.removeBake(b.id);
+}
+
+function trackedBakes(now = Date.now()) {
+  const out = [];
+  for (const b of B.getBakes()) {
+    const t = B.track(b, now);
+    // A bake left "ready" for a day goes among the finished ones by itself.
+    if (t.state === 'ready' && t.lastEnd && now > t.lastEnd + 24 * E.HOUR) { finish(b); continue; }
+    out.push({ b, t });
   }
-  const left = next.at - now;
-  const h = Math.floor(left / E.HOUR);
-  const m = Math.round((left % E.HOUR) / E.MIN);
-  const count = h >= 1 ? `${h}:${pad(m)}` : `${Math.max(1, m)}`;
-  return {
-    card: `<section class="card status">
-      ${chip(T['status.wait.chip'], '', ICON.hourglass('', 'currentColor'))}
-      <div><div class="big">${p.waiting ? p.waiting.title : T['status.wait.soon']}</div>
-      <div class="countdown"><span class="small muted">${T['status.wait.countdown']}</span><b>${count}</b><span class="small muted">${T[h >= 1 ? 'status.wait.hours' : 'status.wait.minutes']}</span></div></div>
-      ${stagesBar(p.stage)}${meta}
-      <a class="btn outline" href="#/bake?${a.q}">${T['status.wait.button']}</a>
-    </section>`,
-    next: steps.slice(i, i + 3),
-  };
-}
-
-function doneCard(e) {
-  const h = S.getHistory();
-  const n = h.length - h.findIndex((x) => x.id === e.id);
-  const next = E.nextWaterLevel(e.flour, e.wl);
-  const rate = ['great', 'ok', 'bad'].map((k) => `<button type="button" class="choice" data-act="rate" data-val="${k}" aria-pressed="${e.rating === k}">${T[`rate.${k}`]}</button>`).join('');
-  const tags = ['dense', 'sour', 'pale', 'flat', 'perfect'].map((k) => `<button type="button" class="tag" data-act="tag" data-val="${k}" aria-pressed="${(e.tags || []).includes(k)}">${T[`tag.${k}`]}</button>`).join('');
-  return `<section class="card status">
-    ${chip(T['done.chip'], '', ICON.check())}
-    <div><div class="big">${T['done.title']}</div><div class="small muted">${tx(n === 1 ? 'done.subFirst' : 'done.sub', { n, loaves: loavesLabel(e.n), date: E.fmtDay(e.at).replace(/^.*?, /, '') })}</div></div>
-    ${stagesBar(STAGE_KEYS.length, true)}
-    <div class="field-col"><div class="q" id="rq">${T['done.rateQ']}</div><div class="choices three-col" role="group" aria-labelledby="rq">${rate}</div></div>
-    <div class="field-col"><div class="q">${T['done.photo']}</div>
-      <div class="photo-row">${photoThumb(e, 'thumb lg')}<div class="field-col"><label class="btn outline small filebtn">${ICON.camera()} ${T[e.photo ? 'done.photoRetake' : 'done.photoAdd']}<input type="file" accept="image/*" capture="environment" data-photo="${e.id}"></label></div></div></div>
-    <div class="field-col"><label class="q" for="note">${T['done.notes']}</label><div class="tags" role="group">${tags}</div>
-      <textarea id="note" rows="2" data-note="${e.id}" placeholder="${T['done.notesPlaceholder']}">${e.note || ''}</textarea></div>
-    ${next && e.rating === 'great' ? `<div class="tip">${tx('done.nextWater', { n: next })} <button type="button" class="linkbtn" data-act="nextWater" data-val="${next}">${tx('done.nextWaterButton', { n: next })}</button></div>` : ''}
-    <button type="button" class="btn" data-act="closeDone">${T['done.close']}</button>
-  </section>`;
-}
-
-function draftCard(d) {
-  const ds = fromQuery(d.q, defaults());
-  const res = planFor(ds);
-  const first = res.steps.find((s) => s.presence);
-  const oven = ovenDate(ds).getTime();
-  return {
-    card: `<section class="card status">
-      ${chip(T['status.draft.chip'])}
-      <div><div class="big">${tx('status.draft.title', { when: ovenPhrase(oven) })}</div><div class="small muted">${recipeLine(ds.n, ds.flour, ds.wl)}</div></div>
-      ${stagesBar(-1)}
-      ${res.tooSoon
-        ? `<div class="note"><span>${T['status.draft.late']}</span><a class="btn" href="#/when?${d.q}">${T['status.draft.lateButton']}</a></div>`
-        : `<p class="small">${tx('status.draft.start', { when: ovenPhrase(first.at) })}</p>
-           <button type="button" class="btn" data-act="startDraft">${T['status.draft.button']}</button>`}
-      <a class="center small" href="#/newbake?${d.q}">${T['status.draft.change']}</a>
-    </section>`,
-    next: res.tooSoon ? [] : res.steps.filter((s) => s.presence).slice(0, 3),
-  };
+  const key = ({ t }) => (t.state === 'home' ? t.stepAt : t.next ? t.next.start : t.lastEnd || 0);
+  return out.sort((x, y) => key(x) - key(y));
 }
 
 function viewMine() {
-  let a = getActive();
-  if (a && E.progress(a.steps, a.done).finished) { archive(a); setActive(null); a = null; }
-  const done = a ? null : S.getJustDone();
-  const draft = a || done ? null : S.getDraft();
-  let card; let next = []; let nextTitle = T['status.nextUp']; let fullPlan = ''; let tail = '';
-  const actions = (qs) => `<nav class="actions" aria-label="${T['a11y.actions']}">
-        <a href="#/recipe?${qs}">${ICON.book('currentColor', 20)}<span>${T['status.recipe']}</span></a>
-        <button type="button" data-act="ics">${ICON.calendar()}<span>${T['status.calendar']}</span></button>
-        <button type="button" data-act="share">${ICON.share()}<span>${T['status.share']}</span></button>
-      </nav>`;
-  if (a) {
-    ({ card, next } = activeCard(a));
-    fullPlan = `#/plan?${a.q}`;
-    tail = actions(a.q);
-  } else if (done) {
-    card = doneCard(done);
-  } else if (draft) {
-    ({ card, next } = draftCard(draft));
-    nextTitle = T['status.draft.firstSteps'];
-    fullPlan = `#/plan?${draft.q}`;
-    tail = actions(draft.q);
-  } else {
-    card = `<section class="card status">
-      <div class="big">${T['status.empty.title']}</div>
-      <p class="small muted">${T['status.empty.text']}</p>
-      <a class="btn" href="${link('newbake')}">${T['status.empty.button']}</a>
-      <a class="center small" href="${link('starter')}">${T['status.empty.noStarter']}</a>
-    </section>`;
-  }
-  const list = next.length ? `<div class="spread"><h2>${nextTitle}</h2>${fullPlan ? `<a class="small" href="${fullPlan}">${T['status.fullPlan']}</a>` : ''}</div>${nextList(next)}` : '';
-  // "סיימתי לאפות" shows up once the oven part has started.
-  const ovenStep = a && (a.steps.find((x) => x.type === 'preheat') || a.steps.find((x) => x.type === 'bake'));
-  const finish = ovenStep && Date.now() >= ovenStep.at - 15 * E.MIN
-    ? `<button type="button" class="btn outline" data-act="finishBake">${T['status.finish']}</button>` : '';
-  const cancel = a ? `<div class="endlinks"><button type="button" class="linkbtn small" data-act="cancelBake">${T[confirmCancel ? 'status.cancelConfirm' : 'status.cancel']}</button></div>` : '';
+  const all = trackedBakes();
+  const live = all.filter(({ t }) => t.state !== 'planned');
+  const planned = all.filter(({ t }) => t.state === 'planned');
+  const past = S.getHistory();
+  const parts = [];
+  if (live.length) parts.push(group(T['bakery.now'], live.length, live.map(({ b, t }) => bakeRow(b, t)).join('')));
+  if (planned.length) parts.push(group(T['bakery.planned'], planned.length, planned.map(({ b, t }) => bakeRow(b, t)).join('')));
+  if (!live.length && !planned.length) parts.push(`<p class="muted emptyline">${T['bakery.empty']}</p>`);
+  if (past.length) parts.push(group(T['bakery.past'], past.length, past.slice(0, 30).map(pastRow).join('')) + `<p class="small muted center">${T['bakery.swipe']}</p>`);
+  if (!past.length && !all.length) parts.push(`<a class="center small" href="${link('starter')}">${T['status.empty.noStarter']}</a>`);
   return `${header({ title: T['bakery.title'] })}
-  ${card}
-  ${list}
-  ${tail}
-  ${finish}
-  ${historySection()}
-  ${cancel}`;
+  ${parts.join('\n')}
+  <button type="button" class="fab" data-act="newBake">${ICON.plusPlain()}<span>${T['bakery.new']}</span></button>`;
 }
 
+// ---------- a past bake: how it came out, photo and notes ----------
 function viewPast() {
-  const id = new URLSearchParams(readRoute().qs).get('id');
+  const id = routeId();
   const e = S.getEntry(id);
   if (!e) return viewMine();
-  const url = e.photo ? S.photoUrl(e.id, () => render()) : null;
-  return `${header({ title: tx('past.title', { date: E.fmtDay(e.at).replace(/^.*?, /, '') }), back: { href: link('mine'), label: T['past.back'] } })}
-  ${url ? `<figure class="photo"><img src="${url}" alt="${tx('past.title', { date: E.fmtDay(e.at) })}"></figure>` : ''}
-  ${e.rating ? `<p class="q">${tx('past.rating', { rating: T[`rate.${e.rating}`] })}</p>` : ''}
-  <section class="card"><div class="q">${T['past.recipe']}</div><p>${recipeLine(e.n, e.flour, e.wl)}</p></section>
-  <section class="card"><div class="q">${T['past.notes']}</div><p>${noteText(e) || `<span class="muted">${T['past.noNotes']}</span>`}</p></section>
+  const next = E.nextWaterLevel(e.flour, e.wl);
+  const rate = ['great', 'ok', 'bad'].map((k) => `<button type="button" class="choice" data-act="rate" data-id="${e.id}" data-val="${k}" aria-pressed="${e.rating === k}">${T[`rate.${k}`]}</button>`).join('');
+  const tags = ['dense', 'sour', 'pale', 'flat', 'perfect'].map((k) => `<button type="button" class="tag" data-act="tag" data-id="${e.id}" data-val="${k}" aria-pressed="${(e.tags || []).includes(k)}">${T[`tag.${k}`]}</button>`).join('');
+  return `${header({ title: tx('past.title', { date: dayDate(e.at) }), back: { href: '#/mine', label: T['bakery.title'] } })}
+  <p class="summary">${recipeLine(e.n, e.flour, e.wl)}</p>
+  <section class="card status">
+    <div class="field-col"><div class="q" id="rq">${T['done.rateQ']}</div><div class="choices three-col" role="group" aria-labelledby="rq">${rate}</div></div>
+    ${next && e.rating === 'great' ? `<div class="tip">${tx('done.nextWater', { n: next })} <button type="button" class="linkbtn" data-act="nextWater" data-id="${e.id}" data-val="${next}">${tx('done.nextWaterButton', { n: next })}</button></div>` : ''}
+    <div class="field-col"><div class="q">${T['done.photo']}</div>
+      <div class="photo-row">${photoThumb(e, 'thumb lg')}<label class="btn outline small filebtn">${ICON.camera()} ${T[e.photo ? 'done.photoRetake' : 'done.photoAdd']}<input type="file" accept="image/*" capture="environment" data-photo="${e.id}"></label></div></div>
+    <div class="field-col"><label class="q" for="note">${T['done.notes']}</label><div class="tags" role="group">${tags}</div>
+      <textarea id="note" rows="2" data-note="${e.id}" placeholder="${T['done.notesPlaceholder']}">${e.note || ''}</textarea></div>
+  </section>
   <button type="button" class="btn" data-act="again" data-val="${e.id}">${ICON.repeat()} ${T['hist.again']}</button>
   <div class="endlinks"><button type="button" class="linkbtn small" data-act="delPast" data-val="${e.id}">${T[confirmDelete ? 'hist.deleteConfirm' : 'hist.delete']}</button></div>`;
+}
+
+// ---------- the bake page ----------
+function sessionsBar(t, active = false) {
+  const n = t.blocks.length;
+  const items = t.blocks.map((blk) => {
+    const cls = blk.done ? 'done' : blk.current ? (active ? 'cur on' : 'cur') : (t.next === blk ? 'cur' : '');
+    const icon = blk.done ? ICON.check() : (blk.current || t.next === blk) ? ICON.house('', 'currentColor') : '';
+    return `<li class="${cls}"${blk.current ? ' aria-current="step"' : ''}><span class="dot">${icon}</span><span class="nm">${sessName(blk)}</span><span class="tm">${dayTime(blk.start)}</span></li>`;
+  }).join('');
+  const pct = n > 1 ? (t.doneBlocks / (n - 1)) * 100 : 0;
+  return `<div class="stages sess"><div class="track" aria-hidden="true"><div style="width:${Math.min(100, pct)}%"></div></div><ol aria-label="${T['a11y.homeTimesList']}">${items}</ol></div>`;
+}
+
+// A short list of what the hands do in a step, with amounts and timers.
+function stepActions(s, b) {
+  const a = s.amt;
+  const L = (key, vars) => ({ text: tx(key, vars || {}) });
+  const timer = (min, key) => ({ text: T[key], timer: min });
+  if (!a) return [{ text: s.detail || s.title }];
+  switch (s.type) {
+    case 'wake': return [L('act.wake.keep', a), L('act.wake.feed', a), L('act.cover')];
+    case 'final': return [L('act.final.weigh', a), L('act.final.feed', a), L('act.cover')];
+    case 'autolyse': return [
+      { text: tx('act.grams', { g: a.water, name: T['act.water'] }), weigh: true },
+      { text: tx('act.grams', { g: a.white, name: T[a.flour === 'regular' ? 'step.whiteRegular' : 'step.whiteStrong'] }), weigh: true },
+      { text: tx('act.grams', { g: a.whole, name: T['act.whole'] }), weigh: true },
+      L(b.summary.mx === 'mixer' ? 'act.autolyse.mixer' : 'act.autolyse.mix'),
+    ];
+    case 'levain': return [L('act.levain.add', a), L('act.levain.salt', a), L('act.levain.reserve', a)];
+    case 'fold': return a.olives ? [L('act.fold.olives', a), L('act.fold')] : [L('act.fold')];
+    case 'check': return [L('act.check')];
+    case 'divide': return a.n > 1 ? [L('act.divide.many', a), L('act.divide.balls'), L('act.divide.fridgeMany', a)] : [L('act.divide.one'), L('act.divide.ball'), L('act.divide.fridgeOne')];
+    case 'shape': return [L('act.shape.wrap'), L('act.shape.bowl'), L('act.shape.fridge')];
+    case 'preheat': return [L(`act.preheat.${a.method || 'pot'}`)];
+    case 'bake': {
+      const start = [L('act.bake.out'), L('act.bake.paper'), L('act.bake.score')];
+      const end = [L('act.bake.check'), L('act.bake.rack')];
+      if (a.method === 'tray') return [...start, L('act.bake.trayIn'), timer(20, 'act.bake.t240'), L('act.bake.trayOut'), timer(20, 'act.bake.t2025'), ...end];
+      if (a.method === 'stone') return [...start, L('act.bake.stoneIn'), timer(20, 'act.bake.t240'), L('act.bake.stoneDown'), timer(20, 'act.bake.t2025'), ...end];
+      return [...start, L('act.bake.potIn'), timer(20, 'act.bake.tLid'), L('act.bake.lidOff'), timer(20, 'act.bake.t2025'), ...end];
+    }
+    default: return [{ text: s.detail || s.title }];
+  }
+}
+
+function ring(value, unit, pct) {
+  const r = 46; const c = 2 * Math.PI * r; const offv = c * (1 - Math.max(0, Math.min(1, pct)));
+  return `<div class="ring" role="timer" aria-label="${value} ${unit}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" class="bg"/><circle cx="60" cy="60" r="${r}" class="fg" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offv.toFixed(1)}"/></svg><div><b>${value}</b><span>${unit}</span></div></div>`;
+}
+function ringFor(ms, total) {
+  const mins = Math.max(0, Math.ceil(ms / E.MIN));
+  const pct = total > 0 ? 1 - ms / total : 1;
+  if (mins >= 60) return ring(`${Math.floor(mins / 60)}:${pad(mins % 60)}`, T['time.hoursUnit'], pct);
+  return ring(String(mins), T['time.minutesUnit'], pct);
+}
+
+function homeTimes(t) {
+  const rows = t.blocks.map((blk) => {
+    const range = blk.end - blk.start > 30 * E.MIN ? `${dayTime(blk.start)}–${E.fmtTime(blk.end)}` : dayTime(blk.start);
+    return `<li class="row mini${blk.done ? ' past' : ''}">${blk.done ? ICON.check() : ICON.house(T['common.house'])}<span class="body"><span class="title">${sessWhat(blk)}</span></span><span class="time wide">${range}</span></li>`;
+  }).join('');
+  return `<ul class="card list hometimes">${rows}</ul>`;
+}
+
+// The steps of the time at home that is on now, with what was done and when.
+function blockList(b, t) {
+  return `<ul class="card list ticks">${t.block.steps.map((s) => {
+    const m = b.marks[s.id];
+    const cur = s === t.step;
+    const cls = m != null ? 'done' : cur ? 'cur' : '';
+    const time = m != null ? E.fmtTime(m) : E.fmtTime(t.eff[s.id]);
+    return `<li class="${cls}"><button type="button" class="tick" data-act="toggleMark" data-val="${s.id}" aria-pressed="${m != null}" aria-label="${s.title}">${m != null ? ICON.check() : ''}</button><span class="txt">${s.title}</span><span class="tm">${time}</span></li>`;
+  }).join('')}</ul>`;
+}
+
+function actionList(b, s, acts, curIdx) {
+  return `<ul class="card list ticks big">${acts.map((x, i) => {
+    const done = i < curIdx;
+    const cls = done ? 'done' : i === curIdx ? 'cur' : '';
+    const mark = x.timer ? `<span class="tick timer${done ? ' on' : ''}" aria-hidden="true">${ICON.clock()}</span>`
+      : `<button type="button" class="tick" data-act="tick" data-val="${s.id}:${i}" aria-pressed="${done}" aria-label="${x.text}">${done ? ICON.check() : ''}</button>`;
+    return `<li class="${cls}">${mark}<span class="txt">${x.text}</span></li>`;
+  }).join('')}</ul>`;
+}
+
+const HOW = { fold: 'tech.fold', shape: 'tech.shape', divide: 'tech.shape', bake: 'tech.bake', check: 'tech.ready' };
+
+function viewBake() {
+  const b = B.getBake(routeId());
+  if (!b) return viewMine();
+  const now = Date.now();
+  const t = B.track(b, now);
+  const name = bakeName(b);
+  const head = `<header class="pagehead"><a class="back" href="#/mine" data-act="goBack">→ ${T['bakery.title']}</a>
+    <div class="titlerow"><h1>${name}</h1><button type="button" class="iconbtn" data-act="menu" aria-label="${T['menu.label']}" aria-expanded="${menuOpen}">${ICON.dots()}</button></div></header>`;
+  let body = '';
+  let bar = '';
+  if (t.state === 'home' && t.step) {
+    const s = t.step;
+    const acts = stepActions(s, b);
+    const curIdx = Math.min((b.ticks && b.ticks[s.id]) || 0, acts.length);
+    const left = t.stepAt - now;
+    const speak = 'speechSynthesis' in window ? `<button type="button" class="ghostpill" data-act="speak" aria-pressed="${!!load(SPEAK_KEY)}">${ICON.speaker()} ${T[load(SPEAK_KEY) ? 'speak.on' : 'speak.off']}</button>` : '';
+    const top = `<div class="spread">${chip(tx('home.chip', { time: E.fmtTime(t.block.end) }), 'strong')}${speak}</div>${sessionsBar(t, true)}`;
+    // The first step of a time at home is shown as "now" as soon as the time at home opens.
+    const opening = t.block.steps[0] === s && left <= 15 * E.MIN;
+    if (left > E.MIN && !opening) {
+      // Resting until the next step: count down from the step actually done before it.
+      const i = t.block.steps.indexOf(s);
+      const prev = i > 0 ? t.block.steps[i - 1] : null;
+      const since = prev && b.marks[prev.id] != null ? b.marks[prev.id] : null;
+      const total = since ? t.stepAt - since : 60 * E.MIN;
+      const sub = since ? tx('home.since', { title: prev.title, time: E.fmtTime(since) }) : (T[`rest.${s.type}`] || '');
+      body = `<section class="card status">${top}
+        <div class="timerrow">${ringFor(left, total)}<div><div class="q">${tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) })}</div><p class="small muted">${[T[`rest.${s.type}`], since ? sub : ''].filter(Boolean).join(' ')}</p></div></div>
+        <div class="spread">${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : '<span></span>'}<button type="button" class="linkbtn" data-act="doneNow" data-val="${b.id}">${T['home.doneEarlyShort']}</button></div>
+      </section>
+      <div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}`;
+    } else if (s.type === 'divide' && !(b.ready && b.ready.divide)) {
+      // The dough decides: is the rise over?
+      const late = Math.round(-left / E.MIN);
+      const opts = [30, 60, 90].map((m) => {
+        const pv = B.previewDelay(b, s.id, m);
+        return { m, oven: pv.oven, fridge: pv.fridge };
+      });
+      const pick = notYet ? opts.find((o) => o.m === notYetMins) || opts[1] : null;
+      const pv = pick && B.previewDelay(b, s.id, pick.m);
+      const pt = pv && B.track(pv.bake, now);
+      body = `<section class="card status">${top}
+        <div><div class="label">${T['home.now']}</div><div class="big">${T['ready.q']}</div>${late > 15 ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
+        <div class="box soft"><b>${T['cond.startWhen']}</b><p>${T['cond.divide.start']}</p></div>
+        <div class="row2"><button type="button" class="btn" data-act="ready" data-val="${s.id}">${T['ready.yes']}</button><button type="button" class="btn outline" data-act="notYet" aria-expanded="${notYet}">${T['ready.no']}</button></div>
+        ${pick ? `<div class="box soft"><b>${T['ready.howLong']}</b>
+          <div class="choices three-col">${opts.map((o) => `<button type="button" class="choice" data-act="notYetMins" data-val="${o.m}" aria-pressed="${o.m === pick.m}">${tx('ready.mins', { d: inLabel(o.m * E.MIN) })}</button>`).join('')}</div>
+          <dl class="changes"><div><dt>${T['ready.shape']}</dt><dd>${E.fmtTime(pt.eff[s.id])}</dd></div>
+          <div><dt>${T['ready.fridge']}</dt><dd>${E.fmtHours(Math.round(pv.fridge / E.MIN / 30) * 30)}</dd></div>
+          <div><dt>${T['ready.oven']}</dt><dd>${pv.oven === b.summary.oven ? tx('ready.ovenSame', { when: dayTime(pv.oven) }) : dayTime(pv.oven)}</dd></div></dl>
+          <p class="small muted">${pv.oven === b.summary.oven ? T['ready.absorbed'] : T['ready.moved']}</p>
+          <button type="button" class="btn" data-act="delay" data-val="${s.id}:${pick.m}">${tx('ready.apply', { d: inLabel(pick.m * E.MIN) })}</button></div>` : ''}
+      </section>
+      <div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}`;
+    } else {
+      const cur = acts[curIdx];
+      const late = Math.round(-left / E.MIN);
+      const tStart = (b.tickAt && b.tickAt[s.id]) || null;
+      const timerOn = cur && cur.timer && tStart;
+      const tLeft = timerOn ? tStart + cur.timer * E.MIN - now : 0;
+      const st = C.STEP_TEXT[s.type] || {};
+      body = `<section class="card status">${top}
+        ${timerOn ? `<div class="timerrow">${ringFor(Math.max(0, tLeft), cur.timer * E.MIN)}<div><div class="q">${tLeft > 0 ? tx('home.timerUntil', { what: cur.text, time: E.fmtTime(tStart + cur.timer * E.MIN) }) : T['home.timerDone']}</div></div></div>` : ''}
+        <div><div class="label">${T['home.now']}</div><div class="big">${s.title}</div>${late > 15 && curIdx === 0 ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
+        ${st.start && curIdx === 0 ? `<div class="box soft"><b>${T['cond.startWhen']}</b><p>${st.start}</p></div>` : ''}
+        ${acts.some((x) => x.weigh) ? `<p class="small muted">${T['act.tare']}</p>` : ''}
+        ${actionList(b, s, acts, curIdx)}
+        ${s.type === 'bake' && s.amt && s.amt.n > 1 && (s.amt.method || 'pot') === 'pot' ? `<p class="small muted">${T['act.bake.onePot']}</p>` : ''}
+        ${st.done ? `<div class="box soft"><b>${T['cond.doneWhen']}</b><p>${st.done}</p></div>` : ''}
+        ${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : ''}
+      </section>
+      <div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}`;
+      bar = cur && cur.timer ? (timerOn ? (tLeft > 0 ? T['home.skipTimer'] : T['home.continue']) : T['home.startTimer']) : T['home.done'];
+    }
+  } else if (t.state === 'ready') {
+    body = `<section class="card status">${chip(T['ready.chip'], '', ICON.check())}
+      <div><div class="big">${T['ready.title']}</div><p class="muted">${t.eatAt > now ? tx('ready.sliceAt', { time: whenShort(t.eatAt) }) : T['ready.slice']}</p></div>
+      ${sessionsBar(t)}
+      <button type="button" class="btn" data-act="finishBake" data-val="${b.id}">${T['ready.finish']}</button></section>`;
+  } else {
+    // Planned, or between times at home.
+    const nb = t.next || t.blocks[0];
+    const planned = t.state === 'planned';
+    const fridge = t.wait && t.wait.id === 'fridgeWait';
+    const shape = t.unmarked.find((s) => s.type === 'shape');
+    const lastDone = [...t.blocks].reverse().find((blk) => blk.done);
+    const justDone = !planned && lastDone && now - lastDone.end < 3 * E.HOUR && lastDone.allMarked;
+    const meter = fridge ? (() => {
+      const total = t.waitUntil - t.eff[t.wait.id]; const done = now - t.eff[t.wait.id];
+      return `<div class="meter"><div class="spread small muted"><span>${T['away.inFridge']}</span><span>${tx('away.fridgeHours', { done: E.fmtHours(Math.round(done / E.MIN / 30) * 30), total: E.fmtHours(Math.round(total / E.MIN / 30) * 30) })}</span></div><div class="bar"><div style="width:${Math.round(Math.min(1, done / total) * 100)}%"></div></div></div>`;
+    })() : '';
+    body = `<section class="card status">
+      ${planned ? chip(T['planned.chip'], '', ICON.calendar()) : justDone ? chip(T['away.doneChip'], '', ICON.check()) : chip(T['away.chip'], '', ICON.hourglass('', 'currentColor'))}
+      <div><div class="big">${tx('away.free', { when: whenShort(nb.start) })}</div>
+      <p class="muted">${planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''}</p></div>
+      ${meter}
+      ${sessionsBar(t)}
+      ${planned ? `<p class="small muted">${T['planned.edit']} <button type="button" class="linkbtn" data-act="edit" data-val="${b.id}">${T['planned.change']}</button></p>`
+        : `<div class="box soft"><b>${tx('away.next', { when: whenShort(nb.start) })}</b><p>${sessWhat(nb)}</p></div>`}
+    </section>
+    ${shape ? `<section class="card"><p class="q">${T['confirm.shape']}</p><div class="row2"><button type="button" class="btn" data-act="confirmShape" data-val="yes">${T['confirm.yes']}</button><button type="button" class="btn outline" data-act="confirmShape" data-val="no">${T['confirm.no']}</button></div><p class="small muted">${T['confirm.shapeNote']}</p></section>` : ''}
+    ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
+      <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}
+    ${justDone ? `<div class="grouphead"><h2>${T['away.whatDone']}</h2></div><ul class="card list ticks">${lastDone.steps.map((s) => `<li class="done"><span class="tick">${ICON.check()}</span><span class="txt">${s.title}</span><span class="tm">${E.fmtTime(b.marks[s.id])}</span></li>`).join('')}</ul>` : ''}
+    <div class="spread"><h2>${tx('away.homeTimes', { n: t.blocks.length })}</h2><a class="small" href="#/plan?${b.q}&id=${b.id}">${T['away.allSteps']}</a></div>
+    ${homeTimes(t)}`;
+  }
+  return `${head}${body}${bar ? `<button type="button" class="donebar" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>` : ''}${menuOpen ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}`;
+}
+
+function menuSheet(b, t) {
+  const editable = t.state === 'planned';
+  const item = (act, icon, text, cls = '') => `<button type="button" role="menuitem" class="${cls}" data-act="${act}" data-val="${b.id}">${icon}<span>${text}</span></button>`;
+  return `<div class="scrim" data-act="menuClose"></div><div class="sheet" role="menu" aria-label="${T['menu.label']}">
+    <a role="menuitem" href="#/recipe?${b.q}&id=${b.id}">${ICON.book('currentColor', 20)}<span>${T['menu.recipe']}</span></a>
+    <a role="menuitem" href="#/plan?${b.q}&id=${b.id}">${ICON.list()}<span>${T['menu.steps']}</span></a>
+    ${item('ics', ICON.calendar(), T['menu.calendar'])}
+    ${item('share', ICON.share(), T['menu.share'])}
+    ${editable ? item('edit', ICON.pencil(), T['menu.edit']) : ''}
+    ${item('cancelBake', ICON.close(), T[confirmCancel ? 'menu.cancelConfirm' : 'menu.cancel'], 'warn')}
+  </div>`;
+}
+
+function zoomSheet(b, t) {
+  const s = b.steps.find((x) => x.id === zoomId);
+  if (!s) return '';
+  const key = HOW[s.type];
+  const how = key ? T[`${key}.text`] : '';
+  const parts = how.split(/(?<=\.)\s+/).filter(Boolean);
+  const ph = s.type === 'bake' ? C.BAKE_PHOTO[(s.amt && s.amt.method) || 'pot'] : C.STEP_PHOTO[s.type];
+  const why = (C.STEP_TEXT[s.type] || {}).why;
+  const g = C.STEP_GUIDE[s.type];
+  return `<div class="scrim" data-act="zoomClose"></div><div class="sheet tall" role="dialog" aria-label="${s.title}">
+    <div class="spread"><span class="small muted">${E.fmtTime(t.eff[s.id])} · ${bakeName(b)}</span><button type="button" class="iconbtn" data-act="zoomClose" aria-label="${T['common.close']}">${ICON.close()}</button></div>
+    <h2 class="huge">${s.title}</h2>
+    ${ph ? photo(ph[0], ph[1]) : ''}
+    ${parts.length ? `<ol class="howto">${parts.map((p) => `<li>${p}</li>`).join('')}</ol>` : ''}
+    ${key && T[`${key}.tip`] ? `<div class="tip">${T[`${key}.tip`]}</div>` : ''}
+    ${why ? `<button type="button" class="whylink" data-act="why" aria-expanded="${showWhy}"><span>${T['bake.whyLink']}</span>${ICON.chevron()}</button>${showWhy ? `<p class="small">${why}</p>${g ? guideLink(g[0], g[1], g[2]) : ''}` : ''}` : ''}
+    ${b.marks[s.id] == null ? `<button type="button" class="donebar inline" data-act="zoomDone" data-val="${s.id}">${ICON.checkBig()}<span>${T['home.done']}</span></button>` : ''}
+  </div>`;
+}
+
+// The bar above the tabs: the nearest thing any bake needs, from every screen.
+function liveBar() {
+  if (['bake', 'newbake', 'when'].includes(route)) return '';
+  const live = trackedBakes().filter(({ t }) => t.state !== 'planned');
+  if (!live.length) return '';
+  const { b, t } = live[0];
+  const l = liveLine(b, t);
+  const more = live.length > 1 ? ` · ${live.length === 2 ? T['live.oneMore'] : tx('live.more', { n: live.length - 1 })}` : '';
+  return `<a class="livebar" href="${bakeHref(b)}">${ICON.bread('#fff')}<span class="grow"><b>${l.status}</b><span>${bakeName(b)}${more}</span></span>${miniDots(t)}<span aria-hidden="true">←</span></a>`;
 }
 
 // ---------- new bake: recipe first, then the times ----------
@@ -507,7 +707,7 @@ function flowHead(step) {
     return `<li class="${done ? 'done' : cur ? 'cur' : ''}"${cur ? ' aria-current="step"' : ''}><span class="dot">${done ? ICON.check() : n}</span>${name}</li>`;
   };
   return `<header class="pagehead flowhead">
-    <div class="titlerow"><h1>${T['new.title']}</h1><span class="grow"></span>${seasonChip()}<a class="closex" href="${link('mine')}" aria-label="${T['new.close']}">${ICON.close()}</a></div>
+    <div class="titlerow"><h1>${T[editId ? 'new.editTitle' : 'new.title']}</h1><span class="grow"></span>${seasonChip()}<a class="closex" href="${editId ? `#/bake?id=${editId}` : '#/mine'}" aria-label="${T['new.close']}">${ICON.close()}</a></div>
     <ol class="flowsteps" aria-label="${T['new.title']}">${one(1, T['new.step1'])}<li class="line${step > 1 ? ' on' : ''}" aria-hidden="true"></li>${one(2, T['new.step2'])}</ol>
   </header>`;
 }
@@ -515,7 +715,7 @@ function flowHead(step) {
 function viewNewBake() {
   const last = S.getHistory()[0];
   return `${flowHead(1)}
-  ${last ? `<a class="prevlink" href="#/past?${q()}&id=${last.id}">${ICON.history()}<span>${tx('new.prev', { date: E.fmtDay(last.at).replace(/^.*?, /, '') })}</span><span aria-hidden="true">←</span></a>` : ''}
+  ${last ? `<a class="prevlink" href="#/past?${q()}&id=${last.id}">${ICON.history()}<span>${tx('new.prev', { date: dayDate(last.at) })}${noteText(last) || last.rating ? `<span class="small muted block">${[last.rating ? T[`rate.${last.rating}`] : '', noteText(last)].filter(Boolean).join(' · ')}</span>` : ''}</span><span aria-hidden="true">←</span></a>` : ''}
   <section class="card"><div class="spread"><div class="q">${T['wizard.q2']}</div></div><div class="stepper">
     <button type="button" data-act="loaves" data-val="1" aria-label="${T['a11y.moreLoaves']}">+</button><div class="val" aria-live="polite">${st.n}</div><button type="button" data-act="loaves" data-val="-1" aria-label="${T['a11y.fewerLoaves']}">−</button>
   </div><p class="small muted">${T['wizard.loavesNote']}</p></section>
@@ -530,7 +730,7 @@ function viewNewBake() {
 
 const PXH = 16; // calendar: pixels per hour
 
-function calendar(steps) {
+function calendar(steps, others = []) {
   const oven = steps.find((s) => s.type === 'bake');
   const eat = steps.find((s) => s.type === 'eat');
   const first = steps[0].at;
@@ -568,6 +768,10 @@ function calendar(steps) {
       const h = Math.max(pc.h, 22);
       inner += `<span class="blk${isOven ? ' oven' : ''}" style="top:${pc.top}px;height:${h}px"><b>${name} ${E.fmtTime(b.start)}</b>${long && h >= 38 ? `<span>${tx('cal.until', { time: E.fmtTime(end) })}</span>` : ''}</span>`;
     }
+    for (const o of others) {
+      const po = piece(o.start, o.end, ds);
+      if (po) inner += `<span class="blk other" style="top:${po.top}px;height:${Math.max(po.h, 18)}px"><b>${o.name}</b></span>`;
+    }
     if (eat) {
       const pe = piece(eat.at, eat.at + 30 * E.MIN, ds);
       if (pe) inner += `<span class="blk eat" style="top:${pe.top}px;height:22px"><b>${T['cal.eat']} ${E.fmtTime(eat.at)}</b></span>`;
@@ -584,7 +788,7 @@ function calendar(steps) {
     <div class="calgrid heads">${heads}<div></div></div>
     <div class="calgrid body" style="height:${24 * PXH}px">${cols}<div class="hours">${hours}</div></div>
   </section>
-  <div class="legend"><span><i class="lg night"></i>${T['cal.night']}</span><span><i class="lg fridge"></i>${T['cal.fridge']}</span><span><i class="lg home"></i>${T['cal.home']}</span><span><i class="lg oven"></i>${T['cal.ovenLegend']}</span></div>`;
+  <div class="legend"><span><i class="lg night"></i>${T['cal.night']}</span><span><i class="lg fridge"></i>${T['cal.fridge']}</span><span><i class="lg home"></i>${T['cal.home']}</span><span><i class="lg oven"></i>${T['cal.ovenLegend']}</span>${others.length ? `<span><i class="lg other"></i>${T['cal.other']}</span>` : ''}</div>`;
 }
 
 function viewWhen() {
@@ -604,10 +808,18 @@ function viewWhen() {
   ${res.tooSoon
     ? `<div class="note"><b>${T['wizard.tooSoonTitle']}</b><span>${tx('wizard.tooSoonText', { when: ovenPhrase(res.earliest.getTime()) })}</span><button type="button" class="btn" data-act="earliest">${T['common.takeTime']}</button></div>`
     : `<p class="small">${tx('when.summary', { when: ovenPhrase(first.at) })}</p>`}
-  ${calendar(res.steps)}
+  ${calendar(res.steps, otherBlocks())}
   ${night ? `<p class="small accent">${night === 1 ? T['when.nightOne'] : tx('when.nightMany', { n: night })}</p>` : ''}
   ${moreOptions(res)}
-  <div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="makeDraft" ${res.tooSoon ? 'aria-disabled="true"' : ''}>${T['when.plan']}</button></div></div>`;
+  <div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save" ${res.tooSoon ? 'aria-disabled="true"' : ''}>${T['when.plan']}</button></div></div>`;
+}
+
+// The times at home of the other bakes, to keep clear of them.
+function otherBlocks() {
+  return B.getBakes().filter((b) => b.id !== editId).flatMap((b) => {
+    const t = B.track(b);
+    return t.blocks.filter((blk) => !blk.done).map((blk) => ({ start: blk.start, end: Math.max(blk.end, blk.start + 20 * E.MIN), name: bakeName(b) }));
+  });
 }
 
 // "עוד אפשרויות" on the times screen: how you bake, how you mix, and the two timing knobs.
@@ -636,7 +848,7 @@ function moreOptions(res) {
 // ---------- plan: the whole list of steps, to read ----------
 const ratioLink = (r, cls = 'small') => `<a class="${cls}" href="${link('glossary')}">${tx('bake.ratioLink', { ratio: E.ratioLabel(r) })}</a>`;
 
-function stepRow(s) {
+function stepRow(s, bk = null) {
   const time = E.fmtTime(s.at);
   if (s.type === 'wait') {
     const text = C.WAIT_TEXT[s.id.replace(/\d+$/, '')] || '';
@@ -659,26 +871,20 @@ function stepRow(s) {
     <div class="more">
       ${methods}${mixing}${s.ratio ? ratioLink(s.ratio) : ''}
       ${ph ? photo(ph[0], ph[1]) : ''}
-      ${t.why ? `<div><b>${T['plan.why']}</b> ${t.why}</div>` : ''}${t.signs ? `<div><b>${T['plan.signs']}</b> ${t.signs}</div>` : ''}
+      ${t.start ? `<div><b>${T['cond.startWhen']}</b> ${t.start}</div>` : ''}${t.done ? `<div><b>${T['cond.doneWhen']}</b> ${t.done}</div>` : ''}${t.why ? `<div><b>${T['plan.why']}</b> ${t.why}</div>` : ''}
       ${g ? guideLink(g[0], g[1], g[2]) : ''}
     </div>
   </details>`;
 }
 
 function viewPlan() {
-  const locked = isLocked();
+  const bk = bakeOfRoute();
   let steps; let res = null;
-  if (locked) {
-    steps = locked.steps;
-  } else {
-    res = computePlan();
-    steps = res.steps;
-    lastEarliest = res.earliest || null;
-  }
-  const oven = locked?.summary?.oven ?? ovenDate(st).getTime();
+  if (bk) steps = effSteps(bk);
+  else { res = computePlan(); steps = res.steps; lastEarliest = res.earliest || null; }
+  const oven = bk ? bk.summary.oven : ovenDate(st).getTime();
   const summary = tx('plan.summary', { loaves: loavesLabel(st.n), flour: E.FLOURS[st.flour].label, water: st.wl, when: ovenPhrase(oven) });
   const late = res && res.tooSoon;
-
   const groups = [];
   for (const s of steps) {
     const k = E.dayKey(s.at);
@@ -689,77 +895,14 @@ function viewPlan() {
   const timeline = groups.map((g, gi) => {
     const n = g.steps.filter((s) => s.presence).length;
     return `<details class="day" ${gi === 0 ? 'open' : ''}><summary><span class="daylabel">${g.label}</span><span class="small muted">${n === 1 ? T['plan.stepsOne'] : tx('plan.stepsMany', { n })}</span>${ICON.chevron()}</summary>
-      <div class="card list">${g.steps.map((s) => stepRow(s)).join('')}</div></details>`;
+      <div class="card list">${g.steps.map((s) => stepRow(s, bk)).join('')}</div></details>`;
   }).join('');
-
-  return `${header({ title: T['plan.title'], back: { href: locked ? `#/mine?${locked.q}` : link('mine'), label: T['bakery.title'] } })}
+  return `${header({ title: bk ? bakeName(bk) : T['plan.title'], back: bk ? { href: bakeHref(bk), label: T['plan.backBake'] } : { href: '#/mine', label: T['bakery.title'] } })}
   <p class="summary">${summary}</p>
-  ${late ? `<div class="note"><b>${T['plan.tooLateTitle']}</b><span>${tx('plan.tooLateText', { when: ovenPhrase(res.earliest.getTime()) })}</span><a class="btn" href="${link('when')}">${T['status.draft.lateButton']}</a></div>` : ''}
+  ${late ? `<div class="note"><b>${T['plan.tooLateTitle']}</b><span>${tx('plan.tooLateText', { when: ovenPhrase(res.earliest.getTime()) })}</span><a class="btn" href="${link('when')}">${T['plan.pickTime']}</a></div>` : ''}
   <div class="legend"><span>${ICON.house()} ${T['common.house']}</span><span>${ICON.hourglass()} ${T['common.alone']}</span></div>
   ${timeline}
-  ${locked || late ? '' : `<div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="start">${T['plan.start']}</button></div></div>`}`;
-}
-
-// ---------- baking mode ----------
-function viewBake() {
-  // Baking mode always shows the active bake. Opening it without one starts (and locks) the current plan.
-  const a = getActive() || startBake();
-  const sm = a.summary || {};
-  const top = (label) => `<div class="top"><a class="back exit" href="#/mine?${a.q}">${ICON.close()} ${T['bake.exit']}</a><span class="meta">${label}</span></div>`;
-  const steps = a.steps.filter((s) => s.presence || s.type === 'eat');
-  const i = steps.findIndex((s) => !a.done.includes(s.id));
-  if (i === -1) {
-    return `<div class="k">${top('')}
-      <h1>${T['bake.done']}</h1>
-      <p class="detail">${T['bake.doneText']}</p>
-      <div class="bottom">
-        <a class="ghost center-link" href="${C.whatsappLink(shareUrl(a.q))}" target="_blank" rel="noopener">${T['bake.tellMe']}</a>
-        <div class="row2">
-          <button type="button" class="ghost" data-act="back">${T['nav.back']}</button>
-          <button type="button" class="done" data-act="finishBake">${T['mine.finish']}</button>
-        </div>
-      </div></div>`;
-  }
-  const s = steps[i];
-  const t = C.STEP_TEXT[s.type] || {};
-  const g = C.STEP_GUIDE[s.type];
-  const nextStep = steps[i + 1];
-  const pct = Math.round((i / steps.length) * 100);
-  const late = Math.round((Date.now() - s.at) / E.MIN);
-  const timing = late > 10 ? `<div class="late">${tx('bake.late', { d: durLabel(late * E.MIN, false) })}</div>` : '';
-  const ph = s.type === 'bake' ? C.BAKE_PHOTO[sm.method || 'pot'] : C.STEP_PHOTO[s.type];
-  const mixText = s.type === 'autolyse' ? `<p class="detail">${C.MIX[sm.mx || 'hand'].text}</p>` : '';
-  const ratioText = s.ratio ? `<p>${ratioLink(s.ratio, 'small kmuted ratiolink')}</p>` : '';
-  // One button: while it is on, every step is read aloud.
-  const auto = !!load(SPEAK_KEY);
-  const speech = 'speechSynthesis' in window
-    ? `<div class="speak"><button type="button" class="ghost small" data-act="speak" aria-pressed="${auto}">${ICON.speaker()} ${auto ? C.READ_ALOUD.on : C.READ_ALOUD.off}</button></div>`
-    : '';
-  return `<div class="k">${top(tx('common.stepOf', { i: i + 1, n: steps.length }))}
-    <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${T['a11y.progress']}"><div style="width:${pct}%"></div></div>
-    <div class="meta">${ovenPhrase(s.at)}</div>
-    ${timing}
-    <div class="kcols"><div class="kmain">
-    <h1>${s.title}</h1>
-    ${s.detail ? `<p class="detail">${s.detail}</p>` : ''}
-    ${mixText}${ratioText}
-    ${s.conflict ? `<p class="conflict">${tx('bake.conflict', { when: C.CONFLICT_KIND[s.conflict] })}</p>` : ''}
-    ${speech}
-    </div><div class="kside">
-    ${ph ? photo(ph[0], ph[1], 'dark') : ''}
-    ${t.signs ? `<div class="box"><small>${T['bake.continueWhen']}</small>${t.signs}</div>` : ''}
-    ${t.why || g ? `<div class="why">
-      <button type="button" class="whylink" data-act="why" aria-expanded="${showWhy}"><span>${T['bake.whyLink']}</span>${ICON.chevron()}</button>
-      ${showWhy ? `${t.why ? `<p>${t.why}</p>` : ''}${g ? guideLink(g[0], g[1], tx('guideLink.full', { name: g[2].slice(g[2].indexOf(':') + 1).trim() }), true) : ''}` : ''}
-    </div>` : ''}
-    </div></div>
-    <div class="bottom">
-      ${nextStep ? `<div class="next">${tx('bake.nextStep', { title: nextStep.title, time: E.fmtTime(nextStep.at) })}</div>` : ''}
-      <div class="row2">
-        <button type="button" class="ghost" data-act="back" ${i === 0 ? 'aria-disabled="true"' : ''}>${T['nav.back']}</button>
-        <button type="button" class="done" data-act="next" data-val="${s.id}">${T['nav.next']}</button>
-      </div>
-    </div></div>`;
+  ${bk || late ? '' : `<div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save">${T['plan.save']}</button></div></div>`}`;
 }
 
 // ---------- recipe ----------
@@ -786,11 +929,12 @@ function waterLevels() {
 
 function viewRecipe() {
   const r = E.computeRecipe({ loaves: st.n, flour: st.flour, season: st.season, water: st.wl });
-  const steps = (isLocked() || {}).steps || computePlan().steps;
+  const bk = bakeOfRoute();
+  const steps = bk ? bk.steps : computePlan().steps;
   const fin = steps.find((x) => x.type === 'final');
   const ratio = (fin && fin.ratio) || 1;
   const ff = E.finalFeed(r.levain, ratio);
-  return `${header({ title: T['recipe.title'], back: { href: link('mine'), label: T['bakery.title'] } })}
+  return `${header({ title: T['recipe.title'], back: bk ? { href: bakeHref(bk), label: T['plan.backBake'] } : { href: '#/mine', label: T['bakery.title'] } })}
   <p class="summary">${recipeLine(st.n, st.flour, st.wl)}</p>
   ${recipeTable()}
   <section class="card">
@@ -933,14 +1077,12 @@ const TITLES = { welcome: T['welcome.title'], mine: T['bakery.title'], newbake: 
 
 function render(prevRoute) {
   const fk = focusKey(document.activeElement);
-  const bake = route === 'bake';
   document.body.dataset.season = st.season;
   document.body.dataset.route = route;
-  document.body.classList.toggle('kitchen', bake);
-  document.body.classList.toggle('has-actions', ['newbake', 'when', 'plan'].includes(route));
+  document.body.classList.toggle('has-actions', ['newbake', 'when', 'plan'].includes(route) && !(route === 'plan' && routeId()));
   document.body.classList.toggle('no-ph', !C.SHOW_PLACEHOLDERS);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = bake ? '#3E3430' : st.season === 'winter' ? '#F2ECE6' : '#F8E9DD';
+  if (meta) meta.content = st.season === 'winter' ? '#F2ECE6' : '#F8E9DD';
   let html;
   switch (route) {
     case 'welcome': html = viewWelcome(); store(WELCOME_KEY, true); break;
@@ -964,18 +1106,31 @@ function render(prevRoute) {
     default: html = viewMine();
   }
   // Keep number ranges like 6–8 in reading order inside right-to-left text.
-  const fix = (x) => x.replace(/(\d[\d.,]*)–(\d[\d.,]*%?)/g, '⁦$1–$2⁩');
+  const fix = (x) => x.replace(/(\d[\d.,:]*)–(\d[\d.,:]*%?)/g, '⁦$1–$2⁩');
   app.innerHTML = fix(html);
-  const tabs = document.getElementById('tabbar');
-  tabs.innerHTML = bake ? '' : tabbar();
-  tabs.hidden = bake;
-  const title = TITLES[route] || guideTitle(route);
+  document.getElementById('tabbar').innerHTML = tabbar();
+  let lb = document.getElementById('livebar');
+  if (!lb) { lb = document.createElement('div'); lb.id = 'livebar'; document.body.insertBefore(lb, document.getElementById('tabbar')); }
+  const live = liveBar();
+  lb.innerHTML = fix(live);
+  lb.hidden = !live;
+  document.body.classList.toggle('has-live', !!live);
+  document.body.classList.toggle('has-donebar', !!app.querySelector('.donebar:not(.inline)'));
+  document.body.classList.toggle('sheet-open', menuOpen || !!zoomId);
+  const title = route === 'bake' && bakeOfRoute() ? bakeName(bakeOfRoute()) : TITLES[route] || guideTitle(route);
   document.title = title ? `${title} · ${T['app.name']}` : T['app.name'];
   if (prevRoute !== undefined && prevRoute !== route) {
     const target = sec && document.getElementById(`sec-${sec}`);
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
   } else if (fk) { const el = app.querySelector(fk); if (el) el.focus({ preventScroll: true }); }
-  if (bake) requestWakeLock(); else releaseWakeLock();
+  // On a bake's page while you are at home: keep the screen on, and read out what changed.
+  const bk = route === 'bake' && bakeOfRoute();
+  const home = bk && B.track(bk).state === 'home';
+  if (home) requestWakeLock(); else releaseWakeLock();
+  if (home && load(SPEAK_KEY)) {
+    const text = currentStepText(bk);
+    if (text && text !== lastSpoken) speakText(text);
+  }
 }
 
 async function requestWakeLock() {
@@ -983,39 +1138,64 @@ async function requestWakeLock() {
 }
 function releaseWakeLock() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { if (route === 'bake') requestWakeLock(); render(); }
+  if (document.visibilityState === 'visible') render();
 });
 
-// ---------- read aloud (baking mode) ----------
-function currentStepText() {
-  const a = getActive();
-  if (!a) return '';
-  const steps = a.steps.filter((x) => x.presence || x.type === 'eat');
-  const s = steps.find((x) => !a.done.includes(x.id));
-  if (!s) return T['bake.readDone'];
-  const t = C.STEP_TEXT[s.type] || {};
-  const mix = s.type === 'autolyse' ? C.MIX[(a.summary || {}).mx || 'hand'].text : '';
-  return [s.title, s.detail, mix, t.signs ? tx('bake.readSigns', { signs: t.signs }) : ''].filter(Boolean).join('. ');
+// ---------- read aloud, and a sound when a timer ends ----------
+// What to say on a bake's page: the current action, or what comes next and when.
+function currentStepText(b) {
+  const t = B.track(b);
+  const s = t.step;
+  if (!s) return '';
+  if (t.stepAt - Date.now() > E.MIN && !(t.block.steps[0] === s && t.stepAt - Date.now() <= 15 * E.MIN)) return tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) });
+  const acts = stepActions(s, b);
+  const i = Math.min((b.ticks && b.ticks[s.id]) || 0, acts.length - 1);
+  return i === 0 ? `${s.title}. ${acts[0].text}` : acts[i].text;
 }
 
-function speakStep() {
-  if (!('speechSynthesis' in window)) return;
+function speakText(text) {
+  if (!('speechSynthesis' in window) || !text) return;
+  lastSpoken = text;
   window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(currentStepText());
+  const u = new SpeechSynthesisUtterance(text);
   u.lang = 'he-IL';
   const voice = window.speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('he'));
   if (voice) u.voice = voice;
   u.rate = 0.95;
-  u.onend = () => { speaking = false; if (route === 'bake') render(); };
-  u.onerror = u.onend;
-  speaking = true;
   window.speechSynthesis.speak(u);
-  render();
 }
 
 function stopSpeaking() {
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  if (speaking) { speaking = false; }
+}
+
+let audio = null;
+function chime() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.35, 0.7].forEach((d) => {
+      const o = audio.createOscillator(); const g = audio.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.0001, audio.currentTime + d);
+      g.gain.exponentialRampToValueAtTime(0.4, audio.currentTime + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + d + 0.25);
+      o.start(audio.currentTime + d); o.stop(audio.currentTime + d + 0.3);
+    });
+  } catch (e) { /* no sound */ }
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+
+// Something a bake needs has come due: the next step, or the end of a timer inside a step.
+function dueKey(b, now = Date.now()) {
+  const t = B.track(b, now);
+  if (t.state !== 'home' || !t.step) return null;
+  const s = t.step;
+  const acts = stepActions(s, b);
+  const i = (b.ticks && b.ticks[s.id]) || 0;
+  const cur = acts[i];
+  if (cur && cur.timer && b.tickAt && b.tickAt[s.id] && now >= b.tickAt[s.id] + cur.timer * E.MIN) return `${b.id}:${s.id}:${i}`;
+  if (i === 0 && now >= t.stepAt && now < t.stepAt + 10 * E.MIN) return `${b.id}:${s.id}`;
+  return null;
 }
 
 let toastTimer;
@@ -1027,40 +1207,64 @@ function toast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
-// The bake shown on המאפייה (the active one, or the saved plan), for the calendar and share buttons.
-function bakeOnScreen() {
-  if (route !== 'mine') return null;
-  const a = getActive();
-  if (a) return { q: a.q, steps: a.steps, oven: a.summary && a.summary.oven };
-  const d = S.getDraft();
-  if (!d) return null;
-  const ds = fromQuery(d.q, defaults());
-  return { q: d.q, steps: planFor(ds).steps, oven: ovenDate(ds).getTime() };
-}
-
 function go(r) {
   const h = `#/${r}?${q()}`;
   if (location.hash === h) render(); else location.hash = h;
 }
+function goBake(b) {
+  const h = bakeHref(b);
+  if (location.hash === h) render(); else location.hash = h;
+}
+
+function downloadIcs(b) {
+  const ics = buildIcs(effSteps(b), { url: shareUrl(b.q), why: C.STEP_TEXT });
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sourdough-plan.ics';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  toast(T['toast.calendar']);
+}
+
+// "סיימתי": the next action of the step on now, or the whole step when it was the last one.
+function doneNow(b) {
+  const t = B.track(b);
+  const s = t.step;
+  if (!s) return;
+  const acts = stepActions(s, b);
+  b.ticks = b.ticks || {}; b.tickAt = b.tickAt || {};
+  const opening = t.block.steps[0] === s && t.stepAt - Date.now() <= 15 * E.MIN;
+  if (t.stepAt - Date.now() > E.MIN && !opening) { B.mark(b, s.id); delete b.ticks[s.id]; B.putBake(b); return; }
+  const i = b.ticks[s.id] || 0;
+  const cur = acts[i];
+  if (cur && cur.timer && !b.tickAt[s.id]) { b.tickAt[s.id] = Date.now(); B.putBake(b); return; }
+  b.ticks[s.id] = i + 1;
+  b.tickAt[s.id] = Date.now();
+  if (i + 1 >= acts.length) { B.mark(b, s.id); delete b.ticks[s.id]; delete b.tickAt[s.id]; }
+  B.putBake(b);
+}
 
 app.addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-act]');
-  if (!b) return;
-  const act = b.dataset.act;
-  const val = b.dataset.val;
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  const val = el.dataset.val;
   if (act !== 'cancelBake') confirmCancel = false;
   if (act !== 'delPast') confirmDelete = false;
+  const bk = () => B.getBake(val) || bakeOfRoute();
   switch (act) {
     case 'seasonToggle': update({ season: st.season === 'winter' ? 'summer' : 'winter' }, { keepTuning: true }); break;
     case 'set': {
-      const key = b.dataset.key;
+      const key = el.dataset.key;
       update({ [key]: key === 'n' ? Number(val) : val });
       break;
     }
     case 'loaves': update({ n: Math.min(MAX_LOAVES, Math.max(1, st.n + Number(val))) }, { keepTuning: true }); break;
     case 'method': update({ method: val }, { keepTuning: true }); break;
     case 'water':
-      if (b.getAttribute('aria-disabled') === 'true') { toast(T['toast.regularMax']); break; }
+      if (el.getAttribute('aria-disabled') === 'true') { toast(T['toast.regularMax']); break; }
       update({ wl: Number(val) }, { keepTuning: true });
       break;
     case 'oven': {
@@ -1068,41 +1272,127 @@ app.addEventListener('click', async (e) => {
       update({ day: isoDay(t), time: `${pad(t.getHours())}:${pad(t.getMinutes())}` });
       break;
     }
-    case 'makeDraft':
-      if (b.getAttribute('aria-disabled') === 'true') break;
-      S.setDraft(q()); S.clearJustDone(); go('mine');
+    case 'newBake':
+      editId = null;
+      Object.assign(st, suggested(st)); st.fr = null; st.r = null;
+      save(); go('newbake');
       break;
+    case 'save': {
+      if (el.getAttribute('aria-disabled') === 'true') break;
+      const nb = makeBake(st);
+      const old = editId && B.getBake(editId);
+      if (old) { nb.id = old.id; nb.created = old.created; nb.reminded = old.reminded; }
+      B.putBake(nb);
+      editId = null;
+      toast(T[old ? 'toast.updated' : 'toast.saved']);
+      goBake(nb);
+      break;
+    }
+    case 'edit': {
+      const b = bk();
+      if (!b) break;
+      editId = b.id; menuOpen = false;
+      st = fromQuery(b.q, st); save(); go('newbake');
+      break;
+    }
     case 'again': {
       const en = S.getEntry(val);
       if (en) Object.assign(st, { n: en.n || st.n, flour: en.flour || st.flour, wl: en.nextWl || en.wl || st.wl, method: en.method || st.method, mx: en.mx || st.mx, fr: null, r: null });
-      if (ovenDate(st) < new Date(Date.now() + E.HOUR)) Object.assign(st, suggested(st));
+      Object.assign(st, suggested(st));
+      editId = null;
       save(); go('newbake');
       break;
     }
     case 'rate': {
-      const en = S.getJustDone();
+      const en = S.getEntry(el.dataset.id);
       if (en) { S.updateEntry(en.id, { rating: en.rating === val ? null : val }); render(); }
       break;
     }
     case 'tag': {
-      const en = S.getJustDone();
+      const en = S.getEntry(el.dataset.id);
       if (en) { const tags = en.tags || []; S.updateEntry(en.id, { tags: tags.includes(val) ? tags.filter((x) => x !== val) : [...tags, val] }); render(); }
       break;
     }
-    case 'closeDone': S.clearJustDone(); render(); break;
+    case 'nextWater':
+      S.updateEntry(el.dataset.id, { nextWl: Number(val) });
+      update({ wl: Number(val) }, { keepTuning: true }); toast(tx('toast.nextWater', { n: val }));
+      break;
     case 'goBack':
       if (navStack.length > 1) { e.preventDefault(); history.back(); }
       break;
     case 'mix': update({ mx: val }, { keepTuning: true }); break;
     case 'speak':
       store(SPEAK_KEY, !load(SPEAK_KEY));
-      if (load(SPEAK_KEY)) speakStep(); else { stopSpeaking(); render(); }
+      lastSpoken = '';
+      if (!load(SPEAK_KEY)) stopSpeaking();
+      render();
       break;
     case 'more': showMore = !showMore; render(); break;
-    case 'startDraft': {
-      const d = S.getDraft();
-      if (d) st = fromQuery(d.q, st);
-      startBake(); go('bake');
+    case 'menu': menuOpen = !menuOpen; render(); break;
+    case 'menuClose': menuOpen = false; render(); break;
+    case 'zoom': zoomId = val; showWhy = false; render(); break;
+    case 'zoomClose': zoomId = null; render(); break;
+    case 'zoomDone': {
+      const b = bakeOfRoute();
+      if (b) { B.mark(b, val); if (b.ticks) delete b.ticks[val]; B.putBake(b); }
+      zoomId = null; render(); window.scrollTo(0, 0);
+      break;
+    }
+    case 'doneNow': {
+      const b = bk();
+      if (b) { doneNow(b); render(); }
+      break;
+    }
+    case 'tick': {
+      const b = bakeOfRoute();
+      if (!b) break;
+      const [sid, idx] = val.split(':');
+      const cur = (b.ticks && b.ticks[sid]) || 0;
+      const i = Number(idx);
+      if (i === cur) { doneNow(b); } else if (i < cur) { b.ticks[sid] = i; B.putBake(b); }
+      render();
+      break;
+    }
+    case 'toggleMark': {
+      const b = bakeOfRoute();
+      if (!b) break;
+      if (b.marks[val] != null) delete b.marks[val]; else B.mark(b, val);
+      if (b.ticks) delete b.ticks[val];
+      B.putBake(b); render();
+      break;
+    }
+    case 'ready': {
+      const b = bakeOfRoute();
+      if (b) { b.ready = { ...(b.ready || {}), divide: true }; B.putBake(b); }
+      notYet = false; render();
+      break;
+    }
+    case 'notYet': notYet = !notYet; render(); break;
+    case 'notYetMins': notYetMins = Number(val); render(); break;
+    case 'delay': {
+      const b = bakeOfRoute();
+      const [sid, m] = val.split(':');
+      if (b) { B.delay(b, sid, Number(m)); B.putBake(b); toast(tx('toast.delayed', { d: inLabel(Number(m) * E.MIN) })); }
+      notYet = false; render();
+      break;
+    }
+    case 'confirmShape': {
+      const b = bakeOfRoute();
+      if (!b) break;
+      const t = B.track(b);
+      const s = t.unmarked.find((x) => x.type === 'shape');
+      if (!s) break;
+      if (val === 'yes') B.mark(b, s.id, t.eff[s.id]);
+      else B.delay(b, s.id, Math.max(15, Math.round((Date.now() - t.eff[s.id]) / E.MIN) + 15));
+      B.putBake(b); render();
+      break;
+    }
+    case 'remind': {
+      const b = bakeOfRoute();
+      if (!b) break;
+      b.reminded = true; B.putBake(b);
+      if (val === 'yes') downloadIcs(b);
+      render();
       break;
     }
     case 'delHist':
@@ -1111,7 +1401,7 @@ app.addEventListener('click', async (e) => {
     case 'delPast':
       if (!confirmDelete) { confirmDelete = true; render(); break; }
       confirmDelete = false;
-      S.deleteEntry(val).then(() => { toast(T['toast.deleted']); go('mine'); });
+      S.deleteEntry(val).then(() => { toast(T['toast.deleted']); location.hash = '#/mine'; });
       break;
     case 'fridge': {
       const cur = computePlan().choice.fridge;
@@ -1122,63 +1412,41 @@ app.addEventListener('click', async (e) => {
     case 'earliest':
       if (lastEarliest) update({ day: isoDay(lastEarliest), time: `${pad(lastEarliest.getHours())}:${pad(lastEarliest.getMinutes())}` });
       break;
-    case 'start': startBake(); go('bake'); break;
-    case 'next': {
-      const a = getActive();
-      if (a && !a.done.includes(val)) { a.done.push(val); setActive(a); }
-      showWhy = false; stopSpeaking(); render(); window.scrollTo(0, 0);
-      if (load(SPEAK_KEY)) speakStep();
-      break;
-    }
-    case 'back': {
-      if (b.getAttribute('aria-disabled') === 'true') break;
-      const a = getActive();
-      if (a && a.done.length) { a.done.pop(); setActive(a); }
-      showWhy = false; stopSpeaking(); render(); window.scrollTo(0, 0);
-      if (load(SPEAK_KEY)) speakStep();
-      break;
-    }
     case 'why': showWhy = !showWhy; render(); break;
-    case 'nextWater': {
-      const en = S.getJustDone();
-      if (en) S.updateEntry(en.id, { nextWl: Number(val) });
-      update({ wl: Number(val) }, { keepTuning: true }); toast(tx('toast.nextWater', { n: val }));
-      break;
-    }
     case 'finishBake': {
-      const a = getActive();
-      if (a) archive(a);
-      setActive(null); stopSpeaking(); toast(T['toast.finished']); go('mine');
+      const b = bk();
+      if (!b) break;
+      finish(b); stopSpeaking(); toast(T['toast.finished']);
+      location.hash = `#/past?${q()}&id=${b.id}`;
       break;
     }
-    case 'cancelBake':
+    case 'cancelBake': {
       if (!confirmCancel) { confirmCancel = true; render(); break; }
-      confirmCancel = false; setActive(null); toast(T['toast.cancelled']); render();
+      confirmCancel = false; menuOpen = false;
+      const b = bk();
+      if (b) B.removeBake(b.id);
+      toast(T['toast.cancelled']); location.hash = '#/mine';
       break;
+    }
     case 'install':
       if (installPrompt) { installPrompt.prompt(); try { await installPrompt.userChoice; } catch (err) { /* ignore */ } installPrompt = null; render(); }
       break;
     case 'installHelp': showInstallHelp = !showInstallHelp; render(); break;
     case 'ics': {
-      const cur = bakeOnScreen() || (isLocked() ? { q: isLocked().q, steps: isLocked().steps } : null);
-      const steps = cur ? cur.steps : computePlan().steps;
-      const ics = buildIcs(steps, { url: shareUrl(cur ? cur.q : q()), why: C.STEP_TEXT });
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'sourdough-plan.ics';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      toast(T['toast.calendar']);
+      const b = bk();
+      menuOpen = false;
+      if (b) downloadIcs(b);
+      render();
       break;
     }
     case 'share': {
-      const cur = bakeOnScreen();
-      const url = shareUrl(cur ? cur.q : q());
-      const text = tx('share.text', { when: ovenPhrase(cur && cur.oven ? cur.oven : ovenDate(st).getTime()) });
+      const b = bk();
+      menuOpen = false;
+      const url = shareUrl(b ? b.q : q());
+      const text = tx('share.text', { when: ovenPhrase(b ? b.summary.oven : ovenDate(st).getTime()) });
       if (navigator.share) navigator.share({ title: T['app.name'], text, url }).catch(() => {});
       else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast(T['toast.copied']), () => toast(T['toast.copyFailed']));
+      render();
       break;
     }
     default: break;
@@ -1260,9 +1528,24 @@ app.addEventListener('input', (e) => {
 });
 
 // The status screen counts down: redraw it every minute while a bake is on.
-setInterval(() => { if (route === 'mine' && getActive() && document.visibilityState === 'visible') render(); }, 60 * 1000);
+// Bakes move with the clock: redraw while one is on, and sound when something comes due.
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || !B.getBakes().length) return;
+  let due = false;
+  for (const b of B.getBakes()) {
+    const k = dueKey(b);
+    if (k && !alerted.has(k)) { alerted.add(k); due = true; }
+  }
+  if (due) chime();
+  if (sheetBusy()) return;
+  if (due || route === 'bake' || Date.now() - lastTick > 60 * 1000) { lastTick = Date.now(); render(); }
+}, 15 * 1000);
+let lastTick = Date.now();
+// Don't redraw under a finger that is typing or under an open menu.
+const sheetBusy = () => menuOpen || zoomId || (document.activeElement && document.activeElement.tagName === 'TEXTAREA');
 
 // Our own record of visited screens, so "→ back" links go one step back when they can.
+let lastId = routeId();
 const navStack = [location.hash.split('?')[0] + (readRoute().step ? `:${readRoute().step}` : '')];
 window.addEventListener('hashchange', () => {
   const prev = route;
@@ -1270,6 +1553,8 @@ window.addEventListener('hashchange', () => {
   const key = location.hash.split('?')[0] + (r.step ? `:${r.step}` : '');
   if (navStack.length > 1 && navStack[navStack.length - 2] === key) navStack.pop(); else navStack.push(key);
   if (r.route !== 'bake') stopSpeaking();
+  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; showWhy = false; }
+  lastId = routeId();
   route = r.route;
   sec = r.sec;
   if (r.qs) st = fromQuery(r.qs, st);

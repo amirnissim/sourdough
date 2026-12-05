@@ -1,5 +1,14 @@
 # Versions
 
+- **5.0.0** – The bake follows the clock, and baking mode is gone.
+  - "המאפייה" has three lists of the same shape: in progress, planned, finished. A fixed "אפייה חדשה" button creates a bake, and several bakes can run side by side. Finished bakes slide aside to delete.
+  - Each bake has its own page. The clock decides where it stands: a step whose time has passed is assumed done, and marking is a confirmation, not a condition. The page talks in times at home (the blocks on the calendar), with five dots for them.
+  - At home, a step is a short list of actions with amounts to tick, and its timers count from what was actually done (the next fold is 50 minutes after the fold you did). A big "סיימתי" sits above the tabs; "איך עושים?" opens one action large, with how to do it, a picture and "סיימתי". A sound and a vibration when something comes due while the page is open; the screen stays on.
+  - Before dividing, the page asks whether the dough is ready. "עוד לא" pushes the rest by 30, 60 or 90 minutes and shows what moves; the time comes out of the fridge first, so the oven keeps its time.
+  - A bar above the tabs follows the nearest bake from every screen. Recipe, all steps, calendar, share, change and cancel are in the ⋮ menu. Saving the plan creates the bake; there is no separate start.
+  - The times calendar shows the other bakes' times at home in grey. The recipe step shows the notes from the last bake.
+  - New text style guide (`docs/style.md`), and every text rewritten to it: written Hebrew, plural address, short buttons, maqaf after prefixes, one term per concept. Wake-up feeding no longer shows a ratio that its water didn't match, and the leftover starter goes back to the fridge only when it is added to the dough.
+  - Bakes from 4.x (the active one and a saved plan) are brought over by themselves.
 - **4.1.1** – Fix: tapping "מחיקה" on a swiped past bake opened it instead of deleting it on phones.
 - **4.1.0** – Simpler screens and shorter texts.
   - Tabs: ברוכים הבאים · המאפייה · עזרה. WhatsApp sits at the top of עזרה, and the "add to home screen" card (with the note about keeping bakes and photos) at its end only.
