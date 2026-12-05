@@ -89,7 +89,6 @@ export const EQUIPMENT = ['jar', 'box', 'bowl', 'pot', 'paper', 'thermo', 'knife
 export const FRIDGE_SPACE = T['equipment.fridge'];
 export const INGREDIENTS = T['equipment.ingredients'];
 export const EQUIPMENT_OUTRO = T['equipment.outro'];
-export const OVEN_NOTE = T['equipment.oven'];
 
 // ---------- Starter from scratch, day by day ----------
 export const STARTER_INTRO = T['starter.intro'];
@@ -104,7 +103,6 @@ export const STARTER_NOT_NORMAL = T['starter.restart'];
 export const STARTER_SEASON = { winter: T['starter.winter'], summer: T['starter.summer'] };
 
 // ---------- Baking mode and active bake ----------
-export const LOCKED_NOTE = T['mine.locked'];
 export const INSTALL_TEXT = T['install.text'];
 export const INSTALL_KEEP = T['install.keep'];
 export const INSTALL_IOS = T['install.ios'];
