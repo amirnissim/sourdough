@@ -744,15 +744,38 @@ function zoomSheet(b, t) {
 }
 
 // The bar above the tabs: the nearest thing any bake needs, from every screen.
+// The strip on top of the tabs, outside המאפייה: what comes next and when.
+// Quiet while the bread waits; full colour only when it is time to act.
 function liveBar() {
-  if (['bake', 'newbake', 'when'].includes(route)) return '';
+  if (['mine', 'bake', 'plan', 'recipe', 'newbake', 'when', 'past'].includes(route)) return '';
   const live = trackedBakes().filter(({ t }) => t.state !== 'planned');
   if (!live.length) return '';
   const { b, t } = live[0];
-  const l = liveLine(b, t);
-  const more = live.length > 1 ? ` · ${live.length === 2 ? T['live.oneMore'] : tx('live.more', { n: live.length - 1 })}` : '';
-  return `<a class="livebar" href="${bakeHref(b)}">${ICON.bread('#fff')}<span class="grow"><b>${l.status}</b><span>${bakeName(b)}${more}</span></span>${miniDots(t)}<span aria-hidden="true">←</span></a>`;
+  const now = Date.now();
+  let text; let icon; let aside = ''; let hot = true;
+  if (t.state === 'home' && t.step) {
+    const left = t.stepAt - now;
+    const opening = t.block.steps[0] === t.step && left <= 15 * E.MIN;
+    if (left > E.MIN && !opening) { text = tx('live.in', { title: t.step.title, d: inLabel(left) }); icon = ICON.clock(); }
+    else {
+      text = tx('live.nowTitle', { title: t.step.title }); icon = ICON.house('', 'currentColor');
+      if (t.block.end > now) aside = tx('cal.until', { time: E.fmtTime(t.block.end) });
+    }
+  } else if (t.state === 'ready') {
+    text = T['live.ready']; icon = ICON.check();
+  } else {
+    hot = false;
+    text = t.next ? tx('live.next', { title: sessWhatShort(t.next) }) : T['live.waiting'];
+    aside = t.next ? whenShort(t.next.start) : '';
+    icon = ICON.hourglass();
+  }
+  const done = t.blocks.filter((x) => x.done).length + (t.state === 'home' ? 0.5 : 0);
+  const pct = t.state === 'ready' ? 100 : Math.round((done / Math.max(1, t.blocks.length)) * 100);
+  const more = live.length > 1 ? `<span class="more">+${live.length - 1}</span>` : '';
+  return `<a class="livebar${hot ? ' hot' : ''}" href="${bakeHref(b)}" aria-label="${bakeName(b)}: ${text}${aside ? ` · ${aside}` : ''}"><span class="prog" style="width:${pct}%"></span>${icon}<span class="grow">${text}</span>${aside ? `<span class="aside">${aside}</span>` : ''}${more}<span aria-hidden="true">←</span></a>`;
 }
+// A short name for a time at home, by its first step: "האכלה סופית", "חלוקה ועיצוב".
+const sessWhatShort = (blk) => T[`live.what.${blk.steps[0].type}`] || blk.steps[0].title;
 
 // ---------- new bake: recipe first, then the times ----------
 function flowHead(step) {
