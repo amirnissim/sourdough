@@ -17,7 +17,6 @@ export function whatsappLink(planUrl) {
 }
 
 // Shown under the button, for phones where username links don't open a chat yet.
-export const WHATSAPP_FALLBACK = t('wa.fallback', { user: `‎@${WHATSAPP_USERNAME}` });
 
 const STEP_KEYS = ['wake', 'final', 'autolyse', 'levain', 'fold', 'check', 'divide', 'shape', 'preheat', 'bake', 'eat'];
 // "Why?" and "how do I know?" for each step type.

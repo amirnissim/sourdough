@@ -267,8 +267,7 @@ function guideLink(r, s, text, dark = false) {
 }
 
 function whatsappCard(withPlan = false) {
-  return `<a class="linkcard big" href="${C.whatsappLink(withPlan ? shareUrl() : '')}" target="_blank" rel="noopener">${ICON.chat()}<span>${T['wa.button']}</span><span class="arrow">←</span></a>
-  <p class="small muted center">${C.WHATSAPP_FALLBACK}</p>`;
+  return `<a class="linkcard big" href="${C.whatsappLink(withPlan ? shareUrl() : '')}" target="_blank" rel="noopener">${ICON.chat()}<span>${T['wa.button']}</span><span class="arrow">←</span></a>`;
 }
 
 function durLabel(ms, about = true) {
@@ -378,22 +377,38 @@ function photoThumb(entry, cls = 'thumb') {
 }
 const dayDate = (ms) => { const d = new Date(ms); return `${E.DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`; };
 
+// A row in any of the lists: slides aside to show "מחיקה", and opens its own ⋮ menu.
+function swipeRow(id, delAct, href, inner) {
+  const del = (side) => `<button type="button" class="histdel ${side}" data-act="${delAct}" data-val="${id}" tabindex="-1" aria-hidden="true">${T['hist.delete']}</button>`;
+  return `<li class="swipe">${del('l')}${del('r')}<div class="swipein" draggable="false">
+    <a class="bakerow" href="${href}">${inner}</a>
+    <button type="button" class="rowmenu" data-act="menu" data-val="${id}" aria-label="${T['menu.label']}" aria-haspopup="menu" aria-expanded="${menuOpen === id}">${ICON.dots()}</button></div></li>`;
+}
+
 function bakeRow(b, t) {
   const l = liveLine(b, t);
   const lead = t.state === 'planned'
     ? `<span class="lead soft">${ICON.calendar()}</span>`
     : `<span class="lead strong">${ICON.bread('#fff')}</span>`;
-  return `<li><a class="row bakerow" href="${bakeHref(b)}">${lead}
+  return swipeRow(b.id, 'delBake', bakeHref(b), `${lead}
     <span class="body"><span class="title">${bakeName(b)}</span><span class="status${t.state === 'home' ? ' hot' : ''}">${l.status}</span>
-    <span class="detail">${t.state === 'planned' ? '' : miniDots(t)}${l.meta}</span></span><span class="arrow" aria-hidden="true">←</span></a></li>`;
+    <span class="detail">${t.state === 'planned' ? '' : miniDots(t)}${l.meta}</span></span>`);
 }
 
 function pastRow(e) {
-  const del = (side) => `<button type="button" class="histdel ${side}" data-act="delHist" data-val="${e.id}" tabindex="-1" aria-hidden="true">${T['hist.delete']}</button>`;
   const status = [e.rating ? T[`rate.${e.rating}`] : T['hist.noRating'], noteText(e)].filter(Boolean).join(' · ');
-  return `<li class="row hist swipe">${del('l')}${del('r')}<div class="swipein" draggable="false">
-    <a class="bakerow" href="#/past?${q()}&id=${e.id}">${photoThumb(e)}
-    <span class="body"><span class="title">${dayDate(e.at)}</span><span class="status">${status}</span><span class="detail">${recipeLine(e.n, e.flour, e.wl)}</span></span><span class="arrow" aria-hidden="true">←</span></a></div></li>`;
+  return swipeRow(e.id, 'delHist', `#/past?${q()}&id=${e.id}`, `${photoThumb(e)}
+    <span class="body"><span class="title">${dayDate(e.at)}</span><span class="status">${status}</span><span class="detail">${recipeLine(e.n, e.flour, e.wl)}</span></span>`);
+}
+
+// The ⋮ menu of a finished bake.
+function pastMenu(e) {
+  const item = (act, icon, text, cls = '') => `<button type="button" role="menuitem" class="${cls}" data-act="${act}" data-val="${e.id}">${icon}<span>${text}</span></button>`;
+  return `<div class="scrim" data-act="menuClose"></div><div class="sheet" role="menu" aria-label="${T['menu.label']}">
+    <a role="menuitem" href="#/past?${q()}&id=${e.id}">${ICON.book('currentColor', 20)}<span>${T['menu.details']}</span></a>
+    ${item('again', ICON.plusPlain(), T['hist.again'])}
+    ${item('menuDelHist', ICON.close(), T[confirmDelete ? 'hist.deleteConfirm' : 'hist.delete'], 'warn')}
+  </div>`;
 }
 
 const group = (title, n, rows) => `<div class="grouphead"><h2>${title}</h2><span>${n}</span></div><ul class="card list">${rows}</ul>`;
@@ -466,7 +481,11 @@ function viewMine() {
   if (planned.length) parts.push(group(T['bakery.planned'], planned.length, planned.map(({ b, t }) => bakeRow(b, t)).join('')));
   const empty = !live.length && !planned.length;
   if (empty) parts.push(nextBreadCard());
-  if (past.length) parts.push(group(T['bakery.past'], past.length, past.slice(0, 30).map(pastRow).join('')) + `<p class="small muted center">${T['bakery.swipe']}</p>`);
+  if (past.length) parts.push(group(T['bakery.past'], past.length, past.slice(0, 30).map(pastRow).join('')));
+  if (all.length || past.length) parts.push(`<p class="small muted center${empty ? '' : ' abovefab'}">${T['bakery.swipe']}</p>`);
+  // The ⋮ of a row opens its menu here, over the list.
+  const open = menuOpen && (all.find(({ b }) => b.id === menuOpen) || past.find((e) => e.id === menuOpen));
+  if (open) parts.push(open.b ? menuSheet(open.b, open.t) : pastMenu(open));
   // The card already has the button; the floating one comes back once there is a bake.
   return `${header({ title: T['bakery.title'] })}
   ${parts.join('\n')}
@@ -588,7 +607,7 @@ function viewBake() {
   const t = B.track(b, now);
   const name = bakeName(b);
   const head = `<header class="pagehead"><a class="back" href="#/mine" data-act="goBack">→ ${T['bakery.title']}</a>
-    <div class="titlerow"><h1>${name}</h1><button type="button" class="iconbtn" data-act="menu" aria-label="${T['menu.label']}" aria-expanded="${menuOpen}">${ICON.dots()}</button></div></header>`;
+    <div class="titlerow"><h1>${name}</h1><button type="button" class="iconbtn" data-act="menu" data-val="${b.id}" aria-label="${T['menu.label']}" aria-haspopup="menu" aria-expanded="${menuOpen === b.id}">${ICON.dots()}</button></div></header>`;
   let body = '';
   let bar = '';
   if (t.state === 'home' && t.step) {
@@ -688,7 +707,7 @@ function viewBake() {
     <div class="spread"><h2>${tx('away.homeTimes', { n: t.blocks.length })}</h2><a class="small" href="#/plan?${b.q}&id=${b.id}">${T['away.allSteps']}</a></div>
     ${homeTimes(t)}`;
   }
-  return `${head}${body}${bar ? `<button type="button" class="donebar" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>` : ''}${menuOpen ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}`;
+  return `${head}${body}${bar ? `<button type="button" class="donebar" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>` : ''}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}`;
 }
 
 function menuSheet(b, t) {
@@ -989,7 +1008,8 @@ function viewGuides() {
   return `${header({ title: T['guides.title'] })}
   ${installCard()}
   <div class="card list">${C.GUIDES.map((g) => `<a class="row guide" href="${link(g.route)}"><span class="gicon">${ICON.book('var(--accent)', 20)}</span><span class="body"><span class="title">${g.title}</span><span class="detail">${g.sub}</span></span><span class="arrow">←</span></a>`).join('')}</div>
-  ${whatsappCard()}`;
+  ${whatsappCard()}
+  <p class="version">${tx('app.version', { v: APP_VERSION })}</p>`;
 }
 
 function viewGlossary() {
@@ -1073,8 +1093,7 @@ function viewWelcome() {
   <h2>${T['welcome.principlesTitle']}</h2>
   <ul class="card list principles">${C.PRINCIPLES.map((p) => `<li class="row"><span class="body"><span class="title">${p}</span></span></li>`).join('')}</ul>
   <a class="btn" href="${link('newbake')}">${T['welcome.hasStarter']}</a>
-  <a class="btn outline" href="${link('starter')}">${T['welcome.noStarter']}</a>
-  <p class="version">${tx('app.version', { v: APP_VERSION })}</p>`;
+  <a class="btn outline" href="${link('starter')}">${T['welcome.noStarter']}</a>`;
 }
 
 function viewHow() {
@@ -1287,7 +1306,7 @@ app.addEventListener('click', async (e) => {
   const act = el.dataset.act;
   const val = el.dataset.val;
   if (act !== 'cancelBake') confirmCancel = false;
-  if (act !== 'delPast') confirmDelete = false;
+  if (act !== 'delPast' && act !== 'menuDelHist') confirmDelete = false;
   const bk = () => B.getBake(val) || bakeOfRoute();
   switch (act) {
     case 'seasonToggle': update({ season: st.season === 'winter' ? 'summer' : 'winter' }, { keepTuning: true }); break;
@@ -1336,7 +1355,7 @@ app.addEventListener('click', async (e) => {
       const en = S.getEntry(val);
       if (en) Object.assign(st, { n: en.n || st.n, flour: en.flour || st.flour, wl: en.nextWl || en.wl || st.wl, method: en.method || st.method, mx: en.mx || st.mx, fr: null, r: null });
       Object.assign(st, suggested(st));
-      editId = null;
+      editId = null; menuOpen = false;
       save(); go('newbake');
       break;
     }
@@ -1365,8 +1384,17 @@ app.addEventListener('click', async (e) => {
       render();
       break;
     case 'more': showMore = !showMore; render(); break;
-    case 'menu': menuOpen = !menuOpen; render(); break;
-    case 'menuClose': menuOpen = false; render(); break;
+    case 'menu': menuOpen = menuOpen ? false : (val || routeId()); confirmCancel = false; confirmDelete = false; render(); break;
+    case 'menuClose': menuOpen = false; confirmCancel = false; confirmDelete = false; render(); break;
+    case 'delBake':
+      B.removeBake(val);
+      toast(T['toast.deleted']); render();
+      break;
+    case 'menuDelHist':
+      if (!confirmDelete) { confirmDelete = true; render(); break; }
+      confirmDelete = false; menuOpen = false;
+      S.deleteEntry(val).then(() => { toast(T['toast.deleted']); render(); });
+      break;
     case 'zoom': zoomId = val; showWhy = false; render(); break;
     case 'zoomClose': zoomId = null; render(); break;
     case 'zoomDone': {
@@ -1462,7 +1490,8 @@ app.addEventListener('click', async (e) => {
       confirmCancel = false; menuOpen = false;
       const b = bk();
       if (b) B.removeBake(b.id);
-      toast(T['toast.cancelled']); location.hash = '#/mine';
+      toast(T['toast.cancelled']);
+      if (route === 'mine') render(); else location.hash = '#/mine';
       break;
     }
     case 'install':

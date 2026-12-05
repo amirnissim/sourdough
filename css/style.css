@@ -545,3 +545,12 @@ body.sheet-open { overflow: hidden; }
 .card.hero .box.soft { gap: 4px; }
 .card.hero .sugg { font-size: 18px; color: var(--accent-text); }
 .card.hero .center { align-self: center; min-height: 40px; display: inline-flex; align-items: center; }
+
+/* 5.2: every list row slides aside to show "מחיקה", and carries its own ⋮ */
+li.swipe { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+li.swipe:last-child { border-bottom: none; }
+li.swipe .swipein { padding: 0; align-items: center; gap: 0; }
+li.swipe .bakerow { flex: 1; min-width: 0; border-bottom: none; padding-inline-end: 4px; }
+.rowmenu { flex: none; width: 44px; height: 44px; margin-inline-end: 6px; border: none; border-radius: 50%; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.rowmenu[aria-expanded="true"], .rowmenu:active { background: var(--soft); color: var(--accent-text); }
+.abovefab { margin-bottom: 76px; }

@@ -37,7 +37,7 @@ TZ=Asia/Jerusalem node --test tests/engine.test.mjs
 | `tests/engine.test.mjs` | Engine tests |
 | `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |
 | `tools/` | `texts-export.mjs` builds the editing doc, `texts-import.mjs` brings edits back, `texts-docsync.py` updates the doc when the site's texts change |
-| `js/version.js` | The version shown at the bottom of every page |
+| `js/version.js` | The version shown at the bottom of the help screen |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Add to home screen and offline support |
 | `CHANGELOG.md` | What changed in each version |
 | `CNAME` | Custom domain for GitHub Pages |
