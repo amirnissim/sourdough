@@ -1184,10 +1184,10 @@ function welcomeCal() {
   const last = blocks[blocks.length - 1];
   const days = [];
   for (const d = new Date(day0); d.getTime() <= last.steps[0].at && days.length < 4; d.setDate(d.getDate() + 1)) days.push(d.getTime());
-  const MINH = 7; const GAP = 1.5; // in % of the column; settled in pixels after drawing (settleWcal)
+  const MINH = 11; const GAP = 2; // in % of the column: the calendar has a fixed height, so a name always fits
   const cols = days.map((ds) => {
     const next = new Date(ds); next.setDate(next.getDate() + 1);
-    let inner = `<span class="wn" style="top:0;height:${WCAL_NIGHT}%"></span><span class="wn" style="bottom:0;height:${WCAL_NIGHT / 3}%"></span>`;
+    let inner = `<span class="wn" style="top:0;height:${WCAL_NIGHT}%"></span><span class="wn" style="bottom:0;height:${WCAL_NIGHT / 3}%"></span>${[12, 18].map((hr) => `<span class="wg" style="top:${wcalY(ds + hr * E.HOUR, ds).toFixed(1)}%"></span>`).join('')}`;
     let floor = 0;
     for (const blk of blocks) {
       const a = blk.steps[0].at;
@@ -1203,26 +1203,15 @@ function welcomeCal() {
     }
     return `<div class="wcol"><span class="wh">${E.fmtDay(ds)}</span><div class="wtrack">${inner}</div></div>`;
   }).join('');
-  return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${cols}</div>`;
-}
-
-// Once drawn: a stage is never shorter than its name, and never runs into the one below it or off the column.
-function settleWcal() {
-  app.querySelectorAll('.wtrack').forEach((tr) => {
-    const H = tr.clientHeight; let floor = 0;
-    const bs = [...tr.querySelectorAll('.wb')];
-    bs.forEach((b) => {
-      let top = Math.max(b.offsetTop, floor); const h = Math.max(b.offsetHeight, 20);
-      if (top + h > H) top = Math.max(floor, H - h);
-      b.style.top = `${top}px`; b.style.height = `${h}px`;
-      floor = top + h + 3;
-    });
-  });
+  // The hours, on the right of the calendar.
+  const axis = `<div class="wax" aria-hidden="true">${[6, 12, 18].map((hr) => `<span style="top:${wcalY(day0.getTime() + hr * E.HOUR, day0.getTime()).toFixed(1)}%">${String(hr).padStart(2, '0')}</span>`).join('')}</div>`;
+  return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${axis}${cols}</div>`;
 }
 
 function viewWelcome() {
   return `<div class="wpage">
-  ${header({ title: T['welcome.title'], badge: true })}
+  ${header({ title: T['welcome.title'] })}
+  <p class="wsub">${T['welcome.lead']}</p>
   <ol class="wsteps">${C.WELCOME_HOW.map((x, i) => `<li><b aria-hidden="true">${i + 1}</b><span>${x}</span></li>`).join('')}</ol>
   ${welcomeCal()}
   <div class="wsp"></div>
@@ -1299,7 +1288,6 @@ function render(prevRoute) {
   const fix = (x) => x.replace(/(\d[\d.,:]*)–(\d[\d.,:]*%?)/g, '⁦$1–$2⁩');
   const keepOpen = route === 'plan' ? [...app.querySelectorAll('details.tb[open]')].map((d) => d.id) : [];
   app.innerHTML = fix(html);
-  if (route === 'welcome') settleWcal();
   if (route === 'plan' && prevRoute === route) keepOpen.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
   document.getElementById('tabbar').innerHTML = tabbar();
   let lb = document.getElementById('livebar');
@@ -1311,6 +1299,7 @@ function render(prevRoute) {
   document.body.classList.toggle('has-live', !!live);
   document.body.classList.toggle('has-donebar', !!app.querySelector('.donebar:not(.inline)'));
   document.body.classList.toggle('sheet-open', menuOpen || !!zoomId);
+
   const title = route === 'bake' && bakeOfRoute() ? bakeName(bakeOfRoute()) : TITLES[route] || guideTitle(route);
   document.title = title ? `${title} · ${T['app.name']}` : T['app.name'];
   if (route === 'plan' && location.hash !== planLanded) {
@@ -1752,6 +1741,3 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 history.replaceState(null, '', `#/${route}?${q()}${extraQ()}`);
 render();
 
-// The welcome calendar is settled in pixels: draw it again when the screen changes size.
-let wcalResize;
-window.addEventListener('resize', () => { clearTimeout(wcalResize); wcalResize = setTimeout(() => { if (route === 'welcome') render(); }, 150); });
