@@ -1087,7 +1087,7 @@ const guideHeader = (r) => header({ title: guideTitle(r), back: { href: link('gu
 function viewGuides() {
   const share = `<button type="button" class="iconbtn" data-act="shareApp" aria-label="${T['share.appLabel']}">${ICON.share()}</button>`;
   return `${header({ title: T['guides.title'], action: share })}
-  <div class="card list">${C.GUIDES.map((g) => `<a class="row guide" href="${link(g.route)}"><span class="gicon">${ICON.book('var(--accent)', 20)}</span><span class="body"><span class="title">${g.title}</span><span class="detail">${g.sub}</span></span><span class="arrow">←</span></a>`).join('')}</div>
+  <div class="card list">${C.GUIDES.map((g) => `<a class="row guide" href="${link(g.route)}"><span class="gicon">${ICON.book('var(--accent)', 20)}</span><span class="body"><span class="title">${g.title}</span><span class="detail">${g.sub}</span></span></a>`).join('')}</div>
   ${contactCard()}
   ${installCard()}
   <p class="version">${tx('app.version', { v: APP_VERSION })}</p>`;

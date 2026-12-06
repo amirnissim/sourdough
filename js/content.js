@@ -17,7 +17,7 @@ export function whatsappLink(planUrl) {
 }
 
 // The address shown under "שאלה או תקלה?". Empty: the mail link is not shown.
-export const CONTACT_EMAIL = '';
+export const CONTACT_EMAIL = 'amir@amirnissim.com';
 
 export function mailLink() {
   const body = `${T['wa.message']}\n\n\n\n${t('wa.versionLine', { v: APP_VERSION })}`;

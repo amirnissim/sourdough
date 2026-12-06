@@ -1,5 +1,6 @@
 # Versions
 
+- **5.6.1** – The מייל link in עזרה is live (amir@amirnissim.com), opening a mail with a subject and the version. The guide list in עזרה lost its small arrows.
 - **5.6.0** – עזרה: a share icon next to the title sends the app to a friend, through the same share sheet as a plan (or copies the link). "שאלה או תקלה?" is two small links, וואטסאפ and מייל; the mail link shows once an address is set in content.js. The install instructions moved to the foot of the page as a compact note: one line on why, one line for each phone.
 - **5.5.1** – Swipe-to-delete is gone from the lists in המאפייה, with the hint under them. Deleting stays in each row's ⋮ menu, with a second tap to confirm, and cancelling a bake in progress stays there too.
 - **5.5.0** – כל הצעדים is one timeline: a single line through the whole bake, filled up to what is on now and dashed through the waits. Stages stand on it as stations (✓ when done, highlighted with "צעד 1 מתוך 6 · עד 17:35" when on), steps are points with their time at the start of the line, and days mark where they begin ("שישי", "היום, שבת", "מחר, ראשון"). A step opens for its details; the one on now is open. Under "השלבים הבאים" the rows lost their arrows and house icons. Days within a week back also show by name only.
