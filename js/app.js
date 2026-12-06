@@ -577,7 +577,7 @@ function ringFor(ms, total) {
 function homeTimes(b, t) {
   const rows = t.blocks.filter((blk) => !blk.done).map((blk) => {
     const range = blk.end - blk.start > 30 * E.MIN ? `${dayTime(blk.start)}–${E.fmtTime(blk.end)}` : dayTime(blk.start);
-    return `<li><a class="row mini" href="#/plan?${b.q}&id=${b.id}&at=${blk.steps[0].id}">${ICON.house(T['common.house'])}<span class="body"><span class="title">${sessWhat(blk)}</span></span><span class="tm">${range}</span><span class="arrow" aria-hidden="true">←</span></a></li>`;
+    return `<li><a class="row mini" href="#/plan?${b.q}&id=${b.id}&at=${blk.steps[0].id}"><span class="body"><span class="title">${sessWhat(blk)}</span></span><span class="tm">${range}</span></a></li>`;
   }).join('');
   return `<ul class="card list hometimes">${rows}</ul>`;
 }
@@ -947,36 +947,33 @@ function moreOptions(res) {
 // ---------- plan: the whole list of steps, to read ----------
 const ratioLink = (r, cls = 'small') => `<a class="${cls}" href="${link('glossary')}">${tx('bake.ratioLink', { ratio: E.ratioLabel(r) })}</a>`;
 
-// state: { done, at (when it was marked), cur, left (time left in a wait now on) }
-function stepRow(s, bk = null, state = {}) {
-  const time = state.at != null ? E.fmtTime(state.at) : E.fmtTime(s.at);
+// One point on the line: a step (opens for its details), a wait, or the end.
+// state: { done, at (when it was marked), cur, left (time left in a wait now on), filled (line to the next point) }
+function tlStep(s, state = {}) {
   const now = state.cur ? `<span class="nowpill">${T['plan.now']}</span>` : '';
-  const sc = state.done ? ' done' : state.cur ? ' cur' : '';
+  const cls = `${state.done ? ' done' : ''}${state.cur ? ' cur' : ''}${state.filled ? ' filled' : ''}`;
   if (s.type === 'wait') {
-    const text = state.cur && state.left > 0 ? tx('plan.left', { d: inLabel(state.left) }) : C.WAIT_TEXT[s.id.replace(/\d+$/, '')] || '';
-    return `<div class="row wait${sc}" id="st-${s.id}"><div class="time">${durLabel(s.until - s.at)}</div>${ICON.hourglass(T['common.alone'])}<div class="body"><div>${s.title}${now}</div><div class="small">${text}</div></div></div>`;
+    const tail = state.cur && state.left > 0 ? tx('plan.left', { d: inLabel(state.left) }) : durLabel(s.until - s.at);
+    return `<li class="tl wait${cls}" id="st-${s.id}"><span class="node"><span class="dot"></span></span><div class="tb"><span>${s.title} · ${tail}</span>${now}</div></li>`;
   }
+  const time = E.fmtTime(state.at != null ? state.at : s.at);
   const t = C.STEP_TEXT[s.type] || {};
-  const cls = s.conflict ? 'conflict' : s.type === 'eat' ? 'eat' : '';
-  const icon = state.done ? `<span class="okb" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : s.presence ? ICON.house(T['common.house'], s.conflict ? 'var(--warn-fg)' : undefined) : '';
-  const conflictLine = s.conflict ? `<div class="detail">${tx('plan.fallsIn', { when: C.CONFLICT_KIND[s.conflict] })}</div>` : '';
-  const nudged = s.nudged ? `<div class="detail small">${tx('plan.nudged', { n: Math.abs(s.nudged) })}</div>` : '';
+  const conflictLine = s.conflict ? `<span class="warnline">${tx('plan.fallsIn', { when: C.CONFLICT_KIND[s.conflict] })}</span>` : '';
+  const nudged = s.nudged ? `<span class="sub">${tx('plan.nudged', { n: Math.abs(s.nudged) })}</span>` : '';
   const isBake = s.type === 'bake';
   const ph = isBake ? C.BAKE_PHOTO[st.method] : C.STEP_PHOTO[s.type];
   const g = C.STEP_GUIDE[s.type];
   const mixing = s.type === 'autolyse' ? `<div>${C.MIX[st.mx].text}</div>` : '';
   const methods = isBake ? `<div class="small muted">${tx('plan.bakingIn', { method: E.METHODS[st.method].label })}</div>` : '';
-  return `<details class="step${sc}" id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary><div class="row ${cls}">
-      <div class="time">${time}</div>
-      <div class="body"><div class="title">${s.title}${now}</div>${s.detail ? `<div class="detail">${s.detail}</div>` : ''}${conflictLine}${nudged}<span class="whyhint">${T['plan.whyHint']}</span></div>
-      ${icon}</div></summary>
+  const dot = state.done ? `<span class="dot" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : '<span class="dot"></span>';
+  return `<li class="tl step${cls}${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node">${dot}</span>
+    <details class="tb" id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary><span class="tm">${time}</span><span class="tt">${s.title}</span>${now}${conflictLine}${nudged}</summary>
     <div class="more">
-      ${methods}${mixing}${s.ratio ? ratioLink(s.ratio) : ''}
+      ${s.detail ? `<div>${s.detail}</div>` : ''}${methods}${mixing}${s.ratio ? ratioLink(s.ratio) : ''}
       ${ph ? photo(ph[0], ph[1]) : ''}
       ${t.start ? `<div><b>${T['cond.startWhen']}</b> ${t.start}</div>` : ''}${t.done ? `<div><b>${T['cond.doneWhen']}</b> ${t.done}</div>` : ''}${t.why ? `<div><b>${T['plan.why']}</b> ${t.why}</div>` : ''}
       ${g ? guideLink(g[0], g[1], g[2]) : ''}
-    </div>
-  </details>`;
+    </div></details></li>`;
 }
 
 function viewPlan() {
@@ -1003,27 +1000,43 @@ function viewPlan() {
     const blk = blockOf.get(x.id);
     return { cur, at, done: at != null || (!!blk && !!tb(blk) && tb(blk).done) };
   };
-  // Stages, each with its steps; waits and the end stand between them.
-  const parts = [];
-  let open = null;
+  // One line through the whole bake: days mark where they begin, stages stand as stations,
+  // steps and waits are points between them. The line is filled up to what is on now.
+  const dayLabel = (ms) => {
+    const f = E.fmtDay(ms);
+    return f === T['days.todayFull'] || f === T['days.tomorrowFull'] ? `${f}, ${E.DAY_NAMES[new Date(ms).getDay()]}` : f;
+  };
+  const items = [];
+  let day = null;
   for (const x of steps) {
+    const k = E.dayKey(x.at);
+    if (k !== day) { day = k; items.push({ kind: 'day', ms: x.at }); }
     const blk = blockOf.get(x.id);
     if (blk && blk.steps[0] === x) {
-      const last = blk.steps[blk.steps.length - 1];
-      const end = last.at + (last.dur || 0) * E.MIN;
-      const range = end - x.at > 30 * E.MIN ? `${dayTime(x.at)}–${E.fmtTime(end)}` : dayTime(x.at);
       const done = blk.steps.every((y) => stateOf(y).done);
-      open = { head: `<div class="stagehead${done ? ' done' : ''}" id="stage-${x.id}"><span>${done ? ICON.check() : ''}${T[`sess.${x.type}`] || x.title}</span><span class="small muted">${range}</span></div>`, rows: [] };
-      parts.push(open);
+      const here = !!t && t.state === 'home' && !!t.block && t.block.steps[0].id === x.id;
+      items.push({ kind: 'stage', x, blk, done, here });
     }
-    if (blk) open.rows.push(stepRow(x, bk, stateOf(x)));
-    else { open = null; parts.push({ loose: stepRow(x, bk, stateOf(x)) }); }
+    items.push({ kind: 'step', x, state: stateOf(x) });
   }
-  const timeline = parts.map((p) => (p.loose ? `<div class="card list loose">${p.loose}</div>` : `${p.head}<div class="card list">${p.rows.join('')}</div>`)).join('');
+  const reached = (it) => (it.kind === 'step' ? !!(it.state.done || it.state.cur) : it.kind === 'stage' ? it.done || it.here : false);
+  // A day mark counts as reached when what follows it was.
+  for (let i = items.length - 1; i >= 0; i -= 1) if (items[i].kind === 'day') items[i].reachedDay = !!items[i + 1] && reached(items[i + 1]);
+  const isReached = (it) => (it.kind === 'day' ? it.reachedDay : reached(it));
+  const timeline = `<ol class="timeline">${items.map((it, i) => {
+    const filled = !!items[i + 1] && isReached(items[i + 1]) ? ' filled' : '';
+    if (it.kind === 'day') return `<li class="tl day${filled}"><span class="node"></span><span class="lb">${dayLabel(it.ms)}</span></li>`;
+    if (it.kind === 'stage') {
+      const { x, blk, done, here } = it;
+      const meta = here ? ` <span class="meta">· ${tx('home.stepOf', { i: blk.steps.findIndex((y) => y.id === t.step.id) + 1, n: blk.steps.length })} · ${tx('cal.until', { time: E.fmtTime(t.block.end) })}</span>` : '';
+      return `<li class="tl stage${done ? ' done' : ''}${here ? ' here' : ''}${filled}" id="stage-${x.id}"><span class="node"><span class="dot">${done ? ICON.check() : ''}</span></span><div class="tb"><span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}</div></li>`;
+    }
+    return tlStep(it.x, { ...it.state, filled: !!filled });
+  }).join('')}</ol>`;
   return `${header({ title: bk ? bakeName(bk) : T['plan.title'], back: bk ? { href: bakeHref(bk), label: T['plan.backBake'] } : { href: '#/mine', label: T['bakery.title'] } })}
   <p class="summary">${summary}</p>
   ${late ? `<div class="note"><b>${T['plan.tooLateTitle']}</b><span>${tx('plan.tooLateText', { when: ovenPhrase(res.earliest.getTime()) })}</span><a class="btn" href="${link('when')}">${T['plan.pickTime']}</a></div>` : ''}
-  <div class="legend"><span>${ICON.house()} ${T['common.house']}</span><span>${ICON.hourglass()} ${T['common.alone']}</span></div>
+  <div class="legend"><span><i class="lgring" aria-hidden="true"></i> ${T['common.house']}</span><span><i class="lgdash" aria-hidden="true"></i> ${T['common.alone']}</span></div>
   ${timeline}
   ${bk || late ? '' : `<div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save">${T['plan.save']}</button></div></div>`}`;
 }
@@ -1230,7 +1243,7 @@ function render(prevRoute) {
   }
   // Keep number ranges like 6–8 in reading order inside right-to-left text.
   const fix = (x) => x.replace(/(\d[\d.,:]*)–(\d[\d.,:]*%?)/g, '⁦$1–$2⁩');
-  const keepOpen = route === 'plan' ? [...app.querySelectorAll('details.step[open]')].map((d) => d.id) : [];
+  const keepOpen = route === 'plan' ? [...app.querySelectorAll('details.tb[open]')].map((d) => d.id) : [];
   app.innerHTML = fix(html);
   if (route === 'plan' && prevRoute === route) keepOpen.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
   document.getElementById('tabbar').innerHTML = tabbar();

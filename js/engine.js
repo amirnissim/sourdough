@@ -405,8 +405,8 @@ export function fmtDay(ms, now = Date.now()) {
   const name = DAY_NAMES[d.getDay()];
   if (diff === 0) return tx('days.todayFull', { name, date });
   if (diff === 1) return tx('days.tomorrowFull', { name, date });
-  // Within the coming week the day's name is enough; a date only further out, or in the past.
-  if (diff > 1 && diff < 7) return name;
+  // Within a week either way the day's name is enough; a date only further out.
+  if (Math.abs(diff) < 7) return name;
   return `${name} ${date}`;
 }
 
