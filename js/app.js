@@ -581,6 +581,9 @@ function homeTimes(t) {
 }
 
 // The steps of the time at home that is on now, with what was done and when.
+// The steps of this time at home. With a single step the card above already is the whole list.
+const thisTime = (b, t) => (t.block.steps.length > 1 ? `<div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}` : '');
+
 function blockList(b, t) {
   return `<ul class="card list ticks">${t.block.steps.map((s) => {
     const m = b.marks[s.id];
@@ -634,7 +637,7 @@ function viewBake() {
         <div class="timerrow">${ringFor(left, total)}<div><div class="q">${tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) })}</div><p class="small muted">${[T[`rest.${s.type}`], since ? sub : ''].filter(Boolean).join(' ')}</p></div></div>
         <div class="spread">${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : '<span></span>'}<button type="button" class="linkbtn" data-act="doneNow" data-val="${b.id}">${T['home.doneEarlyShort']}</button></div>
       </section>
-      <div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}`;
+      ${thisTime(b, t)}`;
     } else if (s.type === 'divide' && !(b.ready && b.ready.divide)) {
       // The dough decides: is the rise over?
       const late = Math.round(-left / E.MIN);
@@ -657,7 +660,7 @@ function viewBake() {
           <p class="small muted">${pv.oven === b.summary.oven ? T['ready.absorbed'] : T['ready.moved']}</p>
           <button type="button" class="btn" data-act="delay" data-val="${s.id}:${pick.m}">${tx('ready.apply', { d: inLabel(pick.m * E.MIN) })}</button></div>` : ''}
       </section>
-      <div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}`;
+      ${thisTime(b, t)}`;
     } else {
       const cur = acts[curIdx];
       const late = Math.round(-left / E.MIN);
@@ -679,7 +682,7 @@ function viewBake() {
         <button type="button" class="donebar inline" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>
         ${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : ''}
       </section>
-      <div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}`;
+      ${thisTime(b, t)}`;
     }
   } else if (t.state === 'ready') {
     body = `<section class="card status">${chip(T['ready.chip'], '', ICON.check())}
