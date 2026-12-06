@@ -979,8 +979,10 @@ function viewPlan() {
   };
   // While resting inside the stage on now: a point on the line before the step rested toward.
   const resting = !!t && t.state === 'home' && !!t.step && t.stepAt > now && !B.opening(bk, t, t.step);
-  // Only the last step marked can be un-marked; once it is, the one before it can.
-  const lastMarked = t && (t.state === 'home' || t.state === 'away') ? [...steps].reverse().find((x) => bk.marks[x.id] != null) : null;
+  // Only the last step done can be un-marked, and only if it was marked – a step done because
+  // its stage's time passed has no mark to take back, so nothing before it offers one either.
+  const lastDone = t && (t.state === 'home' || t.state === 'away') ? [...steps].reverse().find((x) => x.type !== 'wait' && stateOf(x).done) : null;
+  const lastMarked = lastDone && bk.marks[lastDone.id] != null ? lastDone : null;
   const items = [];
   let day = null;
   for (const x of steps) {
