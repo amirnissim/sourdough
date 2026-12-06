@@ -1,5 +1,6 @@
 # Versions
 
+- **5.11.3** – No underlined links anywhere; links are marked by colour alone. In the instructions, "למה" is always shown, and read aloud with the rest. No more links from content to other places in the app: gone are the guide links in the instructions and in כל הצעדים ("איך מקפלים?" and the like), the glossary link by a feeding ratio, and "למה מתכון הוא אחוזים?" on the recipe pages.
 - **5.11.2** – כל הצעדים: a step whose time has come, and the stage on now, lead straight to the action card on the bake page instead of opening a preview.
 - **5.11.1** – Folds are named in words – קיפול ראשון, שני, שלישי – everywhere, saved bakes included (instead of Roman numerals). The stage bar shows only the hour for today, without "היום". The countdown ring fills clockwise.
 - **5.11.0** – כל הצעדים: every time sits in a tag of the same width, so the step names start on one line. The time of a step marked done is a filled tag – tapping it opens the phone's time picker to set when it was really done; the steps after it are timed again from there (kept between the marks around it, and never later than now). Folds are numbered in Roman numerals – קיפול I, II, III – everywhere, saved bakes included.

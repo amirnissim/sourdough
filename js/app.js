@@ -148,7 +148,6 @@ function loadState() {
 let st = loadState();
 let route = readRoute().route;
 let lastEarliest = null;
-let showWhy = false;
 let confirmCancel = false;
 let showMore = false;
 let confirmDelete = false;
@@ -262,9 +261,6 @@ function choice(key, val, label, sub = '', extra = '') {
   return `<button type="button" class="choice" data-act="set" data-key="${key}" data-val="${val}" aria-pressed="${on}" ${extra}>${label}${sub ? `<span class="sub">${sub}</span>` : ''}</button>`;
 }
 
-function guideLink(r, s, text, dark = false) {
-  return `<a class="guidelink${dark ? ' dark' : ''}" href="${link(r, s ? `&sec=${s}` : '')}">${ICON.book('currentColor', 18)}<span>${text}</span></a>`;
-}
 
 // "שאלה או תקלה?" with a way to write: WhatsApp, and mail when an address is set.
 function contactCard() {
@@ -715,7 +711,6 @@ function zoomSheet(b, t) {
   const parts = how.split(/(?<=\.)\s+/).filter(Boolean);
   const ph = s.type === 'bake' ? C.BAKE_PHOTO[(s.amt && s.amt.method) || 'pot'] : C.STEP_PHOTO[s.type];
   const why = (C.STEP_TEXT[s.type] || {}).why;
-  const g = C.STEP_GUIDE[s.type];
   return `<div class="scrim" data-act="zoomClose"></div><div class="sheet tall" role="dialog" aria-label="${s.title}">
     <div class="spread"><span class="small muted">${E.fmtTime(t.eff[s.id])} · ${bakeName(b)}</span><button type="button" class="iconbtn" data-act="zoomClose" aria-label="${T['common.close']}">${ICON.close()}</button></div>
     <h2 class="huge">${s.title}</h2>
@@ -723,7 +718,7 @@ function zoomSheet(b, t) {
     ${ph ? photo(ph[0], ph[1]) : ''}
     ${parts.length ? `<ol class="howto">${parts.map((p) => `<li>${p}</li>`).join('')}</ol>` : ''}
     ${key && T[`${key}.tip`] ? `<div class="tip">${T[`${key}.tip`]}</div>` : ''}
-    ${why ? `<button type="button" class="whylink" data-act="why" aria-expanded="${showWhy}"><span>${T['bake.whyLink']}</span>${ICON.chevron()}</button>${showWhy ? `<p class="small">${why}</p>${g ? guideLink(g[0], g[1], g[2]) : ''}` : ''}` : ''}
+    ${why ? `<div class="whyblock"><b>${T['plan.why']}</b> ${why}</div>` : ''}
     ${b.marks[s.id] == null ? `<button type="button" class="donebar inline" data-act="zoomDone" data-val="${s.id}">${ICON.checkBig()}<span>${T['home.done']}</span></button>` : ''}
   </div>`;
 }
@@ -798,7 +793,6 @@ function viewNewBake() {
   <section class="card"><div class="q" id="ageq">${T['wizard.ageQ']}</div><div class="choices three-col" role="group" aria-labelledby="ageq">${Object.entries(E.STARTER_AGE).map(([k, v]) => choice('age', k, v.label)).join('')}</div></section>
   <div class="q">${T['new.step1']}</div>
   ${recipeTable()}
-  ${guideLink('percent', '', T['recipe.linkPercent'])}
   <div class="actionbar"><div class="inner one"><a class="btn" href="${link('when')}">${T['new.approve']}</a></div></div>`;
 }
 
@@ -920,7 +914,6 @@ function moreOptions(res) {
 }
 
 // ---------- plan: the whole list of steps, to read ----------
-const ratioLink = (r, cls = 'small') => `<a class="${cls}" href="${link('glossary')}">${tx('bake.ratioLink', { ratio: E.ratioLabel(r) })}</a>`;
 
 // One point on the line: a step (opens for its details), a wait, or the end.
 // state: { done, at (when it was marked), cur, left (time left in a wait now on), filled (line to the next point) }
@@ -937,7 +930,6 @@ function tlStep(s, state = {}) {
   const nudged = s.nudged ? `<span class="sub">${tx('plan.nudged', { n: Math.abs(s.nudged) })}</span>` : '';
   const isBake = s.type === 'bake';
   const ph = isBake ? C.BAKE_PHOTO[st.method] : C.STEP_PHOTO[s.type];
-  const g = C.STEP_GUIDE[s.type];
   const mixing = s.type === 'autolyse' ? `<div>${C.MIX[st.mx].text}</div>` : '';
   const methods = isBake ? `<div class="small muted">${tx('plan.bakingIn', { method: E.METHODS[st.method].label })}</div>` : '';
   const dot = state.done ? `<span class="dot" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : '<span class="dot"></span>';
@@ -948,10 +940,9 @@ function tlStep(s, state = {}) {
   return `<li class="tl step${cls}${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node">${dot}</span><div class="tb">
     <details id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary>${state.edit ? `<button type="button" class="tm edit" data-act="editMark" data-val="${s.id}" aria-label="${tx('plan.editTime', { title: s.title, time })}">${time}</button>` : `<span class="tm">${time}</span>`}<span class="tt">${s.title}</span>${undo}${now}${conflictLine}${nudged}</summary>
     <div class="more">
-      ${s.detail ? `<div>${s.detail}</div>` : ''}${methods}${mixing}${s.ratio ? ratioLink(s.ratio) : ''}
+      ${s.detail ? `<div>${s.detail}</div>` : ''}${methods}${mixing}
       ${ph ? photo(ph[0], ph[1]) : ''}
       ${t.start ? `<div><b>${T['cond.startWhen']}</b> ${t.start}</div>` : ''}${t.done ? `<div><b>${T['cond.doneWhen']}</b> ${t.done}</div>` : ''}${t.why ? `<div><b>${T['plan.why']}</b> ${t.why}</div>` : ''}
-      ${g ? guideLink(g[0], g[1], g[2]) : ''}
     </div></details>${now2}</div></li>`;
 }
 
@@ -1094,8 +1085,7 @@ function viewRecipe() {
     <div class="feed"><div><b>${ff.starter}</b><span>${T['recipe.feedStarter']}</span></div><div><b>${ff.flour}</b><span>${T['recipe.feedFlour']}</span></div><div><b>${ff.water}</b><span>${T['recipe.feedWater']}</span></div></div>
     <p class="small">${tx('recipe.feedSplit', { starter: ff.starter, flour: ff.flour, water: ff.water, total: ff.total, levain: r.levain, reserve: E.RESERVE })}</p>
     <p class="small muted">${C.ratioExplain(ratio)}</p>
-  </section>
-  ${guideLink('percent', '', T['recipe.linkPercent'])}`;
+  </section>`;
 }
 
 // ---------- guides ----------
@@ -1529,7 +1519,7 @@ app.addEventListener('click', async (e) => {
     // Read out what the instructions sheet shows, once.
     case 'readNow': {
       const sh = app.querySelector('.sheet.tall');
-      if (sh) speakText([...sh.querySelectorAll('h2, .howto li, .tip')].map((x) => x.textContent.trim()).filter(Boolean).map((x) => (/[.!?:]$/.test(x) ? x : `${x}.`)).join(' '));
+      if (sh) speakText([...sh.querySelectorAll('h2, .howto li, .tip, .whyblock')].map((x) => x.textContent.trim()).filter(Boolean).map((x) => (/[.!?:]$/.test(x) ? x : `${x}.`)).join(' '));
       break;
     }
     case 'more': showMore = !showMore; render(); break;
@@ -1548,7 +1538,7 @@ app.addEventListener('click', async (e) => {
       confirmDelete = false; menuOpen = false;
       S.deleteEntry(val).then(() => { toast(T['toast.deleted']); render(); });
       break;
-    case 'zoom': zoomId = val; showWhy = false; render(); break;
+    case 'zoom': zoomId = val; render(); break;
     case 'zoomClose': zoomId = null; render(); break;
     case 'zoomDone': {
       const b = bakeOfRoute();
@@ -1645,7 +1635,6 @@ app.addEventListener('click', async (e) => {
     case 'earliest':
       if (lastEarliest) update({ day: isoDay(lastEarliest), time: `${pad(lastEarliest.getHours())}:${pad(lastEarliest.getMinutes())}` });
       break;
-    case 'why': showWhy = !showWhy; render(); break;
     case 'finishBake': {
       const b = bk();
       if (!b) break;
@@ -1744,7 +1733,7 @@ window.addEventListener('hashchange', () => {
   const key = location.hash.split('?')[0] + (r.step ? `:${r.step}` : '');
   if (navStack.length > 1 && navStack[navStack.length - 2] === key) navStack.pop(); else navStack.push(key);
   if (r.route !== 'bake') stopSpeaking();
-  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; showWhy = false; }
+  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; }
   lastId = routeId();
   route = r.route;
   sec = r.sec;

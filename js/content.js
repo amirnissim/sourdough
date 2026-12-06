@@ -118,17 +118,6 @@ export const INSTALL_ANDROID = T['install.android'];
 export const GUIDES = ['principles', 'how', 'glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'percent']
   .map((r) => ({ route: r, title: T[`guide.${r}`], sub: T[`guide.${r}.sub`] }));
 
-// Which guide to suggest next to each step: [route, section, link text]
-export const STEP_GUIDE = {
-  wake: ['care', '', T['guideLink.wake']],
-  final: ['care', '', T['guideLink.final']],
-  fold: ['technique', 'fold', T['guideLink.fold']],
-  check: ['technique', 'ready', T['guideLink.ready']],
-  divide: ['technique', 'ready', T['guideLink.ready']],
-  shape: ['technique', 'shape', T['guideLink.shape']],
-  preheat: ['technique', 'bake', T['guideLink.bake']],
-  bake: ['technique', 'bake', T['guideLink.bake']],
-};
 
 const TECH_PHOTO = { fold: 'fold', ready: 'divide', shape: 'shape', bake: 'bake-pot', oven: 'eq-thermo' };
 export const TECHNIQUE = Object.entries(TECH_PHOTO).map(([id, photo]) => ({
