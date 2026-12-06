@@ -115,7 +115,7 @@ export const INSTALL_IOS = T['install.ios'];
 export const INSTALL_ANDROID = T['install.android'];
 
 // ---------- Guides (the "עזרה" tab) ----------
-export const GUIDES = ['glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent']
+export const GUIDES = ['principles', 'how', 'glossary', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'percent']
   .map((r) => ({ route: r, title: T[`guide.${r}`], sub: T[`guide.${r}.sub`] }));
 
 // Which guide to suggest next to each step: [route, section, link text]
@@ -141,7 +141,7 @@ export const HOW_GUIDE = [1, 2, 3, 4, 5, 6].map((i) => [T[`how.${i}.title`], T[`
 
 // ---------- Welcome page ----------
 export const WELCOME_HOW = [1, 2, 3].map((i) => T[`welcome.how.${i}`]);
-export const PRINCIPLES = [1, 2, 3, 4].map((i) => T[`principle.${i}`]);
+export const PRINCIPLES = [1, 2, 3, 4].map((i) => [T[`principle.${i}`], T[`principle.${i}.text`]]);
 
 // ---------- Mixing: by hand or with a mixer ----------
 export const MIX = {

@@ -14,13 +14,6 @@ const WELCOME_KEY = 'sourdough:welcomed';
 // ---------- icons (inline SVG, stroke only) ----------
 const svg = (paths, size, label, color = 'currentColor') =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${paths}</svg>`;
-// The four principles: basic tools, discarding is fine, patience, every bread teaches.
-const PRINCIPLE_ICON = [
-  '<path d="M7 3v8"/><path d="M4.5 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M7 11v10"/><path d="M17 21V3c-2.2 1.5-3 4-3 7v3h3"/>',
-  '<path d="M20 12a8 8 0 0 1-13.7 5.7"/><path d="M4 12a8 8 0 0 1 13.7-5.7"/><path d="M18 2.5v4h-4"/><path d="M6 21.5v-4h4"/>',
-  '<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3c0 5 10 6 10 9s-10 4-10 9"/><path d="M17 3c0 5-10 6-10 9s10 4 10 9"/>',
-  '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
-];
 const ICON = {
   house: (label, color) => svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', 18, label, color || 'var(--accent)'),
   hourglass: (label) => svg('<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3c0 5 10 6 10 9s-10 4-10 9"/><path d="M17 3c0 5-10 6-10 9s10 4 10 9"/>', 16, label, 'var(--muted)'),
@@ -120,7 +113,7 @@ function q(s = st) {
 }
 
 const ALIAS = { kitchen: 'bake', new: 'starter', home: '', wizard: 'newbake' };
-const ROUTES = ['welcome', 'mine', 'past', 'newbake', 'when', 'glossary', 'plan', 'bake', 'recipe', 'guides', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent'];
+const ROUTES = ['welcome', 'mine', 'past', 'newbake', 'when', 'principles', 'glossary', 'plan', 'bake', 'recipe', 'guides', 'equipment', 'starter', 'care', 'technique', 'water', 'seasons', 'how', 'percent'];
 
 function readRoute() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -1093,6 +1086,12 @@ function viewGuides() {
   <p class="version">${tx('app.version', { v: APP_VERSION })}</p>`;
 }
 
+function viewPrinciples() {
+  return `${guideHeader('principles')}
+  <p class="muted">${T['principles.intro']}</p>
+  <div class="card list">${C.PRINCIPLES.map(([w, d]) => `<div class="row"><div class="body"><div class="title">${w}</div><div class="detail">${d}</div></div></div>`).join('')}</div>`;
+}
+
 function viewGlossary() {
   return `${guideHeader('glossary')}
   <p class="muted">${T['glossary.intro']}</p>
@@ -1166,8 +1165,15 @@ function viewSeasons() {
   ${ratioTable()}`;
 }
 
-// The next convenient bake, drawn small: one column a day, nights shaded with a moon, each stage at home by name.
-// It is the same plan "מתחילים" opens.
+// The next convenient bake, drawn as an illustration: one column a day, each stage at home by name.
+// Nights are drawn short (the day is what matters), and stages never overlap. It is the plan "מתחילים" opens.
+const WCAL_NIGHT = 6; // % of a column for 00–07, and again for 23–24 is a third of that
+function wcalY(ms, ds) {
+  const h = (ms - ds) / E.HOUR;
+  if (h <= 7) return (Math.max(0, h) / 7) * WCAL_NIGHT;
+  if (h >= 23) return 100 - WCAL_NIGHT / 3 + ((Math.min(24, h) - 23) * WCAL_NIGHT) / 3;
+  return WCAL_NIGHT + ((h - 7) / 16) * (100 - WCAL_NIGHT - WCAL_NIGHT / 3);
+}
 function welcomeCal() {
   const base = { ...st, ...lastRecipe() };
   const s = { ...base, ...suggested(base), fr: null, r: null, age: ageFor(starterDays()) || st.age };
@@ -1178,33 +1184,47 @@ function welcomeCal() {
   const last = blocks[blocks.length - 1];
   const days = [];
   for (const d = new Date(day0); d.getTime() <= last.steps[0].at && days.length < 4; d.setDate(d.getDate() + 1)) days.push(d.getTime());
-  const pct = (ms, ds) => Math.max(0, Math.min(100, ((ms - ds) / (24 * E.HOUR)) * 100));
-  const moon = '<span aria-hidden="true">☾</span>';
+  const MINH = 7; const GAP = 1.5; // in % of the column; settled in pixels after drawing (settleWcal)
   const cols = days.map((ds) => {
-    const next = ds + 24 * E.HOUR;
-    let inner = `<span class="wn" style="top:0;height:${pct(ds + 7 * E.HOUR, ds)}%">${moon}</span><span class="wn" style="bottom:0;height:${100 - pct(ds + 23 * E.HOUR, ds)}%">${moon}</span>`;
+    const next = new Date(ds); next.setDate(next.getDate() + 1);
+    let inner = `<span class="wn" style="top:0;height:${WCAL_NIGHT}%"></span><span class="wn" style="bottom:0;height:${WCAL_NIGHT / 3}%"></span>`;
+    let floor = 0;
     for (const blk of blocks) {
       const a = blk.steps[0].at;
-      if (a < ds || a >= next) continue;
+      if (a < ds || a >= next.getTime()) continue;
       const z = blk.steps[blk.steps.length - 1];
       const end = Math.max(z.at + (z.dur || 0) * E.MIN, a);
+      let top = Math.max(wcalY(a, ds), floor);
+      let h = Math.max(wcalY(end, ds) - wcalY(a, ds), MINH);
+      if (top + h > 100) { top = Math.max(floor, 100 - h); }
+      floor = top + h + GAP;
       const oven = blk.steps.some((x) => x.type === 'bake');
-      inner += `<span class="wb${oven ? ' oven' : ''}" style="top:${pct(a, ds)}%;height:${pct(end, ds) - pct(a, ds)}%">${T[`sess.${blk.steps[0].type}`]}</span>`;
+      inner += `<span class="wb${oven ? ' oven' : ''}" style="top:${top.toFixed(1)}%;height:${h.toFixed(1)}%">${T[`sess.${blk.steps[0].type}`]}</span>`;
     }
-    const f = E.fmtDay(ds);
-    return `<div class="wcol"><span class="wh">${f}</span><div class="wtrack">${inner}</div></div>`;
+    return `<div class="wcol"><span class="wh">${E.fmtDay(ds)}</span><div class="wtrack">${inner}</div></div>`;
   }).join('');
   return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${cols}</div>`;
+}
+
+// Once drawn: a stage is never shorter than its name, and never runs into the one below it or off the column.
+function settleWcal() {
+  app.querySelectorAll('.wtrack').forEach((tr) => {
+    const H = tr.clientHeight; let floor = 0;
+    const bs = [...tr.querySelectorAll('.wb')];
+    bs.forEach((b) => {
+      let top = Math.max(b.offsetTop, floor); const h = Math.max(b.offsetHeight, 20);
+      if (top + h > H) top = Math.max(floor, H - h);
+      b.style.top = `${top}px`; b.style.height = `${h}px`;
+      floor = top + h + 3;
+    });
+  });
 }
 
 function viewWelcome() {
   return `<div class="wpage">
   ${header({ title: T['welcome.title'], badge: true })}
-  <div class="wsp"></div>
-  <div class="whow">
-    <ol class="wsteps">${C.WELCOME_HOW.map((x, i) => `<li><b aria-hidden="true">${i + 1}</b><span>${x}</span></li>`).join('')}</ol>
-    ${welcomeCal()}
-  </div>
+  <ol class="wsteps">${C.WELCOME_HOW.map((x, i) => `<li><b aria-hidden="true">${i + 1}</b><span>${x}</span></li>`).join('')}</ol>
+  ${welcomeCal()}
   <div class="wsp"></div>
   <button type="button" class="btn" data-act="newBake">${T['welcome.hasStarter']}</button>
   <a class="wlink" href="${link('starter')}">${T['welcome.noStarter']}</a>
@@ -1213,8 +1233,6 @@ function viewWelcome() {
 
 function viewHow() {
   return `${guideHeader('how')}
-  <h2>${T['welcome.principlesTitle']}</h2>
-  <ul class="principles">${C.PRINCIPLES.map((p, i) => `<li><span class="picon">${svg(PRINCIPLE_ICON[i], 22)}</span><span>${p}</span></li>`).join('')}</ul>
   ${C.HOW_GUIDE.map(([h, p]) => `<section class="card"><div class="q">${h}</div><p>${p}</p></section>`).join('')}
   <div class="legend"><span>${ICON.house()} ${T['common.house']}</span><span>${ICON.hourglass()} ${T['common.alone']}</span></div>`;
 }
@@ -1267,6 +1285,7 @@ function render(prevRoute) {
     case 'guides': html = viewGuides(); break;
     case 'equipment': html = viewEquipment(); break;
     case 'glossary': html = viewGlossary(); break;
+    case 'principles': html = viewPrinciples(); break;
     case 'starter': html = viewStarter(); break;
     case 'technique': html = viewTechnique(); break;
     case 'water': html = viewWater(); break;
@@ -1280,6 +1299,7 @@ function render(prevRoute) {
   const fix = (x) => x.replace(/(\d[\d.,:]*)–(\d[\d.,:]*%?)/g, '⁦$1–$2⁩');
   const keepOpen = route === 'plan' ? [...app.querySelectorAll('details.tb[open]')].map((d) => d.id) : [];
   app.innerHTML = fix(html);
+  if (route === 'welcome') settleWcal();
   if (route === 'plan' && prevRoute === route) keepOpen.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
   document.getElementById('tabbar').innerHTML = tabbar();
   let lb = document.getElementById('livebar');
@@ -1731,3 +1751,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 history.replaceState(null, '', `#/${route}?${q()}${extraQ()}`);
 render();
+
+// The welcome calendar is settled in pixels: draw it again when the screen changes size.
+let wcalResize;
+window.addEventListener('resize', () => { clearTimeout(wcalResize); wcalResize = setTimeout(() => { if (route === 'welcome') render(); }, 150); });
