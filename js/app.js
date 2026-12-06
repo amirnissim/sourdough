@@ -510,12 +510,14 @@ function viewPast() {
 }
 
 // ---------- the bake page ----------
-function sessionsBar(t, active = false) {
+// Every stage leads to itself in "כל הצעדים", as the rows under "השלבים הבאים" do.
+function sessionsBar(t, active = false, b = null) {
   const n = t.blocks.length;
   const items = t.blocks.map((blk) => {
     const cls = blk.done ? 'done' : blk.current ? (active ? 'cur on' : 'cur') : (t.next === blk ? 'cur' : '');
     const icon = blk.done ? ICON.check() : (blk.current || t.next === blk) ? ICON.house('', 'currentColor') : '';
-    return `<li class="${cls}"${blk.current ? ' aria-current="step"' : ''}><span class="dot">${icon}</span><span class="nm">${sessName(blk)}</span><span class="tm">${dayTime(blk.start)}</span></li>`;
+    const inner = `<span class="dot">${icon}</span><span class="nm">${sessName(blk)}</span><span class="tm">${dayTime(blk.start)}</span>`;
+    return `<li class="${cls}"${blk.current ? ' aria-current="step"' : ''}>${b ? `<a href="#/plan?${b.q}&id=${b.id}&at=${blk.steps[0].id}">${inner}</a>` : inner}</li>`;
   }).join('');
   const pct = n > 1 ? (t.doneBlocks / (n - 1)) * 100 : 0;
   return `<div class="stages sess"><div class="track" aria-hidden="true"><div style="width:${Math.min(100, pct)}%"></div></div><ol aria-label="${T['a11y.homeTimesList']}">${items}</ol></div>`;
@@ -616,7 +618,7 @@ function viewBake() {
     const speak = 'speechSynthesis' in window ? `<button type="button" class="ghostpill" data-act="speak" aria-pressed="${!!load(SPEAK_KEY)}">${ICON.speaker()} ${T[load(SPEAK_KEY) ? 'speak.on' : 'speak.off']}</button>` : '';
     // A finished time at home, opened again to look at it, isn't late and has no end.
     const look = B.reviewing(b, t.block, now);
-    const top = `<div class="spread">${chip(look ? T['home.chipLook'] : tx('home.chip', { time: E.fmtTime(t.block.end) }), 'strong')}${speak}</div>${sessionsBar(t, true)}`;
+    const top = `<div class="spread">${chip(look ? T['home.chipLook'] : tx('home.chip', { time: E.fmtTime(t.block.end) }), 'strong')}${speak}</div>${sessionsBar(t, true, b)}`;
     // The first step of a time at home is shown as "now" as soon as the time at home opens.
     const opening = B.opening(b, t, s, now);
     if (left > E.MIN && !opening) {
@@ -679,7 +681,7 @@ function viewBake() {
   } else if (t.state === 'ready') {
     body = `<section class="card status">${chip(T['ready.chip'], '', ICON.check())}
       <div><div class="big">${T['ready.title']}</div><p class="muted">${t.eatAt > now ? tx('ready.sliceAt', { time: whenShort(t.eatAt) }) : T['ready.slice']}</p></div>
-      ${sessionsBar(t)}
+      ${sessionsBar(t, false, b)}
       <button type="button" class="btn" data-act="finishBake" data-val="${b.id}">${T['ready.finish']}</button></section>`;
   } else {
     // Planned, or between times at home.
@@ -698,7 +700,7 @@ function viewBake() {
       <div><div class="big">${tx('away.free', { when: whenShort(nb.start) })}</div>
       ${(() => { const sub = planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''; return sub ? `<p class="muted">${sub}</p>` : ''; })()}</div>
       ${meter}
-      ${sessionsBar(t)}
+      ${sessionsBar(t, false, b)}
       ${planned ? `<p class="small muted">${T['planned.edit']} <button type="button" class="linkbtn" data-act="edit" data-val="${b.id}">${T['planned.change']}</button></p>` : ''}
     </section>
     ${shape ? `<section class="card"><p class="q">${T['confirm.shape']}</p><div class="row2"><button type="button" class="btn" data-act="confirmShape" data-val="yes">${T['confirm.yes']}</button><button type="button" class="btn outline" data-act="confirmShape" data-val="no">${T['confirm.no']}</button></div><p class="small muted">${T['confirm.shapeNote']}</p></section>` : ''}
@@ -1020,7 +1022,9 @@ function viewPlan() {
     if (it.kind === 'stage') {
       const { x, blk, done, here } = it;
       const meta = here ? ` <span class="meta">· ${tx('home.stepOf', { i: blk.steps.findIndex((y) => y.id === t.step.id) + 1, n: blk.steps.length })} · ${tx('cal.until', { time: E.fmtTime(t.block.end) })}</span>` : '';
-      return `<li class="tl stage${done ? ' done' : ''}${here ? ' here' : ''}${filled}" id="stage-${x.id}"><span class="node"><span class="dot">${done ? ICON.check() : ''}</span></span><div class="tb"><span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}</div></li>`;
+      const early = !!t && t.state === 'away' && !!t.next && t.next.steps[0].id === x.id
+        ? `<button type="button" class="startnow" data-act="startEarly" data-val="${bk.id}">${T['plan.startNow']}</button>` : '';
+      return `<li class="tl stage${done ? ' done' : ''}${here ? ' here' : ''}${filled}" id="stage-${x.id}"><span class="node"><span class="dot">${done ? ICON.check() : ''}</span></span><div class="tb"><span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}${early}</div></li>`;
     }
     return tlStep(it.x, { ...it.state, filled: !!filled });
   }).join('')}</ol>`;
@@ -1527,7 +1531,7 @@ app.addEventListener('click', async (e) => {
     case 'startEarly': {
       const b = B.getBake(val); const t = b && B.track(b);
       if (t && t.next) { b.early = t.next.steps[0].id; B.putBake(b); }
-      render(); window.scrollTo(0, 0);
+      location.hash = bakeHref(b);
       break;
     }
     case 'menu': menuOpen = menuOpen ? false : (val || routeId()); confirmCancel = false; confirmDelete = false; render(); break;

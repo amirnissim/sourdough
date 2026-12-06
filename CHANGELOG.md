@@ -1,5 +1,6 @@
 # Versions
 
+- **5.8.0** – One rule for stages: tapping a stage anywhere – a circle in the stage bar or a row under "השלבים הבאים" – opens כל הצעדים at that stage. Starting a stage early lives in one place only: while the bread waits, the next stage on the timeline carries a quiet "להתחיל עכשיו"; it opens the stage at once and returns to the bake page, where its steps are marked.
 - **5.7.7** – The "להתחיל עכשיו את …" link is gone from the waiting card: it added weight for something rarely needed. Starting a stage early stays possible underneath, for a quieter way in.
 - **5.7.6** – Starting a stage early: while the bread waits, the bake page offers "להתחיל עכשיו את …" for the next stage. It opens at once, its first step counts as now, and the steps after it are timed from what you mark – the rest of the stage moves earlier with you.
 - **5.7.5** – The welcome calendar is back to the soft-column look you picked: the hours 06, 12, 18 on its right, each column from 05:00 to midnight, the oven in its warm orange. Still היום, מחר, מחרתיים, and still the beta tag by the title.
