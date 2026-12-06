@@ -618,7 +618,7 @@ function viewBake() {
     const look = B.reviewing(b, t.block, now);
     const top = `<div class="spread">${chip(look ? T['home.chipLook'] : tx('home.chip', { time: E.fmtTime(t.block.end) }), 'strong')}${speak}</div>${sessionsBar(t, true)}`;
     // The first step of a time at home is shown as "now" as soon as the time at home opens.
-    const opening = t.block.steps[0] === s && left <= 15 * E.MIN;
+    const opening = B.opening(b, t, s, now);
     if (left > E.MIN && !opening) {
       // Resting until the next step: count down from the step actually done before it.
       const i = t.block.steps.indexOf(s);
@@ -696,7 +696,8 @@ function viewBake() {
     body = `<section class="card status">
       ${planned ? chip(T['planned.chip'], '', ICON.calendar()) : justDone ? '' : chip(T['away.chip'], '', ICON.hourglass('', 'currentColor'))}
       <div><div class="big">${tx('away.free', { when: whenShort(nb.start) })}</div>
-      ${(() => { const sub = planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''; return sub ? `<p class="muted">${sub}</p>` : ''; })()}</div>
+      ${(() => { const sub = planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''; return sub ? `<p class="muted">${sub}</p>` : ''; })()}
+      ${!planned && nb ? `<button type="button" class="linkbtn small" data-act="startEarly" data-val="${b.id}">${tx('away.startEarly', { title: sessWhatShort(nb) })}</button>` : ''}</div>
       ${meter}
       ${sessionsBar(t)}
       ${planned ? `<p class="small muted">${T['planned.edit']} <button type="button" class="linkbtn" data-act="edit" data-val="${b.id}">${T['planned.change']}</button></p>` : ''}
@@ -759,7 +760,7 @@ function liveBar() {
   let from = now; let to = now;
   if (t.state === 'home' && t.step) {
     const left = t.stepAt - now;
-    const opening = t.block.steps[0] === t.step && left <= 15 * E.MIN;
+    const opening = B.opening(b, t, t.step, now);
     if (left > E.MIN && !opening) {
       text = tx('live.in', { title: t.step.title, d: inLabel(left) }); icon = ICON.clock();
       const i = t.block.steps.indexOf(t.step);
@@ -1337,7 +1338,7 @@ function currentStepText(b) {
   const t = B.track(b);
   const s = t.step;
   if (!s) return '';
-  if (t.stepAt - Date.now() > E.MIN && !(t.block.steps[0] === s && t.stepAt - Date.now() <= 15 * E.MIN)) return tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) });
+  if (t.stepAt - Date.now() > E.MIN && !B.opening(b, t, s)) return tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) });
   const acts = stepActions(s, b);
   const i = Math.min((b.ticks && b.ticks[s.id]) || 0, acts.length - 1);
   return i === 0 ? `${s.title}. ${acts[0].text}` : acts[i].text;
@@ -1425,7 +1426,7 @@ function doneNow(b) {
   if (!s) return;
   const acts = stepActions(s, b);
   b.ticks = b.ticks || {}; b.tickAt = b.tickAt || {};
-  const opening = t.block.steps[0] === s && t.stepAt - Date.now() <= 15 * E.MIN;
+  const opening = B.opening(b, t, s);
   if (t.stepAt - Date.now() > E.MIN && !opening) { B.mark(b, s.id); delete b.ticks[s.id]; B.putBake(b); return; }
   const i = b.ticks[s.id] || 0;
   const cur = acts[i];
@@ -1523,6 +1524,13 @@ app.addEventListener('click', async (e) => {
       render();
       break;
     case 'more': showMore = !showMore; render(); break;
+    // Starting the next stage before its time (out of the house later, say): it opens now, and its steps count from what you mark.
+    case 'startEarly': {
+      const b = B.getBake(val); const t = b && B.track(b);
+      if (t && t.next) { b.early = t.next.steps[0].id; B.putBake(b); }
+      render(); window.scrollTo(0, 0);
+      break;
+    }
     case 'menu': menuOpen = menuOpen ? false : (val || routeId()); confirmCancel = false; confirmDelete = false; render(); break;
     case 'menuClose': menuOpen = false; confirmCancel = false; confirmDelete = false; render(); break;
     case 'menuDelHist':

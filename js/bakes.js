@@ -72,7 +72,8 @@ export function track(b, now = Date.now()) {
     // A step un-marked after its time at home ended opens that time again, for an hour.
     const reopened = b.reopen && b.reopen.id === blk.steps[0].id && now < b.reopen.at + GRACE;
     blk.done = blk.allMarked || (now > blk.end + GRACE && !reopened);
-    blk.current = !blk.done && now >= blk.start - EARLY;
+    // A stage opens a little before its time, or at once when the baker chose to start it early.
+    blk.current = !blk.done && (now >= blk.start - EARLY || (!!b.early && b.early === blk.steps[0].id));
     if (blk.current && current === -1) current = i;
   });
   const nextIdx = blocks.findIndex((blk) => !blk.done && !blk.current);
@@ -80,7 +81,7 @@ export function track(b, now = Date.now()) {
   const lastBlock = blocks[blocks.length - 1];
   let state;
   if (current !== -1) state = 'home';
-  else if (!anyMark && blocks.length && now < blocks[0].start - EARLY) state = 'planned';
+  else if (!anyMark && !b.early && blocks.length && now < blocks[0].start - EARLY) state = 'planned';
   else if (nextIdx !== -1) state = 'away';
   else state = 'ready';
   const blk = current !== -1 ? blocks[current] : null;
@@ -165,3 +166,6 @@ export function mark(b, stepId, at) {
   b.marks[stepId] = at != null ? at : kept != null ? kept : Date.now();
   return b;
 }
+
+// The first step of a stage counts as "now" from a quarter of an hour before it, or as soon as the stage was started early.
+export const opening = (b, t, s, now = Date.now()) => !!t.block && t.block.steps[0] === s && (t.stepAt - now <= 15 * MIN || b.early === s.id);

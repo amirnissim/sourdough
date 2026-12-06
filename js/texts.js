@@ -444,6 +444,7 @@ export const SECTIONS = [
     ['away.fridgeTitle', 'מה הלחם עושה, בזמן המקרר', 'הבצק במקרר'],
     ['away.fridgeHours', 'דף האפייה', '{done} מתוך {total}'],
     ['away.whatDone', 'דף האפייה', 'בוצע'],
+    ['away.startEarly', 'דף האפייה בהמתנה: קישור להקדמת השלב הבא', 'להתחיל עכשיו את {title}'],
     ['away.undo', 'קורא מסך: כפתור ביטול הסימון', 'ביטול הסימון: {title}'],
     ['away.homeTimes', 'דף האפייה', 'השלבים הבאים ({n})'],
     ['away.allSteps', 'דף האפייה', 'כל הצעדים'],

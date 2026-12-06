@@ -90,3 +90,21 @@ test('un-marking a done step brings its time at home back, even after the time i
   // The reopened time closes again an hour later if the step is left alone.
   assert.notEqual(B.track(b, later + 61 * E.MIN).state, 'home');
 });
+
+test('a stage started early opens now, and its first step counts as now', () => {
+  const b = makeBake();
+  const blocks = E.homeBlocks(b.steps);
+  for (const x of blocks[0].steps) B.mark(b, x.id, x.at);
+  for (const x of blocks[1].steps) B.mark(b, x.id, x.at);
+  const now = blocks[2].steps[0].at - 3 * E.HOUR;
+  assert.equal(B.track(b, now).state, 'away');
+  b.early = blocks[2].steps[0].id;
+  const t = B.track(b, now);
+  assert.equal(t.state, 'home');
+  assert.equal(t.step.id, blocks[2].steps[0].id);
+  assert.ok(B.opening(b, t, t.step, now));
+  // Marked now, the next step counts from that mark, not from the plan.
+  B.mark(b, t.step.id, now);
+  const t2 = B.track(b, now);
+  assert.ok(t2.stepAt < blocks[2].steps[1].at);
+});
