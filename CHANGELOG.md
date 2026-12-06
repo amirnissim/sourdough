@@ -1,5 +1,6 @@
 # Versions
 
+- **5.3.6** – Two terms, one for each level: a שלב is each time you need to be home (מחמצת, האכלה, בצק, עיצוב, תנור), a צעד is a single step inside it. "השלב הבא", "השלבים הבאים", "השלב הסתיים", "5 שלבים בבית"; "צעד 2 מתוך 6" and "כל הצעדים" stay. The style guide records both.
 - **5.3.5** – One term across the site: each time you need to be home is a צעד. "הפעם הבאה בבית" is now "הצעד הבא"; the list of times at home is "הצעדים הבאים" and shows only what is still ahead; "מה בוצע" is "בוצע", without the hint line under it. The next-bread card, calendar note, reminder note and guides follow. The style guide records צעד as the term.
 - **5.3.4** – The "הפעם הזו בבית" list is gone from the bake page. In its place, one line at the foot of the card: "צעד 2 מתוך 6 · הקודם בוצע ב־13:30 · ביטול", with ביטול taking back the last סיימתי. The resting card no longer repeats when the previous step was done.
 - **5.3.3** – A time at home with a single step (the wake-up and final feeds) no longer repeats that step under "הפעם הזו בבית"; the list shows only when the time at home has more than one step.
