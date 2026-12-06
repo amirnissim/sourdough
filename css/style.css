@@ -676,3 +676,4 @@ body.has-live .wpage { min-height: calc(100svh - 168px - env(safe-area-inset-bot
 .tl .tm.edit { background: #E9E1D9; color: var(--accent-text); font-weight: 500; cursor: pointer; font-family: inherit; }
 .tl.step.done .tm.edit { color: var(--accent-text); }
 .marktime { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.tl a.go { display: block; color: inherit; text-decoration: none; padding-top: 1px; line-height: 1.5; }

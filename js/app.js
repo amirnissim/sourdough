@@ -943,6 +943,8 @@ function tlStep(s, state = {}) {
   const dot = state.done ? `<span class="dot" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : '<span class="dot"></span>';
   const undo = state.undo ? `<button type="button" class="undo" data-act="undoMark" data-val="${s.id}" aria-label="${tx('away.undo', { title: s.title })}">${ICON.undo()}<span>${T['plan.undo']}</span></button>` : '';
   const now2 = state.startNow ? `<button type="button" class="startnow" data-act="startEarly" data-val="${state.startNow}">${T['plan.startNow']}</button>` : '';
+  // A step whose time has come is done from the bake page: tapping it goes there, not open.
+  if (state.go) return `<li class="tl step${cls}"><span class="node">${dot}</span><div class="tb"><a class="go" id="st-${s.id}" href="${state.go}"><span class="tm">${time}</span><span class="tt">${s.title}</span>${now}</a></div></li>`;
   return `<li class="tl step${cls}${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node">${dot}</span><div class="tb">
     <details id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary>${state.edit ? `<button type="button" class="tm edit" data-act="editMark" data-val="${s.id}" aria-label="${tx('plan.editTime', { title: s.title, time })}">${time}</button>` : `<span class="tm">${time}</span>`}<span class="tt">${s.title}</span>${undo}${now}${conflictLine}${nudged}</summary>
     <div class="more">
@@ -1014,7 +1016,7 @@ function viewPlan() {
       const meta = here ? ` <span class="meta">· ${tx('home.stepOf', { i: blk.steps.findIndex((y) => y.id === t.step.id) + 1, n: blk.steps.length })} · ${tx('cal.until', { time: E.fmtTime(t.block.end) })}</span>` : '';
       const early = !!t && t.state === 'away' && !!t.next && t.next.steps[0].id === x.id
         ? `<button type="button" class="startnow" data-act="startEarly" data-val="${bk.id}">${T['plan.startNow']}</button>` : '';
-      return `<li class="tl stage${done ? ' done' : ''}${here ? ' here' : ''}${filled}" id="stage-${x.id}"><span class="node"><span class="dot">${done ? ICON.check() : ''}</span></span><div class="tb"><span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}${early}</div></li>`;
+      return `<li class="tl stage${done ? ' done' : ''}${here ? ' here' : ''}${filled}" id="stage-${x.id}"><span class="node"><span class="dot">${done ? ICON.check() : ''}</span></span><div class="tb">${here ? `<a class="go" href="${bakeHref(bk)}"><span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}</a>` : `<span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}`}${early}</div></li>`;
     }
     if (it.kind === 'rest') {
       const rest = (T[`rest.${it.x.type}`] || '').replace(/\.$/, '');
@@ -1025,7 +1027,8 @@ function viewPlan() {
     const undo = !!lastMarked && lastMarked.id === it.x.id;
     const startNow = inStage && t.step && t.step.id === it.x.id && !B.opening(bk, t, it.x) && t.stepAt - Date.now() > E.MIN ? bk.id : '';
     const edit = !!t && (t.state === 'home' || t.state === 'away') && bk.marks[it.x.id] != null;
-    return tlStep(it.x, { ...it.state, filled: !!filled, undo, edit, startNow, cur: it.state.cur && !startNow });
+    const cur = it.state.cur && !startNow;
+    return tlStep(it.x, { ...it.state, filled: !!filled, undo, edit, startNow, cur, go: cur && t.state === 'home' ? bakeHref(bk) : '' });
   }).join('')}</ol>`;
   return `${header({ title: bk ? bakeName(bk) : T['plan.title'], back: bk ? { href: bakeHref(bk), label: T['plan.backBake'] } : { href: '#/mine', label: T['bakery.title'] } })}
   <p class="summary">${summary}</p>
