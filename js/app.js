@@ -41,6 +41,7 @@ const ICON = {
   pencil: () => svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>', 20),
   clock: () => svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
   bell: () => svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>', 24, '', 'var(--accent)'),
+  undo: () => svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', 14),
   checkBig: () => svg('<path d="M5 12l5 5 9-10"/>', 24),
 };
 
@@ -939,11 +940,11 @@ function tlStep(s, state = {}) {
   const g = C.STEP_GUIDE[s.type];
   const mixing = s.type === 'autolyse' ? `<div>${C.MIX[st.mx].text}</div>` : '';
   const methods = isBake ? `<div class="small muted">${tx('plan.bakingIn', { method: E.METHODS[st.method].label })}</div>` : '';
-  const dot = state.undo ? `<button type="button" class="dot" data-act="toggleMark" data-val="${s.id}" aria-label="${tx('away.undo', { title: s.title })}">${ICON.check()}</button>`
-    : state.done ? `<span class="dot" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : '<span class="dot"></span>';
+  const dot = state.done ? `<span class="dot" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : '<span class="dot"></span>';
+  const undo = state.undo ? `<button type="button" class="undo" data-act="undoMark" data-val="${s.id}" aria-label="${tx('away.undo', { title: s.title })}">${ICON.undo()}<span>${T['plan.undo']}</span></button>` : '';
   const now2 = state.startNow ? `<button type="button" class="startnow" data-act="startEarly" data-val="${state.startNow}">${T['plan.startNow']}</button>` : '';
   return `<li class="tl step${cls}${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node">${dot}</span><div class="tb">
-    <details id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary><span class="tm">${time}</span><span class="tt">${s.title}</span>${now}${conflictLine}${nudged}</summary>
+    <details id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary><span class="tm">${time}</span><span class="tt">${s.title}</span>${undo}${now}${conflictLine}${nudged}</summary>
     <div class="more">
       ${s.detail ? `<div>${s.detail}</div>` : ''}${methods}${mixing}${s.ratio ? ratioLink(s.ratio) : ''}
       ${ph ? photo(ph[0], ph[1]) : ''}
@@ -982,6 +983,10 @@ function viewPlan() {
     const f = E.fmtDay(ms);
     return f === T['days.todayFull'] || f === T['days.tomorrowFull'] ? `${f}, ${E.DAY_NAMES[new Date(ms).getDay()]}` : f;
   };
+  // While resting inside the stage on now: a point on the line before the step rested toward.
+  const resting = !!t && t.state === 'home' && !!t.step && t.stepAt > now && !B.opening(bk, t, t.step);
+  // Only the last step marked can be un-marked; once it is, the one before it can.
+  const lastMarked = t && (t.state === 'home' || t.state === 'away') ? [...steps].reverse().find((x) => bk.marks[x.id] != null) : null;
   const items = [];
   let day = null;
   for (const x of steps) {
@@ -993,9 +998,10 @@ function viewPlan() {
       const here = !!t && t.state === 'home' && !!t.block && t.block.steps[0].id === x.id;
       items.push({ kind: 'stage', x, blk, done, here });
     }
+    if (resting && t.step.id === x.id) items.push({ kind: 'rest', x });
     items.push({ kind: 'step', x, state: stateOf(x) });
   }
-  const reached = (it) => (it.kind === 'step' ? !!(it.state.done || it.state.cur) : it.kind === 'stage' ? it.done || it.here : false);
+  const reached = (it) => (it.kind === 'rest' ? true : it.kind === 'step' ? !!(it.state.done || it.state.cur) : it.kind === 'stage' ? it.done || it.here : false);
   // A day mark counts as reached when what follows it was.
   for (let i = items.length - 1; i >= 0; i -= 1) if (items[i].kind === 'day') items[i].reachedDay = !!items[i + 1] && reached(items[i + 1]);
   const isReached = (it) => (it.kind === 'day' ? it.reachedDay : reached(it));
@@ -1009,9 +1015,13 @@ function viewPlan() {
         ? `<button type="button" class="startnow" data-act="startEarly" data-val="${bk.id}">${T['plan.startNow']}</button>` : '';
       return `<li class="tl stage${done ? ' done' : ''}${here ? ' here' : ''}${filled}" id="stage-${x.id}"><span class="node"><span class="dot">${done ? ICON.check() : ''}</span></span><div class="tb"><span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}${early}</div></li>`;
     }
-    // In the stage on now: a marked step can be un-marked from its ✓, and the step rested toward can start now.
+    if (it.kind === 'rest') {
+      const rest = (T[`rest.${it.x.type}`] || '').replace(/\.$/, '');
+      return `<li class="tl rest${filled}"><span class="node"><span class="dot"></span></span><div class="tb"><span>${rest} · ${tx('plan.left', { d: inLabel(t.stepAt - now) })}</span></div></li>`;
+    }
+    // The last step marked can be un-marked; the step rested toward can start now.
     const inStage = !!t && t.state === 'home' && !!t.block && t.block.steps.some((y) => y.id === it.x.id);
-    const undo = inStage && bk.marks[it.x.id] != null;
+    const undo = !!lastMarked && lastMarked.id === it.x.id;
     const startNow = inStage && t.step && t.step.id === it.x.id && !B.opening(bk, t, it.x) && t.stepAt - Date.now() > E.MIN ? bk.id : '';
     return tlStep(it.x, { ...it.state, filled: !!filled, undo, startNow, cur: it.state.cur && !startNow });
   }).join('')}</ol>`;
@@ -1535,6 +1545,12 @@ app.addEventListener('click', async (e) => {
       const i = Number(idx);
       if (i === cur) { doneNow(b); } else if (i < cur) { b.ticks[sid] = i; B.putBake(b); }
       render();
+      break;
+    }
+    case 'undoMark': {
+      e.preventDefault();
+      const b = bakeOfRoute();
+      if (b && b.marks[val] != null) { B.unmark(b, val); B.putBake(b); render(); }
       break;
     }
     case 'toggleMark': {
