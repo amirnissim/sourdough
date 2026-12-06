@@ -1176,8 +1176,9 @@ function welcomeBake() {
 }
 
 // That bake, drawn as an illustration: three soft columns (today, tomorrow, the day after),
-// each stage at home by name, in the site's own colours. No hours, no night: only the shape of the plan.
-const wcalY = (ms, ds) => Math.max(0, Math.min(100, ((ms - ds) / (24 * E.HOUR)) * 100));
+// each stage at home by name, and the hours 06, 12, 18 on the right. A column runs from 05:00 to midnight.
+const WCAL_FROM = 5;
+const wcalY = (ms, ds) => Math.max(0, Math.min(100, (((ms - ds) / E.HOUR - WCAL_FROM) / (24 - WCAL_FROM)) * 100));
 function welcomeCal() {
   const s = welcomeBake();
   const blocks = E.homeBlocks(planFor(s).steps);
@@ -1202,7 +1203,8 @@ function welcomeCal() {
     }
     return `<div class="wcol"><span class="wh">${T[`welcome.day${k}`]}</span><div class="wtrack">${inner}</div></div>`;
   }).join('');
-  return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${cols}</div>`;
+  const axis = `<div class="wax" aria-hidden="true">${[6, 12, 18].map((hr) => `<span style="top:${wcalY(day0.getTime() + hr * E.HOUR, day0.getTime()).toFixed(1)}%">${String(hr).padStart(2, '0')}</span>`).join('')}</div>`;
+  return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${axis}${cols}</div>`;
 }
 
 function viewWelcome() {
