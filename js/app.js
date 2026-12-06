@@ -1184,10 +1184,16 @@ function welcomeCal() {
   const last = blocks[blocks.length - 1];
   const days = [];
   for (const d = new Date(day0); d.getTime() <= last.steps[0].at && days.length < 4; d.setDate(d.getDate() + 1)) days.push(d.getTime());
+  const fridge = res.steps.find((x) => x.id === 'fridgeWait');
   const MINH = 11; const GAP = 2; // in % of the column: the calendar has a fixed height, so a name always fits
   const cols = days.map((ds) => {
     const next = new Date(ds); next.setDate(next.getDate() + 1);
-    let inner = `<span class="wn" style="top:0;height:${WCAL_NIGHT}%"></span><span class="wn" style="bottom:0;height:${WCAL_NIGHT / 3}%"></span>${[12, 18].map((hr) => `<span class="wg" style="top:${wcalY(ds + hr * E.HOUR, ds).toFixed(1)}%"></span>`).join('')}`;
+    let inner = `<span class="wn" style="top:0;height:${WCAL_NIGHT}%"></span><span class="wn" style="bottom:0;height:${WCAL_NIGHT / 3}%"></span>`;
+    // The night in the fridge, as on the times screen: a striped band.
+    if (fridge && fridge.until > ds && fridge.at < next.getTime()) {
+      const a = wcalY(Math.max(fridge.at, ds), ds); const z = wcalY(Math.min(fridge.until, next.getTime()), ds);
+      if (z - a > 1) inner += `<span class="wf" style="top:${a.toFixed(1)}%;height:${(z - a).toFixed(1)}%"></span>`;
+    }
     let floor = 0;
     for (const blk of blocks) {
       const a = blk.steps[0].at;
@@ -1203,9 +1209,7 @@ function welcomeCal() {
     }
     return `<div class="wcol"><span class="wh">${E.fmtDay(ds)}</span><div class="wtrack">${inner}</div></div>`;
   }).join('');
-  // The hours, on the right of the calendar.
-  const axis = `<div class="wax" aria-hidden="true">${[6, 12, 18].map((hr) => `<span style="top:${wcalY(day0.getTime() + hr * E.HOUR, day0.getTime()).toFixed(1)}%">${String(hr).padStart(2, '0')}</span>`).join('')}</div>`;
-  return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${axis}${cols}</div>`;
+  return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${cols}</div>`;
 }
 
 function viewWelcome() {
