@@ -26,6 +26,7 @@ const ICON = {
   hourglass: (label) => svg('<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3c0 5 10 6 10 9s-10 4-10 9"/><path d="M17 3c0 5-10 6-10 9s10 4 10 9"/>', 16, label, 'var(--muted)'),
   calendar: () => svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', 20),
   share: () => svg('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>', 20),
+  mail: () => svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', 20),
   chat: () => svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>', 20),
   camera: () => svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', 24),
   bag: () => svg('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', 20, '', 'var(--accent)'),
@@ -257,10 +258,10 @@ function seasonChip() {
   return `<button type="button" class="seasonchip" data-act="seasonToggle" aria-label="${tx('a11y.season', { now: T[w ? 'season.winter' : 'season.summer'], other: T[w ? 'season.summer' : 'season.winter'] })}">${w ? ICON.snow() : ICON.sun()}<span>${T[w ? 'season.winter' : 'season.summer']}</span></button>`;
 }
 
-function header({ title, back, season = false, badge = false }) {
+function header({ title, back, season = false, badge = false, action = '' }) {
   return `<header class="pagehead">
     ${back ? `<a class="back" href="${back.href}" data-act="goBack">→ ${back.label}</a>` : ''}
-    <div class="titlerow"><h1>${title}${badge ? ` <span class="badge">${T['app.badge']}</span>` : ''}</h1>${season ? seasonChip() : ''}</div>
+    <div class="titlerow"><h1>${title}${badge ? ` <span class="badge">${T['app.badge']}</span>` : ''}</h1>${season ? seasonChip() : ''}${action}</div>
   </header>`;
 }
 
@@ -273,8 +274,11 @@ function guideLink(r, s, text, dark = false) {
   return `<a class="guidelink${dark ? ' dark' : ''}" href="${link(r, s ? `&sec=${s}` : '')}">${ICON.book('currentColor', 18)}<span>${text}</span></a>`;
 }
 
-function whatsappCard(withPlan = false) {
-  return `<a class="linkcard big" href="${C.whatsappLink(withPlan ? shareUrl() : '')}" target="_blank" rel="noopener">${ICON.chat()}<span>${T['wa.button']}</span><span class="arrow">←</span></a>`;
+// "שאלה או תקלה?" with a way to write: WhatsApp, and mail when an address is set.
+function contactCard() {
+  const mail = C.CONTACT_EMAIL ? `<a class="contactlink" href="${C.mailLink()}">${ICON.mail()}<span>${T['contact.mail']}</span></a>` : '';
+  return `<section class="contact"><span class="q">${T['wa.button']}</span><div class="contactlinks">
+    <a class="contactlink" href="${C.whatsappLink('')}" target="_blank" rel="noopener">${ICON.chat()}<span>${T['contact.wa']}</span></a>${mail}</div></section>`;
 }
 
 function durLabel(ms, about = true) {
@@ -288,17 +292,13 @@ function isStandalone() {
   return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
 }
 
-// One line on why, then how, for each phone. The browser's own install button only where it offers one.
+// A compact note at the foot of עזרה: why, and how on each phone. The browser's own install button only where it offers one.
 function installCard() {
-  return `<section class="card install">
-    ${ICON.phone()}
-    <div class="grow">
-      <div class="q">${T['install.title']}</div>
-      <p class="small muted">${C.INSTALL_TEXT}</p>
-      <p class="small">${C.INSTALL_IOS}</p><p class="small">${C.INSTALL_ANDROID}</p>
-      ${installPrompt ? `<div class="row-btns"><button type="button" class="btn small" data-act="install">${T['install.button']}</button></div>` : ''}
-    </div>
-  </section>`;
+  return `<section class="installmini">${ICON.phone()}<div class="grow">
+      <div><b>${T['install.title']}</b> <span class="muted">· ${T['install.text']}</span></div>
+      <div class="small">${C.INSTALL_IOS}</div><div class="small">${C.INSTALL_ANDROID}</div>
+      ${installPrompt ? `<button type="button" class="linkbtn small" data-act="install">${T['install.button']}</button>` : ''}
+    </div></section>`;
 }
 
 function tabbar() {
@@ -1085,10 +1085,11 @@ const guideTitle = (r) => (C.GUIDES.find((g) => g.route === r) || {}).title || '
 const guideHeader = (r) => header({ title: guideTitle(r), back: { href: link('guides'), label: T['guides.back'] } });
 
 function viewGuides() {
-  return `${header({ title: T['guides.title'] })}
-  ${installCard()}
+  const share = `<button type="button" class="iconbtn" data-act="shareApp" aria-label="${T['share.appLabel']}">${ICON.share()}</button>`;
+  return `${header({ title: T['guides.title'], action: share })}
   <div class="card list">${C.GUIDES.map((g) => `<a class="row guide" href="${link(g.route)}"><span class="gicon">${ICON.book('var(--accent)', 20)}</span><span class="body"><span class="title">${g.title}</span><span class="detail">${g.sub}</span></span><span class="arrow">←</span></a>`).join('')}</div>
-  ${whatsappCard()}
+  ${contactCard()}
+  ${installCard()}
   <p class="version">${tx('app.version', { v: APP_VERSION })}</p>`;
 }
 
@@ -1585,6 +1586,13 @@ app.addEventListener('click', async (e) => {
       menuOpen = false;
       if (b) downloadIcs(b);
       render();
+      break;
+    }
+    // The app itself, to a friend: the same share sheet as a plan, with the site's address.
+    case 'shareApp': {
+      const url = `${location.origin}${location.pathname}`;
+      if (navigator.share) navigator.share({ title: T['app.name'], text: T['share.appText'], url }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast(T['toast.copied']), () => toast(T['toast.copyFailed']));
       break;
     }
     case 'share': {

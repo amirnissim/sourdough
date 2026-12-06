@@ -631,3 +631,12 @@ details.step.cur > summary .row, .row.wait.cur { background: var(--soft); box-sh
 .lgdash { display: inline-block; width: 2px; height: 14px; vertical-align: -2px; background: repeating-linear-gradient(var(--accent-text) 0 3px, transparent 3px 6px); }
 .lgring { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--accent-text); vertical-align: -2px; box-sizing: border-box; }
 .hometimes a.row .body { padding-inline-start: 2px; }
+/* 5.6: עזרה – contact as two small links, install as a compact note */
+.contact { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 6px; }
+.contact .q { font-weight: 500; }
+.contactlinks { display: flex; gap: 10px; flex-wrap: wrap; }
+.contactlink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--accent-text); text-decoration: none; font-weight: 500; }
+.contactlink svg { margin: 0; }
+.installmini { display: flex; gap: 10px; align-items: flex-start; margin: 18px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--soft); font-size: 13px; line-height: 1.6; }
+.installmini > svg { flex: none; width: 22px; height: 22px; margin-top: 2px; }
+.installmini .small { color: var(--muted); }

@@ -16,6 +16,14 @@ export function whatsappLink(planUrl) {
   return `https://wa.me/${WHATSAPP_USERNAME}?text=${encodeURIComponent(text)}`;
 }
 
+// The address shown under "שאלה או תקלה?". Empty: the mail link is not shown.
+export const CONTACT_EMAIL = '';
+
+export function mailLink() {
+  const body = `${T['wa.message']}\n\n\n\n${t('wa.versionLine', { v: APP_VERSION })}`;
+  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(T['contact.subject'])}&body=${encodeURIComponent(body)}`;
+}
+
 // Shown under the button, for phones where username links don't open a chat yet.
 
 const STEP_KEYS = ['wake', 'final', 'autolyse', 'levain', 'fold', 'check', 'divide', 'shape', 'preheat', 'bake', 'eat'];
