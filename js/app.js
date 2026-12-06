@@ -162,6 +162,7 @@ let installPrompt = null;
 let wakeLock = null;
 let speaking = false;
 let sec = readRoute().sec;
+let planLanded = '';
 let menuOpen = false;
 let zoomId = null;
 let notYet = false;
@@ -572,11 +573,11 @@ function ringFor(ms, total) {
   return ring(String(mins), T['time.minutesUnit'], pct);
 }
 
-// The steps still ahead; what was done is under "בוצע".
-function homeTimes(t) {
+// The stages still ahead; what was done is under "בוצע". Each opens "כל הצעדים" at that stage.
+function homeTimes(b, t) {
   const rows = t.blocks.filter((blk) => !blk.done).map((blk) => {
     const range = blk.end - blk.start > 30 * E.MIN ? `${dayTime(blk.start)}–${E.fmtTime(blk.end)}` : dayTime(blk.start);
-    return `<li class="row mini${blk.done ? ' past' : ''}">${blk.done ? ICON.check() : ICON.house(T['common.house'])}<span class="body"><span class="title">${sessWhat(blk)}</span></span><span class="time wide">${range}</span></li>`;
+    return `<li><a class="row mini" href="#/plan?${b.q}&id=${b.id}&at=${blk.steps[0].id}">${ICON.house(T['common.house'])}<span class="body"><span class="title">${sessWhat(blk)}</span></span><span class="tm">${range}</span><span class="arrow" aria-hidden="true">←</span></a></li>`;
   }).join('');
   return `<ul class="card list hometimes">${rows}</ul>`;
 }
@@ -713,7 +714,7 @@ function viewBake() {
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}
     <div class="spread"><h2>${tx('away.homeTimes', { n: t.blocks.filter((x) => !x.done).length })}</h2><a class="small" href="#/plan?${b.q}&id=${b.id}">${T['away.allSteps']}</a></div>
-    ${homeTimes(t)}
+    ${homeTimes(b, t)}
     ${justDone ? `<div class="grouphead"><h2>${T['away.whatDone']}</h2></div><ul class="card list ticks">${lastDone.steps.map((s) => `<li class="done"><button type="button" class="tick" data-act="toggleMark" data-val="${s.id}" aria-pressed="true" aria-label="${tx('away.undo', { title: s.title })}">${ICON.check()}</button><span class="txt">${s.title}</span><span class="tm">${E.fmtTime(b.marks[s.id])}</span></li>`).join('')}</ul>` : ''}`;
   }
   return `${head}${body}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}`;
@@ -755,9 +756,9 @@ function zoomSheet(b, t) {
 // The bar above the tabs: the nearest thing any bake needs, from every screen.
 // The strip on top of the tabs, on every screen: what comes next and when.
 // Quiet while the bread waits; full colour only when it is time to act.
-// Not on the page of the bake it would show: that page says it already.
+// Not on the pages of the bake it would show (the bake, its steps, its recipe): they say it already.
 function liveBar() {
-  const here = route === 'bake' ? routeId() : null;
+  const here = ['bake', 'plan', 'recipe'].includes(route) ? routeId() : null;
   const live = trackedBakes().filter(({ b, t }) => t.state !== 'planned' && b.id !== here);
   if (!live.length) return '';
   const { b, t } = live[0];
@@ -946,15 +947,18 @@ function moreOptions(res) {
 // ---------- plan: the whole list of steps, to read ----------
 const ratioLink = (r, cls = 'small') => `<a class="${cls}" href="${link('glossary')}">${tx('bake.ratioLink', { ratio: E.ratioLabel(r) })}</a>`;
 
-function stepRow(s, bk = null) {
-  const time = E.fmtTime(s.at);
+// state: { done, at (when it was marked), cur, left (time left in a wait now on) }
+function stepRow(s, bk = null, state = {}) {
+  const time = state.at != null ? E.fmtTime(state.at) : E.fmtTime(s.at);
+  const now = state.cur ? `<span class="nowpill">${T['plan.now']}</span>` : '';
+  const sc = state.done ? ' done' : state.cur ? ' cur' : '';
   if (s.type === 'wait') {
-    const text = C.WAIT_TEXT[s.id.replace(/\d+$/, '')] || '';
-    return `<div class="row wait"><div class="time">${durLabel(s.until - s.at)}</div>${ICON.hourglass(T['common.alone'])}<div class="body"><div>${s.title}</div><div class="small">${text}</div></div></div>`;
+    const text = state.cur && state.left > 0 ? tx('plan.left', { d: inLabel(state.left) }) : C.WAIT_TEXT[s.id.replace(/\d+$/, '')] || '';
+    return `<div class="row wait${sc}" id="st-${s.id}"><div class="time">${durLabel(s.until - s.at)}</div>${ICON.hourglass(T['common.alone'])}<div class="body"><div>${s.title}${now}</div><div class="small">${text}</div></div></div>`;
   }
   const t = C.STEP_TEXT[s.type] || {};
   const cls = s.conflict ? 'conflict' : s.type === 'eat' ? 'eat' : '';
-  const icon = s.presence ? ICON.house(T['common.house'], s.conflict ? 'var(--warn-fg)' : undefined) : '';
+  const icon = state.done ? `<span class="okb" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : s.presence ? ICON.house(T['common.house'], s.conflict ? 'var(--warn-fg)' : undefined) : '';
   const conflictLine = s.conflict ? `<div class="detail">${tx('plan.fallsIn', { when: C.CONFLICT_KIND[s.conflict] })}</div>` : '';
   const nudged = s.nudged ? `<div class="detail small">${tx('plan.nudged', { n: Math.abs(s.nudged) })}</div>` : '';
   const isBake = s.type === 'bake';
@@ -962,9 +966,9 @@ function stepRow(s, bk = null) {
   const g = C.STEP_GUIDE[s.type];
   const mixing = s.type === 'autolyse' ? `<div>${C.MIX[st.mx].text}</div>` : '';
   const methods = isBake ? `<div class="small muted">${tx('plan.bakingIn', { method: E.METHODS[st.method].label })}</div>` : '';
-  return `<details class="step"><summary><div class="row ${cls}">
+  return `<details class="step${sc}" id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary><div class="row ${cls}">
       <div class="time">${time}</div>
-      <div class="body"><div class="title">${s.title}</div>${s.detail ? `<div class="detail">${s.detail}</div>` : ''}${conflictLine}${nudged}<span class="whyhint">${T['plan.whyHint']}</span></div>
+      <div class="body"><div class="title">${s.title}${now}</div>${s.detail ? `<div class="detail">${s.detail}</div>` : ''}${conflictLine}${nudged}<span class="whyhint">${T['plan.whyHint']}</span></div>
       ${icon}</div></summary>
     <div class="more">
       ${methods}${mixing}${s.ratio ? ratioLink(s.ratio) : ''}
@@ -983,18 +987,39 @@ function viewPlan() {
   const oven = bk ? bk.summary.oven : ovenDate(st).getTime();
   const summary = tx('plan.summary', { loaves: loavesLabel(st.n), flour: E.FLOURS[st.flour].label, water: st.wl, when: ovenPhrase(oven) });
   const late = res && res.tooSoon;
-  const groups = [];
-  for (const s of steps) {
-    const k = E.dayKey(s.at);
-    let g = groups[groups.length - 1];
-    if (!g || g.k !== k) { g = { k, label: E.fmtDay(s.at), steps: [] }; groups.push(g); }
-    g.steps.push(s);
+  // A running bake: what is done, and what is on now.
+  const now = Date.now();
+  const t = bk ? B.track(bk, now) : null;
+  const curId = t ? (t.state === 'home' && t.step ? t.step.id : t.wait ? t.wait.id : null) : null;
+  const blocks = E.homeBlocks(steps);
+  const blockOf = new Map();
+  blocks.forEach((blk) => blk.steps.forEach((x) => blockOf.set(x.id, blk)));
+  const tb = (blk) => t && t.blocks.find((x) => x.steps[0].id === blk.steps[0].id);
+  const stateOf = (x) => {
+    if (!t || t.state === 'planned') return {};
+    const at = bk.marks[x.id];
+    const cur = x.id === curId;
+    if (x.type === 'wait') return { cur, done: !cur && x.until <= now, left: cur ? t.waitUntil - now : 0 };
+    const blk = blockOf.get(x.id);
+    return { cur, at, done: at != null || (!!blk && !!tb(blk) && tb(blk).done) };
+  };
+  // Stages, each with its steps; waits and the end stand between them.
+  const parts = [];
+  let open = null;
+  for (const x of steps) {
+    const blk = blockOf.get(x.id);
+    if (blk && blk.steps[0] === x) {
+      const last = blk.steps[blk.steps.length - 1];
+      const end = last.at + (last.dur || 0) * E.MIN;
+      const range = end - x.at > 30 * E.MIN ? `${dayTime(x.at)}–${E.fmtTime(end)}` : dayTime(x.at);
+      const done = blk.steps.every((y) => stateOf(y).done);
+      open = { head: `<div class="stagehead${done ? ' done' : ''}" id="stage-${x.id}"><span>${done ? ICON.check() : ''}${T[`sess.${x.type}`] || x.title}</span><span class="small muted">${range}</span></div>`, rows: [] };
+      parts.push(open);
+    }
+    if (blk) open.rows.push(stepRow(x, bk, stateOf(x)));
+    else { open = null; parts.push({ loose: stepRow(x, bk, stateOf(x)) }); }
   }
-  const timeline = groups.map((g, gi) => {
-    const n = g.steps.filter((s) => s.presence).length;
-    return `<details class="day" ${gi === 0 ? 'open' : ''}><summary><span class="daylabel">${g.label}</span><span class="small muted">${n === 1 ? T['plan.stepsOne'] : tx('plan.stepsMany', { n })}</span>${ICON.chevron()}</summary>
-      <div class="card list">${g.steps.map((s) => stepRow(s, bk)).join('')}</div></details>`;
-  }).join('');
+  const timeline = parts.map((p) => (p.loose ? `<div class="card list loose">${p.loose}</div>` : `${p.head}<div class="card list">${p.rows.join('')}</div>`)).join('');
   return `${header({ title: bk ? bakeName(bk) : T['plan.title'], back: bk ? { href: bakeHref(bk), label: T['plan.backBake'] } : { href: '#/mine', label: T['bakery.title'] } })}
   <p class="summary">${summary}</p>
   ${late ? `<div class="note"><b>${T['plan.tooLateTitle']}</b><span>${tx('plan.tooLateText', { when: ovenPhrase(res.earliest.getTime()) })}</span><a class="btn" href="${link('when')}">${T['plan.pickTime']}</a></div>` : ''}
@@ -1205,7 +1230,9 @@ function render(prevRoute) {
   }
   // Keep number ranges like 6–8 in reading order inside right-to-left text.
   const fix = (x) => x.replace(/(\d[\d.,:]*)–(\d[\d.,:]*%?)/g, '⁦$1–$2⁩');
+  const keepOpen = route === 'plan' ? [...app.querySelectorAll('details.step[open]')].map((d) => d.id) : [];
   app.innerHTML = fix(html);
+  if (route === 'plan' && prevRoute === route) keepOpen.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
   document.getElementById('tabbar').innerHTML = tabbar();
   let lb = document.getElementById('livebar');
   if (!lb) { lb = document.createElement('div'); lb.id = 'livebar'; document.body.insertBefore(lb, document.getElementById('tabbar')); }
@@ -1218,7 +1245,15 @@ function render(prevRoute) {
   document.body.classList.toggle('sheet-open', menuOpen || !!zoomId);
   const title = route === 'bake' && bakeOfRoute() ? bakeName(bakeOfRoute()) : TITLES[route] || guideTitle(route);
   document.title = title ? `${title} · ${T['app.name']}` : T['app.name'];
-  if (prevRoute !== undefined && prevRoute !== route) {
+  if (route === 'plan' && location.hash !== planLanded) {
+    planLanded = location.hash;
+    const at = new URLSearchParams(readRoute().qs).get('at');
+    const el = at ? document.getElementById(`stage-${at}`) : app.querySelector('.cur');
+    if (el) {
+      if (at) { el.classList.add('flash'); const d = document.getElementById(`st-${at}`); if (d && d.tagName === 'DETAILS') d.open = true; }
+      el.scrollIntoView({ block: at ? 'start' : 'center' });
+    } else window.scrollTo(0, 0);
+  } else if (prevRoute !== undefined && prevRoute !== route) {
     const target = sec && document.getElementById(`sec-${sec}`);
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
   } else if (fk) { const el = app.querySelector(fk); if (el) el.focus({ preventScroll: true }); }

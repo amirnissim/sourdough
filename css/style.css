@@ -1,6 +1,7 @@
 :root {
   --text: #4B3E36;
   --muted: #5C4F46;
+  --faint: #9A8B80;
   --line: #E2D8CE;
   --soft: #F5EFE9;
   --card: #FFFFFF;
@@ -575,3 +576,22 @@ li.swipe .bakerow { flex: 1; min-width: 0; border-bottom: none; padding-inline-e
 @media (prefers-reduced-motion: reduce) { .lring.wait .fill { animation: none; } }
 .stepline { text-align: center; margin: 2px 0 0; }
 .stepline .linkbtn { display: inline; padding: 0; min-height: 0; font-size: inherit; text-decoration: underline; }
+/* 5.4: כל הצעדים – stages, what is done, what is on now */
+.stagehead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 18px 2px 8px; font-weight: 700; font-size: 16px; scroll-margin-top: 12px; border-radius: 8px; }
+.stagehead span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+.stagehead.done { color: var(--muted); }
+.stagehead svg { width: 16px; height: 16px; stroke: var(--muted); }
+.card.list.loose { margin: 10px 0; }
+details.step.done > summary .row .title, details.step.done > summary .row .detail, details.step.done > summary .row .time { color: var(--faint); }
+.stagehead.done > span:first-child { color: var(--faint); font-weight: 500; }
+.stagehead.done svg { stroke: var(--faint); }
+.row.wait.done { opacity: .6; }
+details.step.cur > summary .row, .row.wait.cur { background: var(--soft); box-shadow: inset -4px 0 0 var(--accent); }
+.row.wait.cur { color: var(--text); opacity: 1; }
+.nowpill { display: inline-block; margin-inline-start: 8px; font-size: 12px; font-weight: 500; background: var(--accent); color: #fff; border-radius: 8px; padding: 1px 8px; vertical-align: 2px; }
+.okb { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
+.okb svg { width: 14px; height: 14px; stroke: #fff; margin: 0; }
+.hometimes a.row { color: inherit; text-decoration: none; }
+.hometimes .arrow { color: var(--muted); margin-inline-start: 4px; }
+@keyframes flash { 0% { background: var(--soft); } 100% { background: transparent; } }
+.stagehead.flash { animation: flash 1.6s ease-out; }

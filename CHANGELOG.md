@@ -1,5 +1,6 @@
 # Versions
 
+- **5.4.0** – כל הצעדים, rebuilt: grouped by stage ("בצק · היום 13:30–18:05") instead of by day, all open. In a running bake, done steps carry a ✓ and the time they were done, in a faint colour; the step or wait on now has a side bar, an "עכשיו" tag, its details open and, for a wait, the time left. The page opens scrolled to what is on now. Tapping a stage under "השלבים הבאים" opens this page at that stage, with its first step open. The live strip stays off the bake's own steps and recipe pages.
 - **5.3.7** – The waiting card is shorter: no "השלב הסתיים" tag and no "השלב הבא" box, which repeated the first line of the list below. "השלבים הבאים" now comes first, and "בוצע" under it.
 - **5.3.6** – Two terms, one for each level: a שלב is each time you need to be home (מחמצת, האכלה, בצק, עיצוב, תנור), a צעד is a single step inside it. "השלב הבא", "השלבים הבאים", "השלב הסתיים", "5 שלבים בבית"; "צעד 2 מתוך 6" and "כל הצעדים" stay. The style guide records both.
 - **5.3.5** – One term across the site: each time you need to be home is a צעד. "הפעם הבאה בבית" is now "הצעד הבא"; the list of times at home is "הצעדים הבאים" and shows only what is still ahead; "מה בוצע" is "בוצע", without the hint line under it. The next-bread card, calendar note, reminder note and guides follow. The style guide records צעד as the term.
