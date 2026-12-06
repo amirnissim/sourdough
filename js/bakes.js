@@ -2,6 +2,7 @@
 // where it stands. Marking a step is a confirmation, not a condition: a step whose time has passed
 // is assumed done. Inside a time at home, the next step is timed from the one actually done.
 import { MIN, homeBlocks, FRIDGE_MIN } from './engine.js';
+import { T } from './texts.js';
 
 const KEY = 'sourdough:bakes';
 const OLD_ACTIVE = 'sourdough:active';
@@ -11,13 +12,12 @@ const GRACE = 60 * MIN; // ...and is assumed done this long after its last one
 function load(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
 function save(key, val) { try { if (val == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* ignore */ } }
 
-// Folds are numbered in Roman numerals; bakes saved before that are read the same way.
-const ROMAN = { 1: 'I', 2: 'II', 3: 'III' };
+// Folds are named in words (קיפול ראשון…); bakes saved with numbers are read the same way.
 export function getBakes() {
   const list = load(KEY);
   if (!Array.isArray(list)) return [];
   const bakes = list.filter((b) => b && b.id && Array.isArray(b.steps));
-  bakes.forEach((b) => b.steps.forEach((s) => { if (s.type === 'fold' && s.title) s.title = s.title.replace(/[123]$/, (d) => ROMAN[d]); }));
+  bakes.forEach((b) => b.steps.forEach((s) => { if (s.type === 'fold' && /^fold[123]$/.test(s.id)) s.title = T[`step.fold.${s.id.slice(4)}`]; }));
   return bakes;
 }
 function saveBakes(list) { save(KEY, list); }

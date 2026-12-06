@@ -515,7 +515,7 @@ function sessionsBar(t, active = false, b = null) {
   const items = t.blocks.map((blk) => {
     const cls = blk.done ? 'done' : blk.current ? (active ? 'cur on' : 'cur') : (t.next === blk ? 'cur' : '');
     const icon = blk.done ? ICON.check() : (blk.current || t.next === blk) ? ICON.house('', 'currentColor') : '';
-    const inner = `<span class="dot">${icon}</span><span class="nm">${sessName(blk)}</span><span class="tm">${dayTime(blk.start)}</span>`;
+    const inner = `<span class="dot">${icon}</span><span class="nm">${sessName(blk)}</span><span class="tm">${whenShort(blk.start)}</span>`;
     return `<li class="${cls}"${blk.current ? ' aria-current="step"' : ''}>${b ? `<a href="#/plan?${b.q}&id=${b.id}&at=${blk.steps[0].id}">${inner}</a>` : inner}</li>`;
   }).join('');
   const pct = n > 1 ? (t.doneBlocks / (n - 1)) * 100 : 0;

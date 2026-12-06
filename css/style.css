@@ -475,7 +475,7 @@ body.has-live[data-route="mine"] main { padding-bottom: calc(210px + env(safe-ar
 .stages.sess li.cur.on .dot { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 4px var(--soft); }
 .timerrow { display: flex; gap: 14px; align-items: center; }
 .ring { position: relative; width: 112px; height: 112px; flex: none; }
-.ring svg { width: 112px; height: 112px; transform: scaleX(-1) rotate(-90deg); }
+.ring svg { width: 112px; height: 112px; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 10; }
 .ring .bg { stroke: var(--soft); }
 .ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .5s; }
