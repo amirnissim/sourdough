@@ -1,5 +1,6 @@
 # Versions
 
+- **5.7.0** – ברוכים הבאים fits in one screen. The title is "בונים תוכנית אפייה סביב לוח הזמנים שלכם"; the three steps sit beside a small calendar of the next convenient bake, starting today, with nights shaded under a moon and each stage at home by name. One action, "מתחילים", opens that very plan; "איך מכינים מחמצת?" is a link under it. On short screens the calendar and spacing shrink. The principles moved to the top of "איך המחשבון עובד" in עזרה.
 - **5.6.1** – The מייל link in עזרה is live (amir@amirnissim.com), opening a mail with a subject and the version. The guide list in עזרה lost its small arrows.
 - **5.6.0** – עזרה: a share icon next to the title sends the app to a friend, through the same share sheet as a plan (or copies the link). "שאלה או תקלה?" is two small links, וואטסאפ and מייל; the mail link shows once an address is set in content.js. The install instructions moved to the foot of the page as a compact note: one line on why, one line for each phone.
 - **5.5.1** – Swipe-to-delete is gone from the lists in המאפייה, with the hint under them. Deleting stays in each row's ⋮ menu, with a second tap to confirm, and cancelling a bake in progress stays there too.

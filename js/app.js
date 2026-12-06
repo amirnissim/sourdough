@@ -1166,19 +1166,55 @@ function viewSeasons() {
   ${ratioTable()}`;
 }
 
+// The next convenient bake, drawn small: one column a day, nights shaded with a moon, each stage at home by name.
+// It is the same plan "מתחילים" opens.
+function welcomeCal() {
+  const base = { ...st, ...lastRecipe() };
+  const s = { ...base, ...suggested(base), fr: null, r: null, age: ageFor(starterDays()) || st.age };
+  const res = planFor(s);
+  const blocks = E.homeBlocks(res.steps);
+  if (!blocks.length) return '';
+  const day0 = new Date(blocks[0].steps[0].at); day0.setHours(0, 0, 0, 0);
+  const last = blocks[blocks.length - 1];
+  const days = [];
+  for (const d = new Date(day0); d.getTime() <= last.steps[0].at && days.length < 4; d.setDate(d.getDate() + 1)) days.push(d.getTime());
+  const pct = (ms, ds) => Math.max(0, Math.min(100, ((ms - ds) / (24 * E.HOUR)) * 100));
+  const moon = '<span aria-hidden="true">☾</span>';
+  const cols = days.map((ds) => {
+    const next = ds + 24 * E.HOUR;
+    let inner = `<span class="wn" style="top:0;height:${pct(ds + 7 * E.HOUR, ds)}%">${moon}</span><span class="wn" style="bottom:0;height:${100 - pct(ds + 23 * E.HOUR, ds)}%">${moon}</span>`;
+    for (const blk of blocks) {
+      const a = blk.steps[0].at;
+      if (a < ds || a >= next) continue;
+      const z = blk.steps[blk.steps.length - 1];
+      const end = Math.max(z.at + (z.dur || 0) * E.MIN, a);
+      const oven = blk.steps.some((x) => x.type === 'bake');
+      inner += `<span class="wb${oven ? ' oven' : ''}" style="top:${pct(a, ds)}%;height:${pct(end, ds) - pct(a, ds)}%">${T[`sess.${blk.steps[0].type}`]}</span>`;
+    }
+    const f = E.fmtDay(ds);
+    return `<div class="wcol"><span class="wh">${f}</span><div class="wtrack">${inner}</div></div>`;
+  }).join('');
+  return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${cols}</div>`;
+}
+
 function viewWelcome() {
-  return `${header({ title: T['welcome.title'], badge: true })}
-  <p class="intro">${T['welcome.lead']}</p>
-  <h2>${T['welcome.howTitle']}</h2>
-  <ol class="card list howsteps">${C.WELCOME_HOW.map((x, i) => `<li class="row"><span class="num" aria-hidden="true">${i + 1}</span><span class="body">${x}</span></li>`).join('')}</ol>
-  <h2>${T['welcome.principlesTitle']}</h2>
-  <ul class="principles">${C.PRINCIPLES.map((p, i) => `<li><span class="picon">${svg(PRINCIPLE_ICON[i], 22)}</span><span>${p}</span></li>`).join('')}</ul>
-  <a class="btn" href="${link('newbake')}">${T['welcome.hasStarter']}</a>
-  <a class="btn outline" href="${link('starter')}">${T['welcome.noStarter']}</a>`;
+  return `<div class="wpage">
+  ${header({ title: T['welcome.title'], badge: true })}
+  <div class="wsp"></div>
+  <div class="whow">
+    <ol class="wsteps">${C.WELCOME_HOW.map((x, i) => `<li><b aria-hidden="true">${i + 1}</b><span>${x}</span></li>`).join('')}</ol>
+    ${welcomeCal()}
+  </div>
+  <div class="wsp"></div>
+  <button type="button" class="btn" data-act="newBake">${T['welcome.hasStarter']}</button>
+  <a class="wlink" href="${link('starter')}">${T['welcome.noStarter']}</a>
+  </div>`;
 }
 
 function viewHow() {
   return `${guideHeader('how')}
+  <h2>${T['welcome.principlesTitle']}</h2>
+  <ul class="principles">${C.PRINCIPLES.map((p, i) => `<li><span class="picon">${svg(PRINCIPLE_ICON[i], 22)}</span><span>${p}</span></li>`).join('')}</ul>
   ${C.HOW_GUIDE.map(([h, p]) => `<section class="card"><div class="q">${h}</div><p>${p}</p></section>`).join('')}
   <div class="legend"><span>${ICON.house()} ${T['common.house']}</span><span>${ICON.hourglass()} ${T['common.alone']}</span></div>`;
 }
