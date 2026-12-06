@@ -944,7 +944,7 @@ function tlStep(s, state = {}) {
   const undo = state.undo ? `<button type="button" class="undo" data-act="undoMark" data-val="${s.id}" aria-label="${tx('away.undo', { title: s.title })}">${ICON.undo()}<span>${T['plan.undo']}</span></button>` : '';
   const now2 = state.startNow ? `<button type="button" class="startnow" data-act="startEarly" data-val="${state.startNow}">${T['plan.startNow']}</button>` : '';
   return `<li class="tl step${cls}${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node">${dot}</span><div class="tb">
-    <details id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary><span class="tm">${time}</span><span class="tt">${s.title}</span>${undo}${now}${conflictLine}${nudged}</summary>
+    <details id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary>${state.edit ? `<button type="button" class="tm edit" data-act="editMark" data-val="${s.id}" aria-label="${tx('plan.editTime', { title: s.title, time })}">${time}</button>` : `<span class="tm">${time}</span>`}<span class="tt">${s.title}</span>${undo}${now}${conflictLine}${nudged}</summary>
     <div class="more">
       ${s.detail ? `<div>${s.detail}</div>` : ''}${methods}${mixing}${s.ratio ? ratioLink(s.ratio) : ''}
       ${ph ? photo(ph[0], ph[1]) : ''}
@@ -1024,14 +1024,34 @@ function viewPlan() {
     const inStage = !!t && t.state === 'home' && !!t.block && t.block.steps.some((y) => y.id === it.x.id);
     const undo = !!lastMarked && lastMarked.id === it.x.id;
     const startNow = inStage && t.step && t.step.id === it.x.id && !B.opening(bk, t, it.x) && t.stepAt - Date.now() > E.MIN ? bk.id : '';
-    return tlStep(it.x, { ...it.state, filled: !!filled, undo, startNow, cur: it.state.cur && !startNow });
+    const edit = !!t && (t.state === 'home' || t.state === 'away') && bk.marks[it.x.id] != null;
+    return tlStep(it.x, { ...it.state, filled: !!filled, undo, edit, startNow, cur: it.state.cur && !startNow });
   }).join('')}</ol>`;
   return `${header({ title: bk ? bakeName(bk) : T['plan.title'], back: bk ? { href: bakeHref(bk), label: T['plan.backBake'] } : { href: '#/mine', label: T['bakery.title'] } })}
   <p class="summary">${summary}</p>
   ${late ? `<div class="note"><b>${T['plan.tooLateTitle']}</b><span>${tx('plan.tooLateText', { when: ovenPhrase(res.earliest.getTime()) })}</span><a class="btn" href="${link('when')}">${T['plan.pickTime']}</a></div>` : ''}
   <div class="legend"><span><i class="lgring" aria-hidden="true"></i> ${T['common.house']}</span><span><i class="lgdash" aria-hidden="true"></i> ${T['common.alone']}</span></div>
   ${timeline}
+  ${bk ? '<input type="time" id="markTime" class="marktime" tabindex="-1" aria-hidden="true">' : ''}
   ${bk || late ? '' : `<div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save">${T['plan.save']}</button></div></div>`}`;
+}
+
+// A mark moved to the clock time picked: the nearest such time to the old mark, kept in order
+// between the marks around it, and never later than now.
+function setMarkTime(id, hm) {
+  const b = bakeOfRoute();
+  const m = /^(\d{2}):(\d{2})$/.exec(hm || '');
+  if (!b || !m || b.marks[id] == null) return;
+  const old = b.marks[id];
+  const d = new Date(old); d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  let at = d.getTime();
+  if (at - old > 12 * E.HOUR) at -= 24 * E.HOUR; else if (old - at > 12 * E.HOUR) at += 24 * E.HOUR;
+  const marked = b.steps.filter((x) => b.marks[x.id] != null);
+  const i = marked.findIndex((x) => x.id === id);
+  const lo = i > 0 ? b.marks[marked[i - 1].id] : -Infinity;
+  const hi = Math.min(Date.now(), i < marked.length - 1 ? b.marks[marked[i + 1].id] : Infinity);
+  b.marks[id] = Math.min(hi, Math.max(lo, at));
+  B.putBake(b); render();
 }
 
 // ---------- recipe ----------
@@ -1548,6 +1568,19 @@ app.addEventListener('click', async (e) => {
       render();
       break;
     }
+    case 'editMark': {
+      // The time a step was done, set again: a native time picker, opened by the time itself.
+      e.preventDefault();
+      const b = bakeOfRoute(); const inp = document.getElementById('markTime');
+      if (!b || !inp || b.marks[val] == null) break;
+      const d = new Date(b.marks[val]);
+      inp.value = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      inp.dataset.step = val;
+      const r = el.getBoundingClientRect();
+      inp.style.top = `${r.top + window.scrollY}px`; inp.style.left = `${r.left + window.scrollX}px`;
+      try { inp.showPicker(); } catch (err) { inp.focus(); inp.click(); }
+      break;
+    }
     case 'undoMark': {
       e.preventDefault();
       const b = bakeOfRoute();
@@ -1665,6 +1698,7 @@ app.addEventListener('change', (e) => {
     return;
   }
   if (el.dataset && el.dataset.note) { S.updateEntry(el.dataset.note, { note: el.value.trim() }); return; }
+  if (el.id === 'markTime') { setMarkTime(el.dataset.step, el.value); return; }
   const key = el.dataset && el.dataset.key;
   if (key === 'oven') {
     const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(el.value);

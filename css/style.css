@@ -619,7 +619,7 @@ details.step.cur > summary .row, .row.wait.cur { background: var(--soft); box-sh
 .tl.day .lb { font-size: 12px; font-weight: 500; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 2px 10px; color: var(--accent-text); }
 .tl details > summary { list-style: none; cursor: pointer; line-height: 1.5; padding-top: 1px; }
 .tl details > summary::-webkit-details-marker { display: none; }
-.tl .tm { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); margin-inline-end: 8px; }
+.tl .tm { display: inline-block; min-width: 3.4em; box-sizing: border-box; padding: 1px 7px; border: 0; border-radius: 8px; background: transparent; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1.5; color: var(--muted); margin-inline-end: 6px; vertical-align: 1px; }
 .tl.step.done .tm, .tl.step.done .tt { color: var(--faint); }
 .tl.step.cur .tt { font-weight: 700; }
 .tl .warnline, .tl .sub { display: block; font-size: 13px; }
@@ -672,3 +672,7 @@ body.has-live .wpage { min-height: calc(100svh - 168px - env(safe-area-inset-bot
 .tl .undo svg { margin: 0; transform: scaleX(-1); }
 .tl.rest .dot { width: 20px; height: 20px; margin-top: 2px; border: 3px solid var(--accent); box-shadow: 0 0 0 5px rgba(138, 111, 92, .18); }
 .tl.rest .tb { padding-top: 2px; font-size: 14px; font-weight: 500; color: var(--accent-text); }
+/* 5.11: the time of a step done is a tag – tap it to set when it was really done */
+.tl .tm.edit { background: #E9E1D9; color: var(--accent-text); font-weight: 500; cursor: pointer; font-family: inherit; }
+.tl.step.done .tm.edit { color: var(--accent-text); }
+.marktime { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }

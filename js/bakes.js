@@ -11,9 +11,14 @@ const GRACE = 60 * MIN; // ...and is assumed done this long after its last one
 function load(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
 function save(key, val) { try { if (val == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* ignore */ } }
 
+// Folds are numbered in Roman numerals; bakes saved before that are read the same way.
+const ROMAN = { 1: 'I', 2: 'II', 3: 'III' };
 export function getBakes() {
   const list = load(KEY);
-  return Array.isArray(list) ? list.filter((b) => b && b.id && Array.isArray(b.steps)) : [];
+  if (!Array.isArray(list)) return [];
+  const bakes = list.filter((b) => b && b.id && Array.isArray(b.steps));
+  bakes.forEach((b) => b.steps.forEach((s) => { if (s.type === 'fold' && s.title) s.title = s.title.replace(/[123]$/, (d) => ROMAN[d]); }));
+  return bakes;
 }
 function saveBakes(list) { save(KEY, list); }
 export function getBake(id) { return getBakes().find((b) => b.id === id) || null; }

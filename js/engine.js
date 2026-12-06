@@ -240,9 +240,9 @@ export function buildSteps(opts, choice) {
   const f1 = peak + s.firstFold * MIN;
   const f2 = f1 + s.foldGap * MIN;
   const f3 = f2 + s.foldGap * MIN;
-  steps.push({ id: 'fold1', type: 'fold', at: f1, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 1 }), detail: tx('step.fold1Detail', { olives: recipe.olives }), amt: { olives: recipe.olives } });
-  steps.push({ id: 'fold2', type: 'fold', at: f2, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 2 }) });
-  steps.push({ id: 'fold3', type: 'fold', at: f3, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 3 }) });
+  steps.push({ id: 'fold1', type: 'fold', at: f1, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 'I' }), detail: tx('step.fold1Detail', { olives: recipe.olives }), amt: { olives: recipe.olives } });
+  steps.push({ id: 'fold2', type: 'fold', at: f2, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 'II' }) });
+  steps.push({ id: 'fold3', type: 'fold', at: f3, dur: 5, tol: 15, presence: true, title: tx('step.fold', { n: 'III' }) });
   const check = f3 + s.checkAfter * MIN;
   steps.push({ id: 'check', type: 'check', at: check, dur: 5, tol: 30, presence: true, title: T['step.check'], detail: T['step.checkDetail'] });
   steps.push({ id: 'bulkWait', type: 'wait', at: check + 5 * MIN, until: divide, presence: false, title: T['step.bulkWait'] });
