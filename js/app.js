@@ -702,20 +702,19 @@ function viewBake() {
       return `<div class="meter"><div class="spread small muted"><span>${T['away.inFridge']}</span><span>${tx('away.fridgeHours', { done: E.fmtHours(Math.round(done / E.MIN / 30) * 30), total: E.fmtHours(Math.round(total / E.MIN / 30) * 30) })}</span></div><div class="bar"><div style="width:${Math.round(Math.min(1, done / total) * 100)}%"></div></div></div>`;
     })() : '';
     body = `<section class="card status">
-      ${planned ? chip(T['planned.chip'], '', ICON.calendar()) : justDone ? chip(T['away.doneChip'], '', ICON.check()) : chip(T['away.chip'], '', ICON.hourglass('', 'currentColor'))}
+      ${planned ? chip(T['planned.chip'], '', ICON.calendar()) : justDone ? '' : chip(T['away.chip'], '', ICON.hourglass('', 'currentColor'))}
       <div><div class="big">${tx('away.free', { when: whenShort(nb.start) })}</div>
-      <p class="muted">${planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''}</p></div>
+      ${(() => { const sub = planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''; return sub ? `<p class="muted">${sub}</p>` : ''; })()}</div>
       ${meter}
       ${sessionsBar(t)}
-      ${planned ? `<p class="small muted">${T['planned.edit']} <button type="button" class="linkbtn" data-act="edit" data-val="${b.id}">${T['planned.change']}</button></p>`
-        : `<div class="box soft"><b>${tx('away.next', { when: whenShort(nb.start) })}</b><p>${sessWhat(nb)}</p></div>`}
+      ${planned ? `<p class="small muted">${T['planned.edit']} <button type="button" class="linkbtn" data-act="edit" data-val="${b.id}">${T['planned.change']}</button></p>` : ''}
     </section>
     ${shape ? `<section class="card"><p class="q">${T['confirm.shape']}</p><div class="row2"><button type="button" class="btn" data-act="confirmShape" data-val="yes">${T['confirm.yes']}</button><button type="button" class="btn outline" data-act="confirmShape" data-val="no">${T['confirm.no']}</button></div><p class="small muted">${T['confirm.shapeNote']}</p></section>` : ''}
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}
-    ${justDone ? `<div class="grouphead"><h2>${T['away.whatDone']}</h2></div><ul class="card list ticks">${lastDone.steps.map((s) => `<li class="done"><button type="button" class="tick" data-act="toggleMark" data-val="${s.id}" aria-pressed="true" aria-label="${tx('away.undo', { title: s.title })}">${ICON.check()}</button><span class="txt">${s.title}</span><span class="tm">${E.fmtTime(b.marks[s.id])}</span></li>`).join('')}</ul>` : ''}
     <div class="spread"><h2>${tx('away.homeTimes', { n: t.blocks.filter((x) => !x.done).length })}</h2><a class="small" href="#/plan?${b.q}&id=${b.id}">${T['away.allSteps']}</a></div>
-    ${homeTimes(t)}`;
+    ${homeTimes(t)}
+    ${justDone ? `<div class="grouphead"><h2>${T['away.whatDone']}</h2></div><ul class="card list ticks">${lastDone.steps.map((s) => `<li class="done"><button type="button" class="tick" data-act="toggleMark" data-val="${s.id}" aria-pressed="true" aria-label="${tx('away.undo', { title: s.title })}">${ICON.check()}</button><span class="txt">${s.title}</span><span class="tm">${E.fmtTime(b.marks[s.id])}</span></li>`).join('')}</ul>` : ''}`;
   }
   return `${head}${body}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}`;
 }
