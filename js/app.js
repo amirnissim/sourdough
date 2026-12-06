@@ -580,18 +580,18 @@ function homeTimes(t) {
   return `<ul class="card list hometimes">${rows}</ul>`;
 }
 
-// The steps of the time at home that is on now, with what was done and when.
-// The steps of this time at home. With a single step the card above already is the whole list.
-const thisTime = (b, t) => (t.block.steps.length > 1 ? `<div class="grouphead"><h2>${T['home.thisTime']}</h2></div>${blockList(b, t)}` : '');
-
-function blockList(b, t) {
-  return `<ul class="card list ticks">${t.block.steps.map((s) => {
-    const m = b.marks[s.id];
-    const cur = s === t.step;
-    const cls = m != null ? 'done' : cur ? 'cur' : '';
-    const time = m != null ? E.fmtTime(m) : E.fmtTime(t.eff[s.id]);
-    return `<li class="${cls}"><button type="button" class="tick" data-act="toggleMark" data-val="${s.id}" aria-pressed="${m != null}" aria-label="${s.title}">${m != null ? ICON.check() : ''}</button><span class="txt">${s.title}</span><span class="tm">${time}</span></li>`;
-  }).join('')}</ul>`;
+// One line at the foot of the card: where this step stands in the time at home,
+// and a way to take back the last "סיימתי".
+function stepLine(b, t) {
+  const steps = t.block.steps;
+  const i = steps.indexOf(t.step);
+  const prev = steps.slice(0, Math.max(0, i)).reverse().find((x) => b.marks[x.id] != null);
+  const parts = [];
+  if (steps.length > 1) parts.push(tx('home.stepOf', { i: i + 1, n: steps.length }));
+  if (prev) parts.push(tx('home.prevDone', { time: E.fmtTime(b.marks[prev.id]) }));
+  if (!parts.length) return '';
+  const undo = prev ? ` · <button type="button" class="linkbtn" data-act="toggleMark" data-val="${prev.id}" aria-label="${tx('away.undo', { title: prev.title })}">${T['home.undo']}</button>` : '';
+  return `<p class="stepline small muted">${parts.join(' · ')}${undo}</p>`;
 }
 
 function actionList(b, s, acts, curIdx) {
@@ -632,12 +632,11 @@ function viewBake() {
       const prev = i > 0 ? t.block.steps[i - 1] : null;
       const since = prev && b.marks[prev.id] != null ? b.marks[prev.id] : null;
       const total = since ? t.stepAt - since : 60 * E.MIN;
-      const sub = since ? tx('home.since', { title: prev.title, time: E.fmtTime(since) }) : (T[`rest.${s.type}`] || '');
       body = `<section class="card status">${top}
-        <div class="timerrow">${ringFor(left, total)}<div><div class="q">${tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) })}</div><p class="small muted">${[T[`rest.${s.type}`], since ? sub : ''].filter(Boolean).join(' ')}</p></div></div>
+        <div class="timerrow">${ringFor(left, total)}<div><div class="q">${tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) })}</div><p class="small muted">${T[`rest.${s.type}`] || ''}</p></div></div>
         <div class="spread">${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : '<span></span>'}<button type="button" class="linkbtn" data-act="doneNow" data-val="${b.id}">${T['home.doneEarlyShort']}</button></div>
-      </section>
-      ${thisTime(b, t)}`;
+        ${stepLine(b, t)}
+      </section>`;
     } else if (s.type === 'divide' && !(b.ready && b.ready.divide)) {
       // The dough decides: is the rise over?
       const late = Math.round(-left / E.MIN);
@@ -659,8 +658,8 @@ function viewBake() {
           <div><dt>${T['ready.oven']}</dt><dd>${pv.oven === b.summary.oven ? tx('ready.ovenSame', { when: dayTime(pv.oven) }) : dayTime(pv.oven)}</dd></div></dl>
           <p class="small muted">${pv.oven === b.summary.oven ? T['ready.absorbed'] : T['ready.moved']}</p>
           <button type="button" class="btn" data-act="delay" data-val="${s.id}:${pick.m}">${tx('ready.apply', { d: inLabel(pick.m * E.MIN) })}</button></div>` : ''}
-      </section>
-      ${thisTime(b, t)}`;
+        ${stepLine(b, t)}
+      </section>`;
     } else {
       const cur = acts[curIdx];
       const late = Math.round(-left / E.MIN);
@@ -681,8 +680,8 @@ function viewBake() {
         ${st.done ? `<div class="box soft"><b>${T['cond.doneWhen']}</b><p>${st.done}</p></div>` : ''}
         <button type="button" class="donebar inline" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>
         ${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : ''}
-      </section>
-      ${thisTime(b, t)}`;
+        ${stepLine(b, t)}
+      </section>`;
     }
   } else if (t.state === 'ready') {
     body = `<section class="card status">${chip(T['ready.chip'], '', ICON.check())}

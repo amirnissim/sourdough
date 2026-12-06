@@ -1,5 +1,6 @@
 # Versions
 
+- **5.3.4** – The "הפעם הזו בבית" list is gone from the bake page. In its place, one line at the foot of the card: "צעד 2 מתוך 6 · הקודם בוצע ב־13:30 · ביטול", with ביטול taking back the last סיימתי. The resting card no longer repeats when the previous step was done.
 - **5.3.3** – A time at home with a single step (the wake-up and final feeds) no longer repeats that step under "הפעם הזו בבית"; the list shows only when the time at home has more than one step.
 - **5.3.2** – The live strip shows progress again, without a line: a small ring around its icon fills from the last time at home toward the next one (or toward the next step, at home), and breathes slowly while the bread works. While waiting, the strip counts down: "הבא: האכלה סופית · בעוד כ־8 שעות".
 - **5.3.1** – The principles on ברוכים הבאים are four tiles, two by two, each with its own icon (fork and knife, a cycle, an hourglass, a light bulb), in place of the list. The live strip now shows on every screen, המאפייה included, except the page of the bake it shows and the new-bake screens, whose save button sits in the same place; its thin progress line, which clashed with buttons above it, is gone.

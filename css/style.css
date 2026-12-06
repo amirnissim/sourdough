@@ -573,3 +573,5 @@ li.swipe .bakerow { flex: 1; min-width: 0; border-bottom: none; padding-inline-e
 @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .lring.wait .fill { animation: breathe 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .lring.wait .fill { animation: none; } }
+.stepline { text-align: center; margin: 2px 0 0; }
+.stepline .linkbtn { display: inline; padding: 0; min-height: 0; font-size: inherit; text-decoration: underline; }
