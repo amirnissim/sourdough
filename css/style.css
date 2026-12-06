@@ -411,19 +411,11 @@ textarea { font: inherit; font-size: 16px; color: var(--text); border: 1px solid
 .legend .lg.home { background: var(--accent); }
 .legend .lg.oven { background: var(--accent-text); }
 
-/* 4.1: past bakes slide aside to show "מחיקה" */
-.row.hist.swipe { position: relative; padding: 0; display: block; overflow: hidden; }
-.swipein { position: relative; z-index: 1; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: var(--card); transition: transform .2s ease; touch-action: pan-y; }
-.swipein.dragging { transition: none; }
-.histdel { position: absolute; top: 0; bottom: 0; width: 88px; border: none; background: #A6452E; color: #fff; font-size: 15px; font-weight: 600; }
-.histdel.l { left: 0; }
-.histdel.r { right: 0; }
 .endlinks .linkbtn.small { font-size: 13px; }
 /* "עוד אפשרויות" on the times screen */
 .moretoggle { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 32px; padding: 0; border: none; background: none; color: inherit; text-align: start; }
 .moretoggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .k .ratiolink { color: var(--k-muted); text-decoration: underline; text-underline-offset: 3px; }
-.swipein, .swipein a, .swipein img { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
 
 /* ---------- 5.0: המאפייה lists, the bake page, the live bar ---------- */
 .grouphead { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
@@ -448,10 +440,6 @@ li:last-child > .bakerow, li:last-child .bakerow { border-bottom: none; }
 .minidots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
 .minidots i.done { background: var(--accent); }
 .minidots i.cur { background: var(--card); box-shadow: inset 0 0 0 2px var(--accent); }
-.row.hist.swipe { position: relative; padding: 0; display: block; overflow: hidden; border-bottom: 1px solid var(--line); }
-.row.hist.swipe:last-child { border-bottom: none; }
-.swipein { padding: 0; }
-.swipein .bakerow { border-bottom: none; background: var(--card); }
 .fab { position: fixed; left: max(18px, calc(50% - 242px)); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 18; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 22px 0 18px; border-radius: 28px; border: none; background: var(--accent); color: #fff; font-size: 16px; font-weight: 500; box-shadow: 0 4px 14px rgba(75, 62, 54, .28); }
 body[data-route="mine"] main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 
@@ -547,14 +535,13 @@ body.sheet-open { overflow: hidden; }
 .card.hero .sugg { font-size: 18px; color: var(--accent-text); }
 .card.hero .center { align-self: center; min-height: 40px; display: inline-flex; align-items: center; }
 
-/* 5.2: every list row slides aside to show "מחיקה", and carries its own ⋮ */
-li.swipe { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
-li.swipe:last-child { border-bottom: none; }
-li.swipe .swipein { padding: 0; align-items: center; gap: 0; }
-li.swipe .bakerow { flex: 1; min-width: 0; border-bottom: none; padding-inline-end: 4px; }
+/* every list row carries its own ⋮ */
+li.rowitem { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+li.rowitem:last-child { border-bottom: none; }
+li.rowitem .rowin { display: flex; align-items: center; background: var(--card); }
+li.rowitem .bakerow { flex: 1; min-width: 0; border-bottom: none; padding-inline-end: 4px; }
 .rowmenu { flex: none; width: 44px; height: 44px; margin-inline-end: 6px; border: none; border-radius: 50%; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
 .rowmenu[aria-expanded="true"], .rowmenu:active { background: var(--soft); color: var(--accent-text); }
-.abovefab { margin-bottom: 76px; }
 .livebar .aside { flex: none; font-weight: 500; }
 .livebar:not(.hot) .aside { color: var(--text); }
 /* 5.3.1: the principles as four tiles */

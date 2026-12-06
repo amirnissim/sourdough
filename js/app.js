@@ -381,10 +381,9 @@ function photoThumb(entry, cls = 'thumb') {
 }
 const dayDate = (ms) => { const d = new Date(ms); return `${E.DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`; };
 
-// A row in any of the lists: slides aside to show "מחיקה", and opens its own ⋮ menu.
-function swipeRow(id, delAct, href, inner) {
-  const del = (side) => `<button type="button" class="histdel ${side}" data-act="${delAct}" data-val="${id}" tabindex="-1" aria-hidden="true">${T['hist.delete']}</button>`;
-  return `<li class="swipe">${del('l')}${del('r')}<div class="swipein" draggable="false">
+// A row in any of the lists: tap to open, ⋮ for its menu (delete is there).
+function listRow(id, href, inner) {
+  return `<li class="rowitem"><div class="rowin">
     <a class="bakerow" href="${href}">${inner}</a>
     <button type="button" class="rowmenu" data-act="menu" data-val="${id}" aria-label="${T['menu.label']}" aria-haspopup="menu" aria-expanded="${menuOpen === id}">${ICON.dots()}</button></div></li>`;
 }
@@ -394,14 +393,14 @@ function bakeRow(b, t) {
   const lead = t.state === 'planned'
     ? `<span class="lead soft">${ICON.calendar()}</span>`
     : `<span class="lead strong">${ICON.bread('#fff')}</span>`;
-  return swipeRow(b.id, 'delBake', bakeHref(b), `${lead}
+  return listRow(b.id, bakeHref(b), `${lead}
     <span class="body"><span class="title">${bakeName(b)}</span><span class="status${t.state === 'home' ? ' hot' : ''}">${l.status}</span>
     <span class="detail">${t.state === 'planned' ? '' : miniDots(t)}${l.meta}</span></span>`);
 }
 
 function pastRow(e) {
   const status = [e.rating ? T[`rate.${e.rating}`] : T['hist.noRating'], noteText(e)].filter(Boolean).join(' · ');
-  return swipeRow(e.id, 'delHist', `#/past?${q()}&id=${e.id}`, `${photoThumb(e)}
+  return listRow(e.id, `#/past?${q()}&id=${e.id}`, `${photoThumb(e)}
     <span class="body"><span class="title">${dayDate(e.at)}</span><span class="status">${status}</span><span class="detail">${recipeLine(e.n, e.flour, e.wl)}</span></span>`);
 }
 
@@ -486,7 +485,6 @@ function viewMine() {
   const empty = !live.length && !planned.length;
   if (empty) parts.push(nextBreadCard());
   if (past.length) parts.push(group(T['bakery.past'], past.length, past.slice(0, 30).map(pastRow).join('')));
-  if (all.length || past.length) parts.push(`<p class="small muted center${empty ? '' : ' abovefab'}">${T['bakery.swipe']}</p>`);
   // The ⋮ of a row opens its menu here, over the list.
   const open = menuOpen && (all.find(({ b }) => b.id === menuOpen) || past.find((e) => e.id === menuOpen));
   if (open) parts.push(open.b ? menuSheet(open.b, open.t) : pastMenu(open));
@@ -1479,10 +1477,6 @@ app.addEventListener('click', async (e) => {
     case 'more': showMore = !showMore; render(); break;
     case 'menu': menuOpen = menuOpen ? false : (val || routeId()); confirmCancel = false; confirmDelete = false; render(); break;
     case 'menuClose': menuOpen = false; confirmCancel = false; confirmDelete = false; render(); break;
-    case 'delBake':
-      B.removeBake(val);
-      toast(T['toast.deleted']); render();
-      break;
     case 'menuDelHist':
       if (!confirmDelete) { confirmDelete = true; render(); break; }
       confirmDelete = false; menuOpen = false;
@@ -1552,9 +1546,6 @@ app.addEventListener('click', async (e) => {
       render();
       break;
     }
-    case 'delHist':
-      S.deleteEntry(val).then(() => { toast(T['toast.deleted']); render(); });
-      break;
     case 'delPast':
       if (!confirmDelete) { confirmDelete = true; render(); break; }
       confirmDelete = false;
@@ -1624,56 +1615,6 @@ app.addEventListener('change', (e) => {
     if (m) update({ day: m[1], time: `${m[2]}:${Number(m[3]) < 30 ? '00' : '30'}` });
   }
 });
-
-// ---------- swipe a past bake aside to show "מחיקה" ----------
-const OPEN = 88;
-let sw = null;
-let swallowClick = false;
-const setX = (el, x) => { el.dataset.x = x; el.style.transform = x ? `translateX(${x}px)` : ''; };
-app.addEventListener('pointerdown', (e) => {
-  // A finger on "מחיקה" must not close its row: the row would slide back under the finger
-  // before it lifts, and the tap would open the bake instead of deleting it.
-  if (e.target.closest('.histdel')) return;
-  const el = e.target.closest('.swipein');
-  app.querySelectorAll('.swipein[data-x]').forEach((o) => { if (o !== el && Number(o.dataset.x)) setX(o, 0); });
-  if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  sw = { el, x: e.clientX, y: e.clientY, base: Number(el.dataset.x || 0), dx: 0, moved: false };
-});
-app.addEventListener('pointermove', (e) => {
-  if (!sw) return;
-  const dx = e.clientX - sw.x; const dy = e.clientY - sw.y;
-  if (!sw.moved) {
-    if (Math.abs(dx) < 8) return;
-    if (Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
-    sw.moved = true;
-    sw.el.classList.add('dragging');
-    try { sw.el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  }
-  sw.dx = dx;
-  const x = Math.max(-OPEN - 20, Math.min(OPEN + 20, sw.base + dx));
-  sw.el.style.transform = `translateX(${x}px)`;
-});
-const endSwipe = () => {
-  if (!sw) return;
-  const { el, moved, base, dx } = sw;
-  sw = null;
-  el.classList.remove('dragging');
-  if (!moved) return;
-  const x = base + dx;
-  setX(el, x > OPEN / 2 ? OPEN : x < -OPEN / 2 ? -OPEN : 0);
-  swallowClick = true;
-  setTimeout(() => { swallowClick = false; }, 80);
-};
-app.addEventListener('pointerup', endSwipe);
-app.addEventListener('pointercancel', endSwipe);
-// After a swipe, don't treat the finger lifting as a tap. A tap on an open row closes it.
-app.addEventListener('click', (e) => {
-  const el = e.target.closest('.swipein');
-  if (swallowClick || (el && Number(el.dataset.x))) {
-    e.preventDefault(); e.stopPropagation();
-    if (el && !swallowClick) setX(el, 0);
-  }
-}, true);
 
 // Notes are saved as they are typed, without redrawing the screen.
 let noteTimer;
