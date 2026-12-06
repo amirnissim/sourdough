@@ -1,5 +1,6 @@
 # Versions
 
+- **5.7.7** – The "להתחיל עכשיו את …" link is gone from the waiting card: it added weight for something rarely needed. Starting a stage early stays possible underneath, for a quieter way in.
 - **5.7.6** – Starting a stage early: while the bread waits, the bake page offers "להתחיל עכשיו את …" for the next stage. It opens at once, its first step counts as now, and the steps after it are timed from what you mark – the rest of the stage moves earlier with you.
 - **5.7.5** – The welcome calendar is back to the soft-column look you picked: the hours 06, 12, 18 on its right, each column from 05:00 to midnight, the oven in its warm orange. Still היום, מחר, מחרתיים, and still the beta tag by the title.
 - **5.7.4** – Welcome calendar: always היום, מחר, מחרתיים, as three soft columns (at most 300×220px) in the site's own colours, with no night, fridge band or hours – only each stage at home by name. Late in the evening the bake it shows is kept within the day after tomorrow, and "מתחילים" opens exactly that bake. The beta tag is back beside the title.

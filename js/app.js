@@ -696,8 +696,7 @@ function viewBake() {
     body = `<section class="card status">
       ${planned ? chip(T['planned.chip'], '', ICON.calendar()) : justDone ? '' : chip(T['away.chip'], '', ICON.hourglass('', 'currentColor'))}
       <div><div class="big">${tx('away.free', { when: whenShort(nb.start) })}</div>
-      ${(() => { const sub = planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''; return sub ? `<p class="muted">${sub}</p>` : ''; })()}
-      ${!planned && nb ? `<button type="button" class="linkbtn small" data-act="startEarly" data-val="${b.id}">${tx('away.startEarly', { title: sessWhatShort(nb) })}</button>` : ''}</div>
+      ${(() => { const sub = planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''; return sub ? `<p class="muted">${sub}</p>` : ''; })()}</div>
       ${meter}
       ${sessionsBar(t)}
       ${planned ? `<p class="small muted">${T['planned.edit']} <button type="button" class="linkbtn" data-act="edit" data-val="${b.id}">${T['planned.change']}</button></p>` : ''}
