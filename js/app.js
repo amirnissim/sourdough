@@ -572,8 +572,9 @@ function ringFor(ms, total) {
   return ring(String(mins), T['time.minutesUnit'], pct);
 }
 
+// The steps still ahead; what was done is under "בוצע".
 function homeTimes(t) {
-  const rows = t.blocks.map((blk) => {
+  const rows = t.blocks.filter((blk) => !blk.done).map((blk) => {
     const range = blk.end - blk.start > 30 * E.MIN ? `${dayTime(blk.start)}–${E.fmtTime(blk.end)}` : dayTime(blk.start);
     return `<li class="row mini${blk.done ? ' past' : ''}">${blk.done ? ICON.check() : ICON.house(T['common.house'])}<span class="body"><span class="title">${sessWhat(blk)}</span></span><span class="time wide">${range}</span></li>`;
   }).join('');
@@ -712,8 +713,8 @@ function viewBake() {
     ${shape ? `<section class="card"><p class="q">${T['confirm.shape']}</p><div class="row2"><button type="button" class="btn" data-act="confirmShape" data-val="yes">${T['confirm.yes']}</button><button type="button" class="btn outline" data-act="confirmShape" data-val="no">${T['confirm.no']}</button></div><p class="small muted">${T['confirm.shapeNote']}</p></section>` : ''}
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}
-    ${justDone ? `<div class="grouphead"><h2>${T['away.whatDone']}</h2></div><ul class="card list ticks">${lastDone.steps.map((s) => `<li class="done"><button type="button" class="tick" data-act="toggleMark" data-val="${s.id}" aria-pressed="true" aria-label="${tx('away.undo', { title: s.title })}">${ICON.check()}</button><span class="txt">${s.title}</span><span class="tm">${E.fmtTime(b.marks[s.id])}</span></li>`).join('')}</ul><p class="small muted">${T['away.undoHint']}</p>` : ''}
-    <div class="spread"><h2>${tx('away.homeTimes', { n: t.blocks.length })}</h2><a class="small" href="#/plan?${b.q}&id=${b.id}">${T['away.allSteps']}</a></div>
+    ${justDone ? `<div class="grouphead"><h2>${T['away.whatDone']}</h2></div><ul class="card list ticks">${lastDone.steps.map((s) => `<li class="done"><button type="button" class="tick" data-act="toggleMark" data-val="${s.id}" aria-pressed="true" aria-label="${tx('away.undo', { title: s.title })}">${ICON.check()}</button><span class="txt">${s.title}</span><span class="tm">${E.fmtTime(b.marks[s.id])}</span></li>`).join('')}</ul>` : ''}
+    <div class="spread"><h2>${tx('away.homeTimes', { n: t.blocks.filter((x) => !x.done).length })}</h2><a class="small" href="#/plan?${b.q}&id=${b.id}">${T['away.allSteps']}</a></div>
     ${homeTimes(t)}`;
   }
   return `${head}${body}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}`;
