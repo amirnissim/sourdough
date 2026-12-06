@@ -1165,61 +1165,54 @@ function viewSeasons() {
   ${ratioTable()}`;
 }
 
-// The next convenient bake, drawn as an illustration: one column a day, each stage at home by name.
-// Nights are drawn short (the day is what matters), and stages never overlap. It is the plan "מתחילים" opens.
-const WCAL_NIGHT = 6; // % of a column for 00–07, and again for 23–24 is a third of that
-function wcalY(ms, ds) {
-  const h = (ms - ds) / E.HOUR;
-  if (h <= 7) return (Math.max(0, h) / 7) * WCAL_NIGHT;
-  if (h >= 23) return 100 - WCAL_NIGHT / 3 + ((Math.min(24, h) - 23) * WCAL_NIGHT) / 3;
-  return WCAL_NIGHT + ((h - 7) / 16) * (100 - WCAL_NIGHT - WCAL_NIGHT / 3);
-}
-function welcomeCal() {
+// The bake the welcome page shows and "מתחילים" opens: the next convenient one,
+// kept within today, tomorrow and the day after so the calendar always holds it.
+function welcomeBake() {
   const base = { ...st, ...lastRecipe() };
   const s = { ...base, ...suggested(base), fr: null, r: null, age: ageFor(starterDays()) || st.age };
-  const res = planFor(s);
-  const blocks = E.homeBlocks(res.steps);
+  const last = new Date(); last.setHours(0, 0, 0, 0); last.setDate(last.getDate() + 2);
+  if (ovenDate(s) >= new Date(last.getTime() + 24 * E.HOUR)) s.day = isoDay(last);
+  return s;
+}
+
+// That bake, drawn as an illustration: three soft columns (today, tomorrow, the day after),
+// each stage at home by name, in the site's own colours. No hours, no night: only the shape of the plan.
+const wcalY = (ms, ds) => Math.max(0, Math.min(100, ((ms - ds) / (24 * E.HOUR)) * 100));
+function welcomeCal() {
+  const s = welcomeBake();
+  const blocks = E.homeBlocks(planFor(s).steps);
   if (!blocks.length) return '';
-  const day0 = new Date(blocks[0].steps[0].at); day0.setHours(0, 0, 0, 0);
-  const last = blocks[blocks.length - 1];
-  const days = [];
-  for (const d = new Date(day0); d.getTime() <= last.steps[0].at && days.length < 4; d.setDate(d.getDate() + 1)) days.push(d.getTime());
-  const fridge = res.steps.find((x) => x.id === 'fridgeWait');
+  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
   const MINH = 11; const GAP = 2; // in % of the column: the calendar has a fixed height, so a name always fits
-  const cols = days.map((ds) => {
-    const next = new Date(ds); next.setDate(next.getDate() + 1);
-    let inner = `<span class="wn" style="top:0;height:${WCAL_NIGHT}%"></span><span class="wn" style="bottom:0;height:${WCAL_NIGHT / 3}%"></span>`;
-    // The night in the fridge, as on the times screen: a striped band.
-    if (fridge && fridge.until > ds && fridge.at < next.getTime()) {
-      const a = wcalY(Math.max(fridge.at, ds), ds); const z = wcalY(Math.min(fridge.until, next.getTime()), ds);
-      if (z - a > 1) inner += `<span class="wf" style="top:${a.toFixed(1)}%;height:${(z - a).toFixed(1)}%"></span>`;
-    }
-    let floor = 0;
+  const cols = [0, 1, 2].map((k) => {
+    const d = new Date(day0); d.setDate(d.getDate() + k); const ds = d.getTime();
+    const n = new Date(d); n.setDate(n.getDate() + 1); const next = n.getTime();
+    let inner = ''; let floor = 0;
     for (const blk of blocks) {
       const a = blk.steps[0].at;
-      if (a < ds || a >= next.getTime()) continue;
+      if (a < ds || a >= next) continue;
       const z = blk.steps[blk.steps.length - 1];
       const end = Math.max(z.at + (z.dur || 0) * E.MIN, a);
       let top = Math.max(wcalY(a, ds), floor);
-      let h = Math.max(wcalY(end, ds) - wcalY(a, ds), MINH);
-      if (top + h > 100) { top = Math.max(floor, 100 - h); }
+      const h = Math.max(wcalY(end, ds) - wcalY(a, ds), MINH);
+      if (top + h > 100) top = Math.max(floor, 100 - h);
       floor = top + h + GAP;
       const oven = blk.steps.some((x) => x.type === 'bake');
       inner += `<span class="wb${oven ? ' oven' : ''}" style="top:${top.toFixed(1)}%;height:${h.toFixed(1)}%">${T[`sess.${blk.steps[0].type}`]}</span>`;
     }
-    return `<div class="wcol"><span class="wh">${E.fmtDay(ds)}</span><div class="wtrack">${inner}</div></div>`;
+    return `<div class="wcol"><span class="wh">${T[`welcome.day${k}`]}</span><div class="wtrack">${inner}</div></div>`;
   }).join('');
   return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${cols}</div>`;
 }
 
 function viewWelcome() {
   return `<div class="wpage">
-  ${header({ title: T['welcome.title'] })}
+  ${header({ title: T['welcome.title'], badge: true })}
   <p class="wsub">${T['welcome.lead']}</p>
   <ol class="wsteps">${C.WELCOME_HOW.map((x, i) => `<li><b aria-hidden="true">${i + 1}</b><span>${x}</span></li>`).join('')}</ol>
   ${welcomeCal()}
   <div class="wsp"></div>
-  <button type="button" class="btn" data-act="newBake">${T['welcome.hasStarter']}</button>
+  <button type="button" class="btn" data-act="newBake" data-val="welcome">${T['welcome.hasStarter']}</button>
   <a class="wlink" href="${link('starter')}">${T['welcome.noStarter']}</a>
   </div>`;
 }
@@ -1469,9 +1462,12 @@ app.addEventListener('click', async (e) => {
     }
     case 'newBake':
       editId = null;
-      Object.assign(st, lastRecipe());
-      Object.assign(st, suggested(st)); st.fr = null; st.r = null;
-      if (ageFor(starterDays())) st.age = ageFor(starterDays());
+      if (val === 'welcome') Object.assign(st, welcomeBake());
+      else {
+        Object.assign(st, lastRecipe());
+        Object.assign(st, suggested(st)); st.fr = null; st.r = null;
+        if (ageFor(starterDays())) st.age = ageFor(starterDays());
+      }
       save(); go('newbake');
       break;
     case 'save': {
