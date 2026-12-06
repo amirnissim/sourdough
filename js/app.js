@@ -8,7 +8,6 @@ import * as B from './bakes.js';
 
 const app = document.getElementById('app');
 const STORE_KEY = 'sourdough:last';
-const SPEAK_KEY = 'sourdough:speak-auto';
 const WELCOME_KEY = 'sourdough:welcomed';
 
 // ---------- icons (inline SVG, stroke only) ----------
@@ -162,7 +161,6 @@ let zoomId = null;
 let notYet = false;
 let notYetMins = 60;
 let editId = null;
-let lastSpoken = '';
 const alerted = new Set();
 
 // 4.x kept one active bake and one saved plan. Both become bakes in the list.
@@ -575,20 +573,6 @@ function homeTimes(b, t) {
   return `<ul class="card list hometimes">${rows}</ul>`;
 }
 
-// One line at the foot of the card: where this step stands in the time at home,
-// and a way to take back the last "סיימתי".
-function stepLine(b, t) {
-  const steps = t.block.steps;
-  const i = steps.indexOf(t.step);
-  const prev = steps.slice(0, Math.max(0, i)).reverse().find((x) => b.marks[x.id] != null);
-  const parts = [];
-  if (steps.length > 1) parts.push(tx('home.stepOf', { i: i + 1, n: steps.length }));
-  if (prev) parts.push(tx('home.prevDone', { time: E.fmtTime(b.marks[prev.id]) }));
-  if (!parts.length) return '';
-  const undo = prev ? ` · <button type="button" class="linkbtn" data-act="toggleMark" data-val="${prev.id}" aria-label="${tx('away.undo', { title: prev.title })}">${T['home.undo']}</button>` : '';
-  return `<p class="stepline small muted">${parts.join(' · ')}${undo}</p>`;
-}
-
 function actionList(b, s, acts, curIdx) {
   return `<ul class="card list ticks big">${acts.map((x, i) => {
     const done = i < curIdx;
@@ -615,10 +599,11 @@ function viewBake() {
     const acts = stepActions(s, b);
     const curIdx = Math.min((b.ticks && b.ticks[s.id]) || 0, acts.length);
     const left = t.stepAt - now;
-    const speak = 'speechSynthesis' in window ? `<button type="button" class="ghostpill" data-act="speak" aria-pressed="${!!load(SPEAK_KEY)}">${ICON.speaker()} ${T[load(SPEAK_KEY) ? 'speak.on' : 'speak.off']}</button>` : '';
-    // A finished time at home, opened again to look at it, isn't late and has no end.
+    // A finished time at home, opened again to look at it, isn't late.
     const look = B.reviewing(b, t.block, now);
-    const top = `<div class="spread">${chip(look ? T['home.chipLook'] : tx('home.chip', { time: E.fmtTime(t.block.end) }), 'strong')}${speak}</div>${sessionsBar(t, true, b)}`;
+    // While resting there is nothing to do, so no instructions; while a step is on, "הוראות" sits at the top.
+    const how = HOW[s.type] ? `<div class="spread end"><button type="button" class="ghostpill" data-act="zoom" data-val="${s.id}">${ICON.book('currentColor', 18)} ${T['home.how']}</button></div>` : '';
+    const top = sessionsBar(t, true, b);
     // The first step of a time at home is shown as "now" as soon as the time at home opens.
     const opening = B.opening(b, t, s, now);
     if (left > E.MIN && !opening) {
@@ -629,8 +614,6 @@ function viewBake() {
       const total = since ? t.stepAt - since : 60 * E.MIN;
       body = `<section class="card status">${top}
         <div class="timerrow">${ringFor(left, total)}<div><div class="q">${tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) })}</div><p class="small muted">${T[`rest.${s.type}`] || ''}</p></div></div>
-        <div class="spread">${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : '<span></span>'}<button type="button" class="linkbtn" data-act="doneNow" data-val="${b.id}">${T['home.doneEarlyShort']}</button></div>
-        ${stepLine(b, t)}
       </section>`;
     } else if (s.type === 'divide' && !(b.ready && b.ready.divide)) {
       // The dough decides: is the rise over?
@@ -642,7 +625,7 @@ function viewBake() {
       const pick = notYet ? opts.find((o) => o.m === notYetMins) || opts[1] : null;
       const pv = pick && B.previewDelay(b, s.id, pick.m);
       const pt = pv && B.track(pv.bake, now);
-      body = `<section class="card status">${top}
+      body = `<section class="card status">${how}${top}
         <div><div class="label">${T['home.now']}</div><div class="big">${T['ready.q']}</div>${late > 15 && !look ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
         <div class="box soft"><b>${T['cond.startWhen']}</b><p>${T['cond.divide.start']}</p></div>
         <div class="row2"><button type="button" class="btn" data-act="ready" data-val="${s.id}">${T['ready.yes']}</button><button type="button" class="btn outline" data-act="notYet" aria-expanded="${notYet}">${T['ready.no']}</button></div>
@@ -653,7 +636,6 @@ function viewBake() {
           <div><dt>${T['ready.oven']}</dt><dd>${pv.oven === b.summary.oven ? tx('ready.ovenSame', { when: dayTime(pv.oven) }) : dayTime(pv.oven)}</dd></div></dl>
           <p class="small muted">${pv.oven === b.summary.oven ? T['ready.absorbed'] : T['ready.moved']}</p>
           <button type="button" class="btn" data-act="delay" data-val="${s.id}:${pick.m}">${tx('ready.apply', { d: inLabel(pick.m * E.MIN) })}</button></div>` : ''}
-        ${stepLine(b, t)}
       </section>`;
     } else {
       const cur = acts[curIdx];
@@ -665,7 +647,7 @@ function viewBake() {
       const st = C.STEP_TEXT[s.type] || {};
       // The main action sits in the card, where reading the step ends; it no longer floats over the page.
       bar = cur && cur.timer ? (timerOn ? (tLeft > 0 ? T['home.skipTimer'] : T['home.continue']) : T['home.startTimer']) : T['home.done'];
-      body = `<section class="card status">${top}
+      body = `<section class="card status">${how}${top}
         ${timerOn ? `<div class="timerrow">${ringFor(Math.max(0, tLeft), cur.timer * E.MIN)}<div><div class="q">${tLeft > 0 ? tx('home.timerUntil', { what: cur.text, time: E.fmtTime(tStart + cur.timer * E.MIN) }) : T['home.timerDone']}</div></div></div>` : ''}
         <div><div class="label">${T['home.now']}</div><div class="big">${s.title}</div>${late > 15 && curIdx === 0 && !look ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : ''}</div>
         ${st.start && curIdx === 0 ? `<div class="box soft"><b>${T['cond.startWhen']}</b><p>${st.start}</p></div>` : ''}
@@ -674,8 +656,6 @@ function viewBake() {
         ${s.type === 'bake' && s.amt && s.amt.n > 1 && (s.amt.method || 'pot') === 'pot' ? `<p class="small muted">${T['act.bake.onePot']}</p>` : ''}
         ${st.done ? `<div class="box soft"><b>${T['cond.doneWhen']}</b><p>${st.done}</p></div>` : ''}
         <button type="button" class="donebar inline" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>
-        ${HOW[s.type] ? `<button type="button" class="linkbtn start" data-act="zoom" data-val="${s.id}">${T['home.how']} ←</button>` : ''}
-        ${stepLine(b, t)}
       </section>`;
     }
   } else if (t.state === 'ready') {
@@ -696,7 +676,7 @@ function viewBake() {
       return `<div class="meter"><div class="spread small muted"><span>${T['away.inFridge']}</span><span>${tx('away.fridgeHours', { done: E.fmtHours(Math.round(done / E.MIN / 30) * 30), total: E.fmtHours(Math.round(total / E.MIN / 30) * 30) })}</span></div><div class="bar"><div style="width:${Math.round(Math.min(1, done / total) * 100)}%"></div></div></div>`;
     })() : '';
     body = `<section class="card status">
-      ${planned ? chip(T['planned.chip'], '', ICON.calendar()) : justDone ? '' : chip(T['away.chip'], '', ICON.hourglass('', 'currentColor'))}
+      ${planned ? chip(T['planned.chip'], '', ICON.calendar()) : ''}
       <div><div class="big">${tx('away.free', { when: whenShort(nb.start) })}</div>
       ${(() => { const sub = planned ? tx('planned.then', { title: nb.steps[0].title }) : fridge ? T['away.fridgeTitle'] : t.wait ? t.wait.title : ''; return sub ? `<p class="muted">${sub}</p>` : ''; })()}</div>
       ${meter}
@@ -738,6 +718,7 @@ function zoomSheet(b, t) {
   return `<div class="scrim" data-act="zoomClose"></div><div class="sheet tall" role="dialog" aria-label="${s.title}">
     <div class="spread"><span class="small muted">${E.fmtTime(t.eff[s.id])} · ${bakeName(b)}</span><button type="button" class="iconbtn" data-act="zoomClose" aria-label="${T['common.close']}">${ICON.close()}</button></div>
     <h2 class="huge">${s.title}</h2>
+    ${'speechSynthesis' in window ? `<button type="button" class="ghostpill" data-act="readNow">${ICON.speaker()} ${T['speak.read']}</button>` : ''}
     ${ph ? photo(ph[0], ph[1]) : ''}
     ${parts.length ? `<ol class="howto">${parts.map((p) => `<li>${p}</li>`).join('')}</ol>` : ''}
     ${key && T[`${key}.tip`] ? `<div class="tip">${T[`${key}.tip`]}</div>` : ''}
@@ -958,15 +939,17 @@ function tlStep(s, state = {}) {
   const g = C.STEP_GUIDE[s.type];
   const mixing = s.type === 'autolyse' ? `<div>${C.MIX[st.mx].text}</div>` : '';
   const methods = isBake ? `<div class="small muted">${tx('plan.bakingIn', { method: E.METHODS[st.method].label })}</div>` : '';
-  const dot = state.done ? `<span class="dot" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : '<span class="dot"></span>';
-  return `<li class="tl step${cls}${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node">${dot}</span>
-    <details class="tb" id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary><span class="tm">${time}</span><span class="tt">${s.title}</span>${now}${conflictLine}${nudged}</summary>
+  const dot = state.undo ? `<button type="button" class="dot" data-act="toggleMark" data-val="${s.id}" aria-label="${tx('away.undo', { title: s.title })}">${ICON.check()}</button>`
+    : state.done ? `<span class="dot" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : '<span class="dot"></span>';
+  const now2 = state.startNow ? `<button type="button" class="startnow" data-act="startEarly" data-val="${state.startNow}">${T['plan.startNow']}</button>` : '';
+  return `<li class="tl step${cls}${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node">${dot}</span><div class="tb">
+    <details id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary><span class="tm">${time}</span><span class="tt">${s.title}</span>${now}${conflictLine}${nudged}</summary>
     <div class="more">
       ${s.detail ? `<div>${s.detail}</div>` : ''}${methods}${mixing}${s.ratio ? ratioLink(s.ratio) : ''}
       ${ph ? photo(ph[0], ph[1]) : ''}
       ${t.start ? `<div><b>${T['cond.startWhen']}</b> ${t.start}</div>` : ''}${t.done ? `<div><b>${T['cond.doneWhen']}</b> ${t.done}</div>` : ''}${t.why ? `<div><b>${T['plan.why']}</b> ${t.why}</div>` : ''}
       ${g ? guideLink(g[0], g[1], g[2]) : ''}
-    </div></details></li>`;
+    </div></details>${now2}</div></li>`;
 }
 
 function viewPlan() {
@@ -1026,7 +1009,11 @@ function viewPlan() {
         ? `<button type="button" class="startnow" data-act="startEarly" data-val="${bk.id}">${T['plan.startNow']}</button>` : '';
       return `<li class="tl stage${done ? ' done' : ''}${here ? ' here' : ''}${filled}" id="stage-${x.id}"><span class="node"><span class="dot">${done ? ICON.check() : ''}</span></span><div class="tb"><span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}${early}</div></li>`;
     }
-    return tlStep(it.x, { ...it.state, filled: !!filled });
+    // In the stage on now: a marked step can be un-marked from its ✓, and the step rested toward can start now.
+    const inStage = !!t && t.state === 'home' && !!t.block && t.block.steps.some((y) => y.id === it.x.id);
+    const undo = inStage && bk.marks[it.x.id] != null;
+    const startNow = inStage && t.step && t.step.id === it.x.id && !B.opening(bk, t, it.x) && t.stepAt - Date.now() > E.MIN ? bk.id : '';
+    return tlStep(it.x, { ...it.state, filled: !!filled, undo, startNow, cur: it.state.cur && !startNow });
   }).join('')}</ol>`;
   return `${header({ title: bk ? bakeName(bk) : T['plan.title'], back: bk ? { href: bakeHref(bk), label: T['plan.backBake'] } : { href: '#/mine', label: T['bakery.title'] } })}
   <p class="summary">${summary}</p>
@@ -1289,7 +1276,7 @@ function render(prevRoute) {
   }
   // Keep number ranges like 6–8 in reading order inside right-to-left text.
   const fix = (x) => x.replace(/(\d[\d.,:]*)–(\d[\d.,:]*%?)/g, '⁦$1–$2⁩');
-  const keepOpen = route === 'plan' ? [...app.querySelectorAll('details.tb[open]')].map((d) => d.id) : [];
+  const keepOpen = route === 'plan' ? [...app.querySelectorAll('.tl details[open]')].map((d) => d.id) : [];
   app.innerHTML = fix(html);
   if (route === 'plan' && prevRoute === route) keepOpen.forEach((id) => { const d = document.getElementById(id); if (d) d.open = true; });
   document.getElementById('tabbar').innerHTML = tabbar();
@@ -1317,14 +1304,10 @@ function render(prevRoute) {
     const target = sec && document.getElementById(`sec-${sec}`);
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
   } else if (fk) { const el = app.querySelector(fk); if (el) el.focus({ preventScroll: true }); }
-  // On a bake's page while you are at home: keep the screen on, and read out what changed.
+  // On a bake's page while you are at home: keep the screen on.
   const bk = route === 'bake' && bakeOfRoute();
   const home = bk && B.track(bk).state === 'home';
   if (home) requestWakeLock(); else releaseWakeLock();
-  if (home && load(SPEAK_KEY)) {
-    const text = currentStepText(bk);
-    if (text && text !== lastSpoken) speakText(text);
-  }
 }
 
 async function requestWakeLock() {
@@ -1337,19 +1320,8 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- read aloud, and a sound when a timer ends ----------
 // What to say on a bake's page: the current action, or what comes next and when.
-function currentStepText(b) {
-  const t = B.track(b);
-  const s = t.step;
-  if (!s) return '';
-  if (t.stepAt - Date.now() > E.MIN && !B.opening(b, t, s)) return tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) });
-  const acts = stepActions(s, b);
-  const i = Math.min((b.ticks && b.ticks[s.id]) || 0, acts.length - 1);
-  return i === 0 ? `${s.title}. ${acts[0].text}` : acts[i].text;
-}
-
 function speakText(text) {
   if (!('speechSynthesis' in window) || !text) return;
-  lastSpoken = text;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'he-IL';
@@ -1520,17 +1492,18 @@ app.addEventListener('click', async (e) => {
       if (navStack.length > 1) { e.preventDefault(); history.back(); }
       break;
     case 'mix': update({ mx: val }, { keepTuning: true }); break;
-    case 'speak':
-      store(SPEAK_KEY, !load(SPEAK_KEY));
-      lastSpoken = '';
-      if (!load(SPEAK_KEY)) stopSpeaking();
-      render();
+    // Read out what the instructions sheet shows, once.
+    case 'readNow': {
+      const sh = app.querySelector('.sheet.tall');
+      if (sh) speakText([...sh.querySelectorAll('h2, .howto li, .tip')].map((x) => x.textContent.trim()).filter(Boolean).map((x) => (/[.!?:]$/.test(x) ? x : `${x}.`)).join(' '));
       break;
+    }
     case 'more': showMore = !showMore; render(); break;
     // Starting the next stage before its time (out of the house later, say): it opens now, and its steps count from what you mark.
     case 'startEarly': {
       const b = B.getBake(val); const t = b && B.track(b);
-      if (t && t.next) { b.early = t.next.steps[0].id; B.putBake(b); }
+      if (t && t.state === 'home' && t.step) { b.early = t.step.id; B.putBake(b); }
+      else if (t && t.next) { b.early = t.next.steps[0].id; B.putBake(b); }
       location.hash = bakeHref(b);
       break;
     }

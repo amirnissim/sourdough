@@ -167,5 +167,6 @@ export function mark(b, stepId, at) {
   return b;
 }
 
-// The first step of a stage counts as "now" from a quarter of an hour before it, or as soon as the stage was started early.
-export const opening = (b, t, s, now = Date.now()) => !!t.block && t.block.steps[0] === s && (t.stepAt - now <= 15 * MIN || b.early === s.id);
+// A step counts as "now" before its time when it opens a stage (a quarter of an hour ahead),
+// or when it was started early – a stage from כל הצעדים, or a step rested toward.
+export const opening = (b, t, s, now = Date.now()) => (!!t.block && t.block.steps[0] === s && t.stepAt - now <= 15 * MIN) || (!!s && b.early === s.id);
