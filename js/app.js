@@ -965,7 +965,8 @@ function viewPlan() {
   const now = Date.now();
   const t = bk ? B.track(bk, now) : null;
   const curId = t ? (t.state === 'home' && t.step ? t.step.id : t.wait ? t.wait.id : null) : null;
-  const blocks = E.homeBlocks(steps);
+  // Stages keep the shape of the plan: a step marked early never splits its stage in two.
+  const blocks = t ? t.blocks : E.homeBlocks(steps);
   const blockOf = new Map();
   blocks.forEach((blk) => blk.steps.forEach((x) => blockOf.set(x.id, blk)));
   const tb = (blk) => t && t.blocks.find((x) => x.steps[0].id === blk.steps[0].id);
@@ -993,12 +994,12 @@ function viewPlan() {
     const k = E.dayKey(x.at);
     if (k !== day) { day = k; items.push({ kind: 'day', ms: x.at }); }
     const blk = blockOf.get(x.id);
-    if (blk && blk.steps[0] === x) {
+    if (resting && t.step.id === x.id) items.push({ kind: 'rest', x });
+    if (blk && blk.steps[0].id === x.id) {
       const done = blk.steps.every((y) => stateOf(y).done);
       const here = !!t && t.state === 'home' && !!t.block && t.block.steps[0].id === x.id;
       items.push({ kind: 'stage', x, blk, done, here });
     }
-    if (resting && t.step.id === x.id) items.push({ kind: 'rest', x });
     items.push({ kind: 'step', x, state: stateOf(x) });
   }
   const reached = (it) => (it.kind === 'rest' ? true : it.kind === 'step' ? !!(it.state.done || it.state.cur) : it.kind === 'stage' ? it.done || it.here : false);
