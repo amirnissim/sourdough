@@ -586,10 +586,19 @@ function bakeCal(b, t, now) {
   const cols = days.map((d) => {
     const ds = d.getTime(); const key = E.dayKey(ds);
     const lab = key === today ? `<b>${T['days.today']}</b>` : E.dayKey(now + 24 * E.HOUR) === key ? T['days.tomorrow'] : E.DAY_NAMES[d.getDay()];
-    const blocks = t.blocks.filter((blk) => E.dayKey(blk.start) === key).map((blk) => {
-      const top = calY(blk.start, ds); const h = Math.max(13, calY(blk.end, ds) - top);
+    // Blocks of one day never overlap: each starts below the one before it, and the last ones
+    // are pushed up if the day runs out.
+    const mine = t.blocks.filter((blk) => E.dayKey(blk.start) === key);
+    const H = 17.5; const GAP = 2; // a block is one line tall: 16px of the 92px track
+    const pos = mine.map((blk) => ({ blk, top: calY(blk.start, ds), h: Math.max(H, calY(blk.end, ds) - calY(blk.start, ds)) }));
+    pos.forEach((p, i) => { if (i) p.top = Math.max(p.top, pos[i - 1].top + pos[i - 1].h + GAP); });
+    for (let i = pos.length - 1; i >= 0; i -= 1) {
+      const limit = i === pos.length - 1 ? 100 : pos[i + 1].top - GAP;
+      if (pos[i].top + pos[i].h > limit) pos[i].top = Math.max(0, limit - pos[i].h);
+    }
+    const blocks = pos.map(({ blk, top, h }) => {
       const cls = blk.done ? 'd' : blk.current ? 'c' : blk.past ? 'p' : 'f';
-      return `<button type="button" class="cb6 ${cls}" style="top:${Math.min(top, 100 - h).toFixed(1)}%;height:${h.toFixed(1)}%" data-act="toStage" data-val="${blk.steps[0].id}">${sessName(blk)}</button>`;
+      return `<button type="button" class="cb6 ${cls}" style="top:${top.toFixed(1)}%;height:${h.toFixed(1)}%" data-act="toStage" data-val="${blk.steps[0].id}">${sessName(blk)}</button>`;
     }).join('');
     const nl = key === today ? `<i class="nowl" style="top:${calY(now, ds).toFixed(1)}%"></i>` : '';
     return `<div><div class="dh">${lab} · ${d.getDate()}.${d.getMonth() + 1}</div><div class="trk">${blocks}${nl}</div></div>`;
