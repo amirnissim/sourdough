@@ -20,12 +20,14 @@ test('before the first time at home the bake is planned', () => {
   assert.equal(B.track(b, at(4, 15)).state, 'planned');
 });
 
-test('the clock moves the bake on even when nothing is marked', () => {
+test('the clock moves the bake on, but never marks anything', () => {
   const b = makeBake();
   const t = B.track(b, at(5, 2));
   assert.equal(t.state, 'away');
-  assert.ok(t.doneBlocks >= 1);
+  assert.equal(t.doneBlocks, 0);
+  assert.ok(t.blocks[0].past);
   assert.ok(t.unmarked.length >= 1);
+  assert.equal(Object.keys(b.marks).length, 0);
 });
 
 test('inside a time at home the next fold is timed from the fold actually done', () => {
@@ -71,24 +73,53 @@ test('an old active bake is brought over once', () => {
   assert.equal(mem['sourdough:active'], undefined);
 });
 
-test('un-marking a done step brings its time at home back, even after the time is over', () => {
+test('only the last step marked can be un-marked, back to its planned time', () => {
   const b = makeBake();
   const blk = E.homeBlocks(b.steps)[0];
-  const s = blk.steps[blk.steps.length - 1];
   for (const x of blk.steps) B.mark(b, x.id, x.at);
-  const later = s.at + 2 * E.HOUR;
-  assert.notEqual(B.track(b, later).state, 'home');
-  B.unmark(b, s.id, later);
-  const t = B.track(b, later);
-  assert.equal(t.state, 'home');
-  assert.equal(t.step.id, s.id);
-  assert.ok(B.reviewing(b, t.block, later));
-  // Marked again, it keeps the time it was first done.
-  const b2 = JSON.parse(JSON.stringify(b));
-  B.mark(b2, s.id);
-  assert.equal(b2.marks[s.id], s.at);
-  // The reopened time closes again an hour later if the step is left alone.
-  assert.notEqual(B.track(b, later + 61 * E.MIN).state, 'home');
+  const first = blk.steps[0]; const last = blk.steps[blk.steps.length - 1];
+  if (first !== last) assert.equal(B.unmark(b, first.id), false);
+  assert.equal(B.unmark(b, last.id), true);
+  assert.equal(b.marks[last.id], undefined);
+  assert.equal(B.track(b, last.at - E.MIN).eff[last.id], last.at);
+});
+
+test('marking a step marks the ones before it: past ones at their time, the rest now', () => {
+  const b = makeBake();
+  const steps = b.steps.filter((s) => s.presence);
+  const k = steps.findIndex((s) => s.type === 'fold');
+  const fold = steps[k];
+  const now = steps[k - 1].at + 5 * E.MIN; // the step before the fold is due, the fold is not
+  B.markThrough(b, fold.id, now);
+  for (const s of steps.slice(0, k)) assert.ok(b.marks[s.id] != null, s.id);
+  assert.equal(b.marks[steps[k - 1].id], steps[k - 1].at);
+  assert.equal(b.marks[fold.id], now);
+  assert.equal(b.marks[steps[k + 1].id], undefined);
+});
+
+test('a stage done early moves the waits after it, and the fridge keeps the oven in place', () => {
+  const b = makeBake();
+  const blocks = E.homeBlocks(b.steps);
+  const dough = blocks.find((x) => x.steps.some((s) => s.type === 'fold'));
+  const last = dough.steps[dough.steps.length - 1];
+  const next = blocks[blocks.indexOf(dough) + 1].steps[0];
+  B.markThrough(b, last.id, last.at - E.HOUR);
+  const t = B.track(b, last.at - E.HOUR + E.MIN);
+  assert.equal(t.eff[next.id], next.at - E.HOUR);
+  const oven = b.steps.find((s) => s.type === 'bake');
+  assert.equal(t.eff[oven.id], oven.at);
+});
+
+test('"now" follows the plan: a stage whose time is over is past, not done', () => {
+  const b = makeBake();
+  const blocks = E.homeBlocks(b.steps);
+  const dough = blocks.find((x) => x.steps.some((s) => s.type === 'fold'));
+  B.markThrough(b, dough.steps[1].id, dough.steps[1].at);
+  const end = dough.steps[dough.steps.length - 1].at + 45 * E.MIN;
+  const t = B.track(b, end);
+  const d = t.blocks.find((x) => x.steps[0].id === dough.steps[0].id);
+  assert.ok(d.past && !d.done);
+  assert.notEqual(t.state, 'home');
 });
 
 test('a stage started early opens now, and its first step counts as now', () => {

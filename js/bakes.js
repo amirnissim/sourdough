@@ -1,13 +1,16 @@
-// Bakes: several can run side by side. Each bake keeps its planned steps, and the clock decides
-// where it stands. Marking a step is a confirmation, not a condition: a step whose time has passed
-// is assumed done. Inside a time at home, the next step is timed from the one actually done.
+// Bakes: several can run side by side. Each bake keeps its planned steps; what the baker marks
+// moves the times after it. Nothing is ever marked for the baker: "now" follows the plan and the
+// clock, and a step whose time has passed without a mark simply stays unmarked.
+// Inside a stage, the next step is timed from the one actually done; a wait is timed from the
+// end of the stage before it. The fridge takes up any change, so the oven keeps its time.
 import { MIN, homeBlocks, FRIDGE_MIN } from './engine.js';
 import { T } from './texts.js';
 
 const KEY = 'sourdough:bakes';
 const OLD_ACTIVE = 'sourdough:active';
-const EARLY = 15 * MIN; // a time at home opens this long before its first step
-const GRACE = 60 * MIN; // ...and is assumed done this long after its last one
+const EARLY = 15 * MIN; // a stage opens this long before its first step
+const WINDOW = 10 * MIN; // a step inside a stage opens this long before its time
+const GRACE = 30 * MIN; // a stage stays on now this long after its planned end
 
 function load(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
 function save(key, val) { try { if (val == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* ignore */ } }
@@ -54,34 +57,47 @@ export function track(b, now = Date.now()) {
   const marks = b.marks || {};
   const steps = b.steps;
   const blocks = homeBlocks(steps).map((blk) => ({ ...blk, steps: blk.steps.slice() }));
+  const blockOf = new Map();
+  blocks.forEach((blk) => blk.steps.forEach((s) => blockOf.set(s.id, blk)));
+  const fridgeAt = steps.findIndex((s) => s.id === 'fridgeWait');
   const eff = {};
-  for (const blk of blocks) {
-    let prev = null;
-    for (const s of blk.steps) {
-      if (!prev) eff[s.id] = s.at + off(b, s);
-      else {
-        const gap = (s.at + off(b, s)) - (prev.at + off(b, prev));
-        eff[s.id] = (marks[prev.id] != null ? marks[prev.id] : eff[prev.id]) + gap;
-      }
-      prev = s;
+  // `carry`: how far the stages so far ran ahead of (or behind) the plan. It moves the waits
+  // and stages after them, up to the fridge; after the fridge the plan holds again.
+  let carry = 0;
+  steps.forEach((s, i) => {
+    const planned = s.at + off(b, s);
+    if (fridgeAt !== -1 && i > fridgeAt) carry = 0;
+    const blk = blockOf.get(s.id);
+    if (!blk) { eff[s.id] = planned + carry; return; }
+    const k = blk.steps.indexOf(s);
+    if (k === 0) eff[s.id] = planned + carry;
+    else {
+      const prev = blk.steps[k - 1];
+      const gap = planned - (prev.at + off(b, prev));
+      eff[s.id] = (marks[prev.id] != null ? marks[prev.id] : eff[prev.id]) + gap;
     }
+    if (k === blk.steps.length - 1) carry = (marks[s.id] != null ? marks[s.id] : eff[s.id]) - planned;
+  });
+  for (const blk of blocks) {
     const first = blk.steps[0]; const last = blk.steps[blk.steps.length - 1];
-    blk.start = eff[first.id];
+    blk.start = marks[first.id] != null ? Math.min(marks[first.id], eff[first.id]) : eff[first.id];
     blk.end = (marks[last.id] != null ? marks[last.id] : eff[last.id]) + (last.dur || 5) * MIN;
-    blk.allMarked = blk.steps.every((s) => marks[s.id] != null);
+    blk.marked = blk.steps.filter((s) => marks[s.id] != null).length;
+    blk.allMarked = blk.marked === blk.steps.length;
   }
-  for (const s of steps) if (eff[s.id] == null) eff[s.id] = s.at + off(b, s);
   const eat = steps.find((s) => s.type === 'eat');
   let current = -1;
   blocks.forEach((blk, i) => {
-    // A step un-marked after its time at home ended opens that time again, for an hour.
-    const reopened = b.reopen && b.reopen.id === blk.steps[0].id && now < b.reopen.at + GRACE;
-    blk.done = blk.allMarked || (now > blk.end + GRACE && !reopened);
-    // A stage opens a little before its time, or at once when the baker chose to start it early.
-    blk.current = !blk.done && (now >= blk.start - EARLY || (!!b.early && b.early === blk.steps[0].id));
+    blk.done = blk.allMarked;
+    // On now: its time (from a quarter of an hour ahead) until its end, or begun ahead of time.
+    const begun = blk.marked > 0 || (!!b.early && b.early === blk.steps[0].id);
+    blk.current = !blk.done && (now >= blk.start - EARLY || begun) && now < blk.end + GRACE;
+    // Its time is over, and some of its steps were never marked.
+    blk.past = !blk.done && !blk.current && now >= blk.end + GRACE;
     if (blk.current && current === -1) current = i;
   });
-  const nextIdx = blocks.findIndex((blk) => !blk.done && !blk.current);
+  if (current !== -1) blocks.forEach((blk, i) => { if (i !== current) blk.current = false; });
+  const nextIdx = blocks.findIndex((blk, i) => !blk.done && !blk.current && !blk.past && (current === -1 || i > current));
   const anyMark = Object.keys(marks).length > 0;
   const lastBlock = blocks[blocks.length - 1];
   let state;
@@ -91,20 +107,19 @@ export function track(b, now = Date.now()) {
   else state = 'ready';
   const blk = current !== -1 ? blocks[current] : null;
   const step = blk ? blk.steps.find((s) => marks[s.id] == null) : null;
-  // Steps in times at home that are over but were never marked.
-  const unmarked = blocks.filter((x) => x.done && !x.allMarked).flatMap((x) => x.steps.filter((s) => marks[s.id] == null));
-  // What the bread is doing between times at home: the wait step that covers now.
+  const unmarked = blocks.filter((x) => x.past).flatMap((x) => x.steps.filter((s) => marks[s.id] == null));
+  // What the bread is doing between stages: the wait step that covers now.
   const untilOf = (s) => {
     const nx = steps.slice(steps.indexOf(s) + 1).find((x) => x.presence);
-    return nx ? eff[nx.id] : s.until + off(b, s);
+    return nx ? eff[nx.id] : s.until + off(b, s) + 0;
   };
-  const wait = steps.find((s) => s.type === 'wait' && eff[s.id] <= now && now < untilOf(s));
+  const wait = state === 'home' ? null : steps.find((s) => s.type === 'wait' && eff[s.id] <= now && now < untilOf(s));
   return {
     state, blocks, eff, current, block: blk, step,
     stepAt: step ? eff[step.id] : null,
     next: nextIdx !== -1 ? blocks[nextIdx] : null,
     doneBlocks: blocks.filter((x) => x.done).length,
-    unmarked, wait, waitUntil: wait ? untilOf(wait) : null,
+    unmarked, wait, waitUntil: wait ? untilOf(wait) : null, untilOf,
     ovenAt: (b.summary && b.summary.oven) || null,
     eatAt: eat ? eff[eat.id] : (lastBlock ? lastBlock.end : null),
     lastEnd: lastBlock ? lastBlock.end : null,
@@ -149,29 +164,54 @@ export function previewDelay(b, stepId, mins) {
   return { bake: copy, fridge, oven: copy.summary && copy.summary.oven };
 }
 
-// Un-marks a step, so its actions show again. A time at home already over opens again for an hour.
-// Un-marked after its time at home ended, the step is only being looked at again:
-// marking it once more keeps the time it was first done.
-export function unmark(b, stepId, now = Date.now()) {
-  const blk = track(b, now).blocks.find((x) => x.steps.some((s) => s.id === stepId));
-  const was = b.marks ? b.marks[stepId] : null;
-  if (blk && now > blk.end && was != null) b.reopen = { id: blk.steps[0].id, at: now, keep: { [stepId]: was } };
-  if (b.marks) delete b.marks[stepId];
+// The steps the baker marks: everything with hands on it, in order.
+const handSteps = (b) => b.steps.filter((s) => s.presence);
+
+// The last step marked: the only one that can be un-marked.
+export function lastMarked(b) {
+  const m = b.marks || {};
+  return [...handSteps(b)].reverse().find((s) => m[s.id] != null) || null;
+}
+
+// Un-marks the last step marked, back to its planned time. Any other step: nothing.
+export function unmark(b, stepId) {
+  const last = lastMarked(b);
+  if (!last || last.id !== stepId) return false;
+  delete b.marks[stepId];
+  if (b.ticks) delete b.ticks[stepId];
+  if (b.early && !Object.keys(b.marks).length) delete b.early;
+  return true;
+}
+
+// Marks a step, and every step before it not yet marked. The step itself takes the time it was
+// marked; one before it takes its planned time if that has passed, else the time it was marked.
+export function markThrough(b, stepId, now = Date.now()) {
+  b.marks = b.marks || {};
+  const list = handSteps(b);
+  const i = list.findIndex((s) => s.id === stepId);
+  if (i === -1) return b;
+  let floor = 0;
+  for (const s of list.slice(0, i)) {
+    if (b.marks[s.id] != null) { floor = b.marks[s.id]; continue; }
+    const due = track(b, now).eff[s.id];
+    b.marks[s.id] = Math.max(floor, due <= now ? due : now);
+    floor = b.marks[s.id];
+    if (b.ticks) delete b.ticks[s.id];
+  }
+  if (b.marks[stepId] == null) b.marks[stepId] = Math.max(floor, now);
   if (b.ticks) delete b.ticks[stepId];
   return b;
 }
 
-// A time at home opened again only to look back at it.
-export const reviewing = (b, blk, now = Date.now()) => !!(blk && b.reopen && b.reopen.id === blk.steps[0].id && now < b.reopen.at + GRACE && b.reopen.keep);
+export function mark(b, stepId, at) { return markThrough(b, stepId, at != null ? at : Date.now()); }
 
-export function mark(b, stepId, at) {
-  b.marks = b.marks || {};
-  const kept = b.reopen && b.reopen.keep && b.reopen.keep[stepId];
-  if (kept != null) delete b.reopen.keep[stepId];
-  b.marks[stepId] = at != null ? at : kept != null ? kept : Date.now();
-  return b;
+// A step in a stage whose time has not come yet: marking it starts that stage ahead of time.
+export function ahead(b, stepId, now = Date.now()) {
+  const t = track(b, now);
+  const blk = t.blocks.find((x) => x.steps.some((s) => s.id === stepId));
+  return !!blk && !blk.current && !blk.done && !blk.past && now < blk.start - EARLY;
 }
 
-// A step counts as "now" before its time when it opens a stage (a quarter of an hour ahead),
-// or when it was started early – a stage from כל הצעדים, or a step rested toward.
-export const opening = (b, t, s, now = Date.now()) => (!!t.block && t.block.steps[0] === s && t.stepAt - now <= 15 * MIN) || (!!s && b.early === s.id);
+// A step counts as "now" before its time: a stage's first step a quarter of an hour ahead,
+// any other step ten minutes ahead, or any step started early.
+export const opening = (b, t, s, now = Date.now()) => !!s && !!t.block && ((t.stepAt - now <= (t.block.steps[0] === s ? EARLY : WINDOW)) || b.early === s.id);

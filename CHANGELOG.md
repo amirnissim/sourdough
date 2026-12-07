@@ -1,5 +1,14 @@
 # Versions
 
+- **6.0.0** – The bake on one screen.
+  - On top, a calendar of the bake's days: each stage a block, a line for now; tapping a block opens its stage in the list. It replaces the stage bar.
+  - Under it, one card for now: the step to do (with "הוראות" and "סיימתי"), or a ring counting down – first what is happening ("הבצק נח בין הקיפולים"), then the next step. Before the start: "מתחילים …" with "שינוי".
+  - Then "כל הצעדים", a list to mark: the stage on now is open, stages ahead are folded to one line with their hours, two or more finished stages fold into "שלבים שהסתיימו". A thin line between stages tells what the bread does meanwhile, and "עכשיו" marks it while it lasts. The separate "כל הצעדים" page, "השלבים הבאים", "בוצע" and "להתחיל עכשיו" are gone.
+  - Marking: a box marks its step and every step before it not yet marked (a past step takes its planned time, the rest the time marked). Only the last step marked can be un-marked, back to its planned time. A box in a stage whose time has not come asks first, then starts that stage now. A step's time tag opens a wheel to set when it was really done.
+  - Nothing is marked for you any more: "now" follows the plan and the clock, a stage stays on now until half an hour after its end, and a stage left part-marked stays in the list with "4 מתוך 6".
+  - Times move with what you mark: inside a stage from the step done, and the waits after a stage from its end – up to the fridge, which takes up the change so the oven keeps its time. A step inside a stage opens ten minutes before its time.
+  - The early feedings are called "רענון" (רענון ראשון, רענון שני); durations read "כשעה", "כשעתיים".
+  - Planning a bread: the oven's day and time are picked on wheels – day, hour, minutes.
 - **5.11.4** – כל הצעדים: "ביטול" sits only by the last step done, and only if it was marked. Once a stage's time has passed, its unmarked steps count as done; "ביטול" no longer stays on an earlier fold above them.
 - **5.11.3** – No underlined links anywhere; links are marked by colour alone. In the instructions, "למה" is always shown, and read aloud with the rest. No more links from content to other places in the app: gone are the guide links in the instructions and in כל הצעדים ("איך מקפלים?" and the like), the glossary link by a feeding ratio, and "למה מתכון הוא אחוזים?" on the recipe pages.
 - **5.11.2** – כל הצעדים: a step whose time has come, and the stage on now, lead straight to the action card on the bake page instead of opening a preview.
