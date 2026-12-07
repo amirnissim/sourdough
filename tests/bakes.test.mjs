@@ -139,3 +139,12 @@ test('a stage started early opens now, and its first step counts as now', () => 
   const t2 = B.track(b, now);
   assert.ok(t2.stepAt < blocks[2].steps[1].at);
 });
+
+test('marking asks first only when steps before it are not marked yet', () => {
+  const b = makeBake();
+  const steps = b.steps.filter((s) => s.presence);
+  assert.equal(B.needsConfirm(b, steps[0].id), false);
+  assert.equal(B.needsConfirm(b, steps[2].id), true);
+  B.markThrough(b, steps[1].id, steps[1].at);
+  assert.equal(B.needsConfirm(b, steps[2].id), false);
+});

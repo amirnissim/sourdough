@@ -1,5 +1,6 @@
 # Versions
 
+- **6.0.2** – Marking asks first only when steps before it are not marked yet – in any stage, now or ahead: "לסמן גם את הצעדים הקודמים?" with "לסמן הכול" or "ביטול". A step with nothing open before it is marked at once, even before its time. "סיימתי" on the card asks the same way when it would mark earlier steps.
 - **6.0.1** – Messages at the bottom of the screen show above the tabs (and above the live strip or the action bar), instead of half hidden behind them.
 - **6.0.0** – The bake on one screen.
   - On top, a calendar of the bake's days: each stage a block, a line for now; tapping a block opens its stage in the list. It replaces the stage bar.

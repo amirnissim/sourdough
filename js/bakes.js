@@ -205,11 +205,12 @@ export function markThrough(b, stepId, now = Date.now()) {
 
 export function mark(b, stepId, at) { return markThrough(b, stepId, at != null ? at : Date.now()); }
 
-// A step in a stage whose time has not come yet: marking it starts that stage ahead of time.
-export function ahead(b, stepId, now = Date.now()) {
-  const t = track(b, now);
-  const blk = t.blocks.find((x) => x.steps.some((s) => s.id === stepId));
-  return !!blk && !blk.current && !blk.done && !blk.past && now < blk.start - EARLY;
+// Marking this step would also mark steps before it that are not marked yet: that asks first.
+export function needsConfirm(b, stepId) {
+  const m = b.marks || {};
+  const list = handSteps(b);
+  const i = list.findIndex((s) => s.id === stepId);
+  return i > 0 && list.slice(0, i).some((s) => m[s.id] == null);
 }
 
 // A step counts as "now" before its time: a stage's first step a quarter of an hour ahead,

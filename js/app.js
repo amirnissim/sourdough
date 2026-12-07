@@ -655,15 +655,14 @@ function stepsList(b, t, now) {
   });
   return `<div class="spread"><h2>${T['bake.allSteps']}</h2></div><div class="steps6">${out.join('')}</div>`;
 }
-// Marking a step in a stage whose time has not come starts that stage now; it asks first.
+// Marking a step that would also mark earlier open steps asks first.
 let confirmAhead = null;
-function aheadSheet(b, t) {
+function aheadSheet(b) {
   const s = b.steps.find((x) => x.id === confirmAhead);
   if (!s) return '';
-  const blk = t.blocks.find((x) => x.steps.includes(s));
   return `<div class="scrim" data-act="aheadNo"></div><div class="sheet" role="dialog" aria-label="${T['ahead.title']}">
-    <h2>${tx('ahead.title', { stage: stageName(t, blk) })}</h2><p class="muted">${T['ahead.text']}</p>
-    <div class="row2"><button type="button" class="btn outline" data-act="aheadNo">${T['common.cancel']}</button><button type="button" class="btn" data-act="aheadYes" data-val="${s.id}">${T['plan.startNow']}</button></div></div>`;
+    <h2>${T['ahead.title']}</h2><p class="muted">${T['ahead.text']}</p>
+    <div class="row2"><button type="button" class="btn outline" data-act="aheadNo">${T['common.cancel']}</button><button type="button" class="btn" data-act="aheadYes" data-val="${s.id}">${T['ahead.yes']}</button></div></div>`;
 }
 
 const HOW = { fold: 'tech.fold', shape: 'tech.shape', divide: 'tech.shape', bake: 'tech.bake', check: 'tech.ready' };
@@ -759,7 +758,7 @@ function viewBake() {
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}`;
   }
-  return `${head}${bakeCal(b, t, now)}${body}${stepsList(b, t, now)}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}${confirmAhead ? aheadSheet(b, t) : ''}${markPick ? markPicker(b) : ''}`;
+  return `${head}${bakeCal(b, t, now)}${body}${stepsList(b, t, now)}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}${confirmAhead ? aheadSheet(b) : ''}${markPick ? markPicker(b) : ''}`;
 }
 
 function menuSheet(b, t) {
@@ -1553,6 +1552,16 @@ function downloadIcs(b) {
 }
 
 // "סיימתי": the next action of the step on now, or the whole step when it was the last one.
+// Whether this press of "סיימתי" marks the step: resting toward it, or on its last action.
+function marksNow(b, t) {
+  const s = t.step;
+  if (t.stepAt - Date.now() > E.MIN && !B.opening(b, t, s)) return true;
+  const acts = stepActions(s, b);
+  const i = (b.ticks && b.ticks[s.id]) || 0;
+  const cur = acts[i];
+  if (cur && cur.timer && !(b.tickAt && b.tickAt[s.id])) return false;
+  return i + 1 >= acts.length;
+}
 function doneNow(b) {
   const t = B.track(b);
   const s = t.step;
@@ -1686,7 +1695,7 @@ app.addEventListener('click', async (e) => {
     case 'zoomDone': {
       const b = bakeOfRoute();
       zoomId = null;
-      if (b && B.ahead(b, val)) { confirmAhead = val; render(); break; }
+      if (b && B.needsConfirm(b, val)) { confirmAhead = val; render(); break; }
       if (b) { B.markThrough(b, val); B.putBake(b); }
       render(); window.scrollTo(0, 0);
       break;
@@ -1697,7 +1706,7 @@ app.addEventListener('click', async (e) => {
       if (!b) break;
       if (b.marks[val] != null) {
         if (!B.unmark(b, val)) { toast(T['toast.undoLast']); break; }
-      } else if (B.ahead(b, val)) { confirmAhead = val; render(); break; } else B.markThrough(b, val);
+      } else if (B.needsConfirm(b, val)) { confirmAhead = val; render(); break; } else B.markThrough(b, val);
       B.putBake(b); render();
       break;
     }
@@ -1728,7 +1737,10 @@ app.addEventListener('click', async (e) => {
     }
     case 'doneNow': {
       const b = bk();
-      if (b) { doneNow(b); render(); }
+      if (!b) break;
+      const t = B.track(b);
+      if (t.step && marksNow(b, t) && B.needsConfirm(b, t.step.id)) { confirmAhead = t.step.id; render(); break; }
+      doneNow(b); render();
       break;
     }
     case 'tick': {
