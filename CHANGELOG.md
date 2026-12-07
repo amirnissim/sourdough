@@ -1,5 +1,10 @@
 # Versions
 
+- **6.2.0** – The times screen, and one set of names everywhere.
+  - Times: the question reads "מתי הלחם ייכנס לתנור?"; the recipe line, "מתחילים …" and the bread icon are gone (the "מתכון" step leads back to the recipe). The picker has two wheels: the day, and the time in half hours. "עוד אפשרויות" is gone: the fridge time and the final feeding ratio are chosen by the planner, as they were by default.
+  - The planning calendar names its blocks as the bake page does – רענון, האכלה, בצק, עיצוב, תנור; no "פריסה" block; the oven like any stage; the key keeps only night and fridge. Its day heads say היום and מחר as the other calendars do.
+  - Every calendar heads its days on two lines: the day, then the date.
+  - How to mix and what to bake in are chosen during the bake: "ביד / במיקסר" on the first dough step, "סיר עם מכסה / תבנית עם אדים / אבן אפייה" on heating the oven. The choice changes the instructions at once (the oven's too), is kept for the next bake, and leaves the times as they are.
 - **6.1.0** – New bake, and the kitchen's warmth instead of the season.
   - New bake: the steps read "מתכון" and "זמנים"; no link to the previous bake; defaults of two loaves, regular flour (now listed first), 70% water, and a starter fed "שבוע עד שבועיים" ago. The flour question reads "איזה סוג קמח?", each flour with its usual protein range. The starter question explains what it sets.
   - "כמה מעלות במטבח?": קריר (עד 21°), נעים (22°–25°) or חם (26° ומעלה), with a line on why it is asked; the default follows the month (cool November–March, mild April, May and October, warm June–September). It replaces the winter/summer switch.
