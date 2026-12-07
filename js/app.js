@@ -577,33 +577,40 @@ function aboutDur(ms) {
 }
 const CAL_FROM = 5;
 const calY = (ms, ds) => Math.max(0, Math.min(100, (((ms - ds) / E.HOUR - CAL_FROM) / (24 - CAL_FROM)) * 100));
-function bakeCal(b, t, now) {
-  const first = new Date(t.blocks[0].start); first.setHours(0, 0, 0, 0);
-  const lastMs = t.blocks[t.blocks.length - 1].start;
-  const days = [];
-  for (let d = new Date(first); d.getTime() <= lastMs && days.length < 4; d.setDate(d.getDate() + 1)) days.push(new Date(d));
+// A strip of days, each stage a block on its day; a line for now on today.
+// Shared by the bake (blocks can be tapped) and the welcome page (an illustration).
+function calStrip(blocks, now, days, { act = true, label = '', trackPx = 92 } = {}) {
   const today = E.dayKey(now);
+  const H = (16 / trackPx) * 100; const GAP = 2; // a block is one line tall
   const cols = days.map((d) => {
     const ds = d.getTime(); const key = E.dayKey(ds);
-    const lab = key === today ? `<b>${T['days.today']}</b>` : E.dayKey(now + 24 * E.HOUR) === key ? T['days.tomorrow'] : E.DAY_NAMES[d.getDay()];
+    const lab = key === today ? `<b>${T['days.today']}</b>` : E.dayKey(now + 24 * E.HOUR) === key ? T['days.tomorrow'] : E.dayKey(now - 24 * E.HOUR) === key ? T['days.yesterday'] : E.DAY_NAMES[d.getDay()];
     // Blocks of one day never overlap: each starts below the one before it, and the last ones
     // are pushed up if the day runs out.
-    const mine = t.blocks.filter((blk) => E.dayKey(blk.start) === key);
-    const H = 17.5; const GAP = 2; // a block is one line tall: 16px of the 92px track
+    const mine = blocks.filter((blk) => E.dayKey(blk.start) === key);
     const pos = mine.map((blk) => ({ blk, top: calY(blk.start, ds), h: Math.max(H, calY(blk.end, ds) - calY(blk.start, ds)) }));
     pos.forEach((p, i) => { if (i) p.top = Math.max(p.top, pos[i - 1].top + pos[i - 1].h + GAP); });
     for (let i = pos.length - 1; i >= 0; i -= 1) {
       const limit = i === pos.length - 1 ? 100 : pos[i + 1].top - GAP;
       if (pos[i].top + pos[i].h > limit) pos[i].top = Math.max(0, limit - pos[i].h);
     }
-    const blocks = pos.map(({ blk, top, h }) => {
+    const inner = pos.map(({ blk, top, h }) => {
       const cls = blk.done ? 'd' : blk.current ? 'c' : blk.past ? 'p' : 'f';
-      return `<button type="button" class="cb6 ${cls}" style="top:${top.toFixed(1)}%;height:${h.toFixed(1)}%" data-act="toStage" data-val="${blk.steps[0].id}">${sessName(blk)}</button>`;
+      const st = `style="top:${top.toFixed(1)}%;height:${h.toFixed(1)}%"`;
+      return act ? `<button type="button" class="cb6 ${cls}" ${st} data-act="toStage" data-val="${blk.steps[0].id}">${sessName(blk)}</button>`
+        : `<span class="cb6 ${cls}" ${st}>${sessName(blk)}</span>`;
     }).join('');
     const nl = key === today ? `<i class="nowl" style="top:${calY(now, ds).toFixed(1)}%"></i>` : '';
-    return `<div><div class="dh">${lab} · ${d.getDate()}.${d.getMonth() + 1}</div><div class="trk">${blocks}${nl}</div></div>`;
+    return `<div><div class="dh">${lab} · ${d.getDate()}.${d.getMonth() + 1}</div><div class="trk" style="height:${trackPx}px">${inner}${nl}</div></div>`;
   }).join('');
-  return `<section class="bcal" aria-label="${T['bake.calLabel']}"><div class="cols" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${cols}</div></section>`;
+  return `<section class="bcal"${act ? ` aria-label="${label}"` : ` role="img" aria-label="${label}"`}><div class="cols" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${cols}</div></section>`;
+}
+function bakeCal(b, t, now) {
+  const first = new Date(t.blocks[0].start); first.setHours(0, 0, 0, 0);
+  const lastMs = t.blocks[t.blocks.length - 1].start;
+  const days = [];
+  for (let d = new Date(first); d.getTime() <= lastMs && days.length < 4; d.setDate(d.getDate() + 1)) days.push(new Date(d));
+  return calStrip(t.blocks, now, days, { label: T['bake.calLabel'] });
 }
 // Which stages are open in the list: the one on now and any left part-marked, unless the baker folded them.
 let openStages = {};
@@ -1332,36 +1339,18 @@ function welcomeBake() {
   return s;
 }
 
-// That bake, drawn as an illustration: three soft columns (today, tomorrow, the day after),
-// each stage at home by name, and the hours 06, 12, 18 on the right. A column runs from 05:00 to midnight.
-const WCAL_FROM = 5;
-const wcalY = (ms, ds) => Math.max(0, Math.min(100, (((ms - ds) / E.HOUR - WCAL_FROM) / (24 - WCAL_FROM)) * 100));
+// That bake, drawn as an illustration in the bake's own calendar: today, tomorrow and the day after.
 function welcomeCal() {
   const s = welcomeBake();
-  const blocks = E.homeBlocks(planFor(s).steps);
+  const blocks = E.homeBlocks(planFor(s).steps).map((blk) => {
+    const z = blk.steps[blk.steps.length - 1];
+    return { ...blk, start: blk.steps[0].at, end: Math.max(z.at + (z.dur || 0) * E.MIN, blk.steps[0].at) };
+  });
   if (!blocks.length) return '';
-  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
-  const MINH = 11; const GAP = 2; // in % of the column: the calendar has a fixed height, so a name always fits
-  const cols = [0, 1, 2].map((k) => {
-    const d = new Date(day0); d.setDate(d.getDate() + k); const ds = d.getTime();
-    const n = new Date(d); n.setDate(n.getDate() + 1); const next = n.getTime();
-    let inner = ''; let floor = 0;
-    for (const blk of blocks) {
-      const a = blk.steps[0].at;
-      if (a < ds || a >= next) continue;
-      const z = blk.steps[blk.steps.length - 1];
-      const end = Math.max(z.at + (z.dur || 0) * E.MIN, a);
-      let top = Math.max(wcalY(a, ds), floor);
-      const h = Math.max(wcalY(end, ds) - wcalY(a, ds), MINH);
-      if (top + h > 100) top = Math.max(floor, 100 - h);
-      floor = top + h + GAP;
-      const oven = blk.steps.some((x) => x.type === 'bake');
-      inner += `<span class="wb${oven ? ' oven' : ''}" style="top:${top.toFixed(1)}%;height:${h.toFixed(1)}%">${T[`sess.${blk.steps[0].type}`]}</span>`;
-    }
-    return `<div class="wcol"><span class="wh">${T[`welcome.day${k}`]}</span><div class="wtrack">${inner}</div></div>`;
-  }).join('');
-  const axis = `<div class="wax" aria-hidden="true">${[6, 12, 18].map((hr) => `<span style="top:${wcalY(day0.getTime() + hr * E.HOUR, day0.getTime()).toFixed(1)}%">${String(hr).padStart(2, '0')}</span>`).join('')}</div>`;
-  return `<div class="wcal" role="img" aria-label="${tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) })}">${axis}${cols}</div>`;
+  const now = Date.now();
+  const day0 = new Date(now); day0.setHours(0, 0, 0, 0);
+  const days = [0, 1, 2].map((k) => { const d = new Date(day0); d.setDate(d.getDate() + k); return d; });
+  return calStrip(blocks, now, days, { act: false, trackPx: 150, label: tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) }) });
 }
 
 function viewWelcome() {

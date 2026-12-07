@@ -42,6 +42,7 @@ export const SECTIONS = [
     ['when.far', 'מועד, ביום אחר', 'ב{day} ב־{time}'],
     ['days.today', 'שם יום', 'היום'],
     ['days.tomorrow', 'שם יום', 'מחר'],
+    ['days.yesterday', 'שם יום', 'אתמול'],
     ['days.todayFull', 'כותרת יום בציר הזמן', 'היום'],
     ['days.tomorrowFull', 'כותרת יום בציר הזמן', 'מחר'],
     ['days.0', 'שם יום', 'ראשון'],

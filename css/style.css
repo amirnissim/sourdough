@@ -733,3 +733,4 @@ button.ovenfield { font: inherit; color: var(--text); cursor: pointer; }
 /* 6.0.1: the toast sits above the tabs, and above the live strip or the action bar when they show */
 body.has-live #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-inset-bottom))) + 56px); }
 body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-inset-bottom))) + 92px); }
+.wpage .bcal { margin: 14px 0 0; }

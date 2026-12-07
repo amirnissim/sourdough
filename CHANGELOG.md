@@ -1,5 +1,6 @@
 # Versions
 
+- **6.0.4** – The welcome page draws its example bake in the same calendar as the bake page: today, tomorrow and the day after, a block for each stage, and a line for now.
 - **6.0.3** – A message at the bottom takes the width it needs, on one line when it fits (it was squeezed into half the screen). In the bake's calendar, blocks of the same day no longer cover each other when times move.
 - **6.0.2** – Marking asks first only when steps before it are not marked yet – in any stage, now or ahead: "לסמן גם את הצעדים הקודמים?" with "לסמן הכול" or "ביטול". A step with nothing open before it is marked at once, even before its time. "סיימתי" on the card asks the same way when it would mark earlier steps.
 - **6.0.1** – Messages at the bottom of the screen show above the tabs (and above the live strip or the action bar), instead of half hidden behind them.
