@@ -1,5 +1,6 @@
 # Versions
 
+- **6.0.6** – The welcome calendar: yesterday, today and tomorrow, today in the middle with its date; a fixed example bake with every kind of stage (two refreshes, feeding, dough on now, shaping, oven); taller, to suit the page.
 - **6.0.5** – The welcome calendar looks exactly like a bake in progress: the stages before done, the dough on now with the line for now through it, the rest ahead. It is an illustration, not real time.
 - **6.0.4** – The welcome page draws its example bake in the same calendar as the bake page: today, tomorrow and the day after, a block for each stage, and a line for now.
 - **6.0.3** – A message at the bottom takes the width it needs, on one line when it fits (it was squeezed into half the screen). In the bake's calendar, blocks of the same day no longer cover each other when times move.

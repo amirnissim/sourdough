@@ -1339,30 +1339,22 @@ function welcomeBake() {
   return s;
 }
 
-// That bake, drawn as an illustration in the bake's own calendar, as if in the middle of it:
-// the plan is moved so "now" falls inside the dough stage, with the stages before it done
-// and the rest ahead. Not real time: only the shape of a bake.
+// A bake in the middle, as an illustration in the bake's own calendar: yesterday, today and
+// tomorrow, today in the middle with its real date. Fixed example hours, not a real plan:
+// the stages before the dough done, the dough on now, the rest ahead.
+const WELCOME_STAGES = [[-1, 'wake', '13:00', '13:15'], [-1, 'wake', '22:00', '22:15'], [0, 'final', '07:00', '07:15'],
+  [0, 'autolyse', '13:00', '17:35'], [0, 'divide', '19:30', '20:00'], [1, 'preheat', '07:10', '08:45']];
 function welcomeCal() {
-  const s = welcomeBake();
-  const raw = E.homeBlocks(planFor(s).steps).map((blk) => {
-    const z = blk.steps[blk.steps.length - 1];
-    return { ...blk, start: blk.steps[0].at, end: Math.max(z.at + (z.dur || 0) * E.MIN, blk.steps[0].at) };
-  });
-  if (!raw.length) return '';
-  const dough = raw.find((blk) => blk.steps.some((x) => x.type === 'fold')) || raw[Math.floor(raw.length / 2)];
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const dd = new Date(dough.start); dd.setHours(0, 0, 0, 0);
-  const shift = today.getTime() - dd.getTime();
-  const fakeNow = dough.start + shift + Math.round((dough.end - dough.start) * 0.85);
-  const blocks = raw.map((blk) => {
-    const x = { ...blk, start: blk.start + shift, end: blk.end + shift };
-    x.done = x.end <= fakeNow; x.current = !x.done && x.start <= fakeNow;
+  const at = (k, hm) => { const [h, m] = hm.split(':').map(Number); const d = new Date(today); d.setDate(d.getDate() + k); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const now = at(0, '16:30');
+  const blocks = WELCOME_STAGES.map(([k, type, a, z]) => {
+    const x = { steps: [{ type }], start: at(k, a), end: at(k, z) };
+    x.done = x.end <= now; x.current = !x.done && x.start <= now;
     return x;
   });
-  const first = new Date(blocks[0].start); first.setHours(0, 0, 0, 0);
-  const days = [];
-  for (let d = new Date(first); d.getTime() <= blocks[blocks.length - 1].start && days.length < 3; d.setDate(d.getDate() + 1)) days.push(new Date(d));
-  return calStrip(blocks, fakeNow, days, { act: false, label: tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) }) });
+  const days = [-1, 0, 1].map((k) => { const d = new Date(today); d.setDate(d.getDate() + k); return d; });
+  return calStrip(blocks, now, days, { act: false, trackPx: 150, label: T['welcome.calLabelDemo'] });
 }
 
 function viewWelcome() {
