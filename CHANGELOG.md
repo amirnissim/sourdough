@@ -1,5 +1,6 @@
 # Versions
 
+- **6.0.1** – Messages at the bottom of the screen show above the tabs (and above the live strip or the action bar), instead of half hidden behind them.
 - **6.0.0** – The bake on one screen.
   - On top, a calendar of the bake's days: each stage a block, a line for now; tapping a block opens its stage in the list. It replaces the stage bar.
   - Under it, one card for now: the step to do (with "הוראות" and "סיימתי"), or a ring counting down – first what is happening ("הבצק נח בין הקיפולים"), then the next step. Before the start: "מתחילים …" with "שינוי".

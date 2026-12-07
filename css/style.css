@@ -149,7 +149,7 @@ footer { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; ali
 .k .row2 { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .k .conflict { color: #F2C98A; }
 
-#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast { position: fixed; z-index: 30; bottom: calc(var(--tabh, calc(67px + env(safe-area-inset-bottom))) + 12px); left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: 1; }
 
 /* photos: a slot next to every explanation */
@@ -730,3 +730,6 @@ button.ovenfield { font: inherit; color: var(--text); cursor: pointer; }
 .wi.sel { color: var(--text); font-weight: 700; }
 .wheels.two { grid-template-columns: 1fr 1fr; }
 .ovenpick > button.ovenfield { width: auto; height: auto; flex: 1; border-radius: 12px; border: 1.5px solid var(--accent); font-size: inherit; line-height: 1.4; }
+/* 6.0.1: the toast sits above the tabs, and above the live strip or the action bar when they show */
+body.has-live #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-inset-bottom))) + 56px); }
+body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-inset-bottom))) + 92px); }
