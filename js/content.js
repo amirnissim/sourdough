@@ -107,7 +107,7 @@ export const STARTER_DAYS = DAY_PHOTO.map((photo, i) => ({
 export const STARTER_READY = list('starter.ready');
 export const STARTER_NORMAL = list('starter.normal');
 export const STARTER_NOT_NORMAL = T['starter.restart'];
-export const STARTER_SEASON = { winter: T['starter.winter'], summer: T['starter.summer'] };
+export const STARTER_SEASON = { winter: T['starter.winter'], mild: T['starter.mild'], summer: T['starter.summer'] };
 
 // ---------- Baking mode and active bake ----------
 export const INSTALL_TEXT = T['install.text'];

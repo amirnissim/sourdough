@@ -1,5 +1,11 @@
 # Versions
 
+- **6.1.0** – New bake, and the kitchen's warmth instead of the season.
+  - New bake: the steps read "מתכון" and "זמנים"; no link to the previous bake; defaults of two loaves, regular flour (now listed first), 70% water, and a starter fed "שבוע עד שבועיים" ago. The flour question reads "איזה סוג קמח?", each flour with its usual protein range. The starter question explains what it sets.
+  - "כמה מעלות במטבח?": קריר (עד 21°), נעים (22°–25°) or חם (26° ומעלה), with a line on why it is asked; the default follows the month (cool November–March, mild April, May and October, warm June–September). It replaces the winter/summer switch.
+  - A third profile, mild, between winter and summer: starter 22% of the flour, 55 minutes before the starter goes in, the first fold after 40 minutes, 45 minutes between folds, 4½ hours of rise, and the starter's peak at about 5/7/9/12 hours for 1:1:1/1:2:2/1:4:4/1:8:8. Cool and warm are winter and summer as before; saved bakes and shared links keep working.
+  - The colours no longer change with the season.
+  - Help: the guide "חום במטבח" (was "קיץ וחורף") explains why the question is asked, with a column for each level in both tables; the starter guide has a note for a mild kitchen.
 - **6.0.6** – The welcome calendar: yesterday, today and tomorrow, today in the middle with its date; a fixed example bake with every kind of stage (two refreshes, feeding, dough on now, shaping, oven); taller, to suit the page.
 - **6.0.5** – The welcome calendar looks exactly like a bake in progress: the stages before done, the dough on now with the line for now through it, the rest ahead. It is an illustration, not real time.
 - **6.0.4** – The welcome page draws its example bake in the same calendar as the bake page: today, tomorrow and the day after, a block for each stage, and a line for now.

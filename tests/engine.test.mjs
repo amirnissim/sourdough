@@ -83,8 +83,11 @@ test('fridge override is clamped to the window', () => {
   assert.equal(p.choice.fridge, E.fridgeMax());
 });
 
-test('season default: December is winter, July is summer', () => {
+test('kitchen default by month: cool in winter, mild in spring and October, warm in summer', () => {
   assert.equal(E.defaultSeason(new Date(2026, 11, 2)), 'winter');
+  assert.equal(E.defaultSeason(new Date(2026, 2, 20)), 'winter');
+  assert.equal(E.defaultSeason(new Date(2026, 3, 2)), 'mild');
+  assert.equal(E.defaultSeason(new Date(2026, 9, 2)), 'mild');
   assert.equal(E.defaultSeason(new Date(2026, 6, 2)), 'summer');
 });
 
@@ -149,4 +152,12 @@ test('progress follows done steps and waits', () => {
   assert.equal(E.STAGES[p.stage], 'fridge');
   const all = r.steps.filter((s) => s.presence || s.type === 'eat').map((s) => s.id);
   assert.equal(E.progress(r.steps, all, NOW).finished, true);
+});
+
+test('a mild kitchen sits between cool and warm', () => {
+  const r = (season) => E.computeRecipe({ loaves: 2, flour: 'regular', season, water: 70 });
+  const w = r('winter'); const m = r('mild'); const h = r('summer');
+  assert.ok(m.levain < w.levain && m.levain > h.levain);
+  for (const k of [1, 2, 4, 8]) assert.ok(E.RATIO_HOURS.mild[k] < E.RATIO_HOURS.winter[k] && E.RATIO_HOURS.mild[k] > E.RATIO_HOURS.summer[k]);
+  assert.ok(E.SEASONS.mild.bulk < E.SEASONS.winter.bulk && E.SEASONS.mild.bulk > E.SEASONS.summer.bulk);
 });

@@ -42,6 +42,7 @@ const ICON = {
   clock: () => svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
   bell: () => svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>', 24, '', 'var(--accent)'),
   undo: () => svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', 14),
+  thermo: () => svg('<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 10v6"/>', 18),
   checkBig: () => svg('<path d="M5 12l5 5 9-10"/>', 24),
 };
 
@@ -78,7 +79,7 @@ function suggested(base) {
 }
 
 function defaults() {
-  const st = { season: E.defaultSeason(), age: 'week', method: 'pot', mx: 'hand', n: 2, flour: 'strong', wl: E.WATER_START, fr: null, r: null };
+  const st = { season: E.defaultSeason(), age: 'twoWeeks', method: 'pot', mx: 'hand', n: 2, flour: 'regular', wl: E.WATER_START, fr: null, r: null };
   return Object.assign(st, suggested(st));
 }
 
@@ -88,7 +89,7 @@ const pick = (v, allowed, dflt) => (allowed.includes(v) ? v : dflt);
 function fromQuery(qs, base) {
   const p = new URLSearchParams(qs);
   const st = { ...base };
-  if (p.has('s')) st.season = pick(p.get('s'), ['winter', 'summer'], st.season);
+  if (p.has('s')) st.season = pick(p.get('s'), E.KITCHEN, st.season);
   if (p.has('a')) st.age = pick(p.get('a'), Object.keys(E.STARTER_AGE), st.age);
   if (p.has('m')) st.method = pick(p.get('m'), Object.keys(E.METHODS), st.method);
   if (p.has('mx')) st.mx = pick(p.get('mx'), ['hand', 'mixer'], st.mx);
@@ -244,15 +245,10 @@ function effSteps(b) {
 // ---------- small pieces ----------
 const link = (r, extra = '') => `#/${r}?${q()}${extra}`;
 
-function seasonChip() {
-  const w = st.season === 'winter';
-  return `<button type="button" class="seasonchip" data-act="seasonToggle" aria-label="${tx('a11y.season', { now: T[w ? 'season.winter' : 'season.summer'], other: T[w ? 'season.summer' : 'season.winter'] })}">${w ? ICON.snow() : ICON.sun()}<span>${T[w ? 'season.winter' : 'season.summer']}</span></button>`;
-}
-
-function header({ title, back, season = false, badge = false, action = '' }) {
+function header({ title, back, badge = false, action = '' }) {
   return `<header class="pagehead">
     ${back ? `<a class="back" href="${back.href}" data-act="goBack">→ ${back.label}</a>` : ''}
-    <div class="titlerow"><h1>${title}${badge ? ` <span class="badge">${T['app.badge']}</span>` : ''}</h1>${season ? seasonChip() : ''}${action}</div>
+    <div class="titlerow"><h1>${title}${badge ? ` <span class="badge">${T['app.badge']}</span>` : ''}</h1>${action}</div>
   </header>`;
 }
 
@@ -303,6 +299,7 @@ function tabbar() {
 }
 
 const STAGE_KEYS = E.STAGES;
+const KITCHEN_ICON = { winter: () => ICON.snow(), mild: () => ICON.thermo(), summer: () => ICON.sun() };
 
 // ---------- המאפייה: three lists (in progress, planned, finished) ----------
 const sessName = (blk) => T[`sess.${blk.steps[0].type}`] || T[`cal.${STAGE_KEYS[blk.stage]}`];
@@ -862,21 +859,20 @@ function flowHead(step) {
     return `<li class="${done ? 'done' : cur ? 'cur' : ''}"${cur ? ' aria-current="step"' : ''}><span class="dot">${done ? ICON.check() : n}</span>${name}</li>`;
   };
   return `<header class="pagehead flowhead">
-    <div class="titlerow"><h1>${T[editId ? 'new.editTitle' : 'new.title']}</h1><span class="grow"></span>${seasonChip()}<a class="closex" href="${editId ? `#/bake?id=${editId}` : '#/mine'}" aria-label="${T['new.close']}">${ICON.close()}</a></div>
+    <div class="titlerow"><h1>${T[editId ? 'new.editTitle' : 'new.title']}</h1><span class="grow"></span><a class="closex" href="${editId ? `#/bake?id=${editId}` : '#/mine'}" aria-label="${T['new.close']}">${ICON.close()}</a></div>
     <ol class="flowsteps" aria-label="${T['new.title']}">${one(1, T['new.step1'])}<li class="line${step > 1 ? ' on' : ''}" aria-hidden="true"></li>${one(2, T['new.step2'])}</ol>
   </header>`;
 }
 
 function viewNewBake() {
-  const last = S.getHistory()[0];
   return `${flowHead(1)}
-  ${last ? `<a class="prevlink" href="#/past?${q()}&id=${last.id}">${ICON.history()}<span>${tx('new.prev', { date: dayDate(last.at) })}${noteText(last) || last.rating ? `<span class="small muted block">${[last.rating ? T[`rate.${last.rating}`] : '', noteText(last)].filter(Boolean).join(' · ')}</span>` : ''}</span><span aria-hidden="true">←</span></a>` : ''}
   <section class="card"><div class="spread"><div class="q">${T['wizard.q2']}</div></div><div class="stepper">
     <button type="button" data-act="loaves" data-val="1" aria-label="${T['a11y.moreLoaves']}">+</button><div class="val" aria-live="polite">${st.n}</div><button type="button" data-act="loaves" data-val="-1" aria-label="${T['a11y.fewerLoaves']}">−</button>
   </div><p class="small muted">${T['wizard.loavesNote']}</p></section>
-  <section class="card"><div class="q" id="rf">${T['wizard.q3']}</div><div class="choices one" role="group" aria-labelledby="rf">${choice('flour', 'strong', T['wizard.strong'], T['wizard.strongSub'])}${choice('flour', 'regular', T['wizard.regular'], T['wizard.regularSub'])}</div></section>
+  <section class="card"><div class="q" id="rf">${T['wizard.q3']}</div><div class="choices one" role="group" aria-labelledby="rf">${choice('flour', 'regular', T['wizard.regular'], `${T['wizard.regularSub']} ${T['wizard.regularProtein']}`)}${choice('flour', 'strong', T['wizard.strong'], `${T['wizard.strongSub']} ${T['wizard.strongProtein']}`)}</div></section>
   ${waterLevels()}
-  <section class="card"><div class="q" id="ageq">${T['wizard.ageQ']}</div><div class="choices three-col" role="group" aria-labelledby="ageq">${Object.entries(E.STARTER_AGE).map(([k, v]) => choice('age', k, v.label)).join('')}</div></section>
+  <section class="card"><div class="q" id="ageq">${T['wizard.ageQ']}</div><div class="choices three-col" role="group" aria-labelledby="ageq">${Object.entries(E.STARTER_AGE).map(([k, v]) => choice('age', k, v.label)).join('')}</div><div class="tip">${T['wizard.ageNote']}</div></section>
+  <section class="card"><div class="q" id="kq">${T['wizard.kitchenQ']}</div><div class="choices three-col" role="group" aria-labelledby="kq">${E.KITCHEN.map((k) => choice('season', k, `<span class="kic" aria-hidden="true">${KITCHEN_ICON[k]()}</span>${T[`kitchen.${k}`]}`, T[`kitchen.${k}.range`])).join('')}</div><div class="tip">${T['wizard.kitchenNote']}</div></section>
   <div class="q">${T['new.step1']}</div>
   ${recipeTable()}
   <div class="actionbar"><div class="inner one"><a class="btn" href="${link('when')}">${T['new.approve']}</a></div></div>`;
@@ -1317,13 +1313,13 @@ function viewWater() {
 
 function viewSeasons() {
   const rows = [
-    ...[1, 2, 3, 4, 5].map((i) => [T[`seasons.row${i}`], T[`seasons.row${i}.winter`], T[`seasons.row${i}.summer`]]),
+    ...[1, 2, 3, 4, 5].map((i) => [T[`seasons.row${i}`], T[`seasons.row${i}.winter`], T[`seasons.row${i}.mild`], T[`seasons.row${i}.summer`]]),
   ];
   return `${guideHeader('seasons')}
   <p>${C.SEASONS_GUIDE_INTRO}</p>
   <div class="card list"><table>
-    <thead><tr><th scope="col"></th><th scope="col">${T['table.winter']}</th><th scope="col">${T['table.summer']}</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody>
+    <thead><tr><th scope="col"></th><th scope="col">${T['table.winter']}</th><th scope="col">${T['table.mild']}</th><th scope="col">${T['table.summer']}</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody>
   </table></div>
   <h2>${T['seasons.ratiosTitle']}</h2>
   ${ratioTable()}`;
@@ -1378,8 +1374,8 @@ function viewHow() {
 function ratioTable() {
   const all = [1, 2, 4, 8, 12];
   return `<div class="card list"><table>
-    <thead><tr><th scope="col">${T['table.ratio']}</th><th scope="col">${T['table.winter']}</th><th scope="col">${T['table.summer']}</th></tr></thead>
-    <tbody>${all.map((r) => `<tr><td>${E.ratioLabel(r)}</td><td>${E.RATIO_RANGES.winter[r] ? tx('table.hours', { range: E.RATIO_RANGES.winter[r] }) : T['table.notRecommended']}</td><td>${tx('table.hours', { range: E.RATIO_RANGES.summer[r] })}</td></tr>`).join('')}</tbody>
+    <thead><tr><th scope="col">${T['table.ratio']}</th>${E.KITCHEN.map((k) => `<th scope="col">${T[`table.${k}`]}</th>`).join('')}</tr></thead>
+    <tbody>${all.map((r) => `<tr><td>${E.ratioLabel(r)}</td>${E.KITCHEN.map((k) => `<td>${E.RATIO_RANGES[k][r] ? tx('table.hours', { range: E.RATIO_RANGES[k][r] }) : T['table.notRecommended']}</td>`).join('')}</tr>`).join('')}</tbody>
   </table></div>`;
 }
 
@@ -1404,12 +1400,12 @@ const TITLES = { welcome: T['welcome.title'], mine: T['bakery.title'], newbake: 
 
 function render(prevRoute) {
   const fk = focusKey(document.activeElement);
-  document.body.dataset.season = st.season;
+  document.body.dataset.season = 'winter'; // one palette all year
   document.body.dataset.route = route;
   document.body.classList.toggle('has-actions', ['newbake', 'when', 'plan'].includes(route) && !(route === 'plan' && routeId()));
   document.body.classList.toggle('no-ph', !C.SHOW_PLACEHOLDERS);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = st.season === 'winter' ? '#F2ECE6' : '#F8E9DD';
+  if (meta) meta.content = '#F2ECE6';
   let html;
   switch (route) {
     case 'welcome': html = viewWelcome(); store(WELCOME_KEY, true); break;
@@ -1590,7 +1586,6 @@ app.addEventListener('click', async (e) => {
   if (act !== 'delPast' && act !== 'menuDelHist') confirmDelete = false;
   const bk = () => B.getBake(val) || bakeOfRoute();
   switch (act) {
-    case 'seasonToggle': update({ season: st.season === 'winter' ? 'summer' : 'winter' }, { keepTuning: true }); break;
     case 'set': {
       const key = el.dataset.key;
       update({ [key]: key === 'n' ? Number(val) : val });
@@ -1618,6 +1613,7 @@ app.addEventListener('click', async (e) => {
     }
     case 'newBake':
       editId = null;
+      st.season = E.defaultSeason();
       if (val === 'welcome') Object.assign(st, welcomeBake());
       else {
         Object.assign(st, lastRecipe());

@@ -11,17 +11,23 @@ export const DAY_NAMES = [0, 1, 2, 3, 4, 5, 6].map((i) => T[`days.${i}`]);
 export const SEASONS = {
   winter: { autolyse: 60, firstFold: 50, foldGap: 50, checkAfter: 60, bulk: 330, levainPct: 0.25, levainRange: '20–30%' },
   summer: { autolyse: 50, firstFold: 30, foldGap: 40, checkAfter: 60, bulk: 210, levainPct: 0.20, levainRange: '15–20%' },
+  // Between the two: a kitchen of 22°–25°.
+  mild: { autolyse: 55, firstFold: 40, foldGap: 45, checkAfter: 60, bulk: 270, levainPct: 0.22, levainRange: '20–25%' },
 };
+// The kitchen's warmth, as the baker answers it: cool (winter), mild, warm (summer).
+export const KITCHEN = ['winter', 'mild', 'summer'];
 
 // Hours from feeding to peak, by ratio (1:r:r) and season.
 export const RATIO_HOURS = {
   winter: { 1: 7, 2: 9, 4: 11, 8: 15 },
   summer: { 1: 3.5, 2: 5, 4: 7, 8: 9, 12: 11 },
+  mild: { 1: 5, 2: 7, 4: 9, 8: 12 },
 };
 
 export const RATIO_RANGES = {
   winter: { 1: '6–8', 2: '8–10', 4: '10–12', 8: '14–16' },
   summer: { 1: '3–4', 2: '4–6', 4: '6–8', 8: '8–10', 12: '10–12' },
+  mild: { 1: '4–6', 2: '6–8', 4: '8–10', 8: '11–13' },
 };
 
 export const FLOURS = {
@@ -82,7 +88,10 @@ export function fridgeMax(wholeShare = WHOLE_SHARE) {
 // Winter from November to April, summer from May to October.
 export function defaultSeason(date = new Date()) {
   const m = date.getMonth();
-  return m >= 4 && m <= 9 ? 'summer' : 'winter';
+  // November–March cool, April, May and October mild, June–September warm.
+  if (m >= 5 && m <= 8) return 'summer';
+  if (m === 3 || m === 4 || m === 9) return 'mild';
+  return 'winter';
 }
 
 export function ratiosFor(season) {
