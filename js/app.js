@@ -1339,18 +1339,30 @@ function welcomeBake() {
   return s;
 }
 
-// That bake, drawn as an illustration in the bake's own calendar: today, tomorrow and the day after.
+// That bake, drawn as an illustration in the bake's own calendar, as if in the middle of it:
+// the plan is moved so "now" falls inside the dough stage, with the stages before it done
+// and the rest ahead. Not real time: only the shape of a bake.
 function welcomeCal() {
   const s = welcomeBake();
-  const blocks = E.homeBlocks(planFor(s).steps).map((blk) => {
+  const raw = E.homeBlocks(planFor(s).steps).map((blk) => {
     const z = blk.steps[blk.steps.length - 1];
     return { ...blk, start: blk.steps[0].at, end: Math.max(z.at + (z.dur || 0) * E.MIN, blk.steps[0].at) };
   });
-  if (!blocks.length) return '';
-  const now = Date.now();
-  const day0 = new Date(now); day0.setHours(0, 0, 0, 0);
-  const days = [0, 1, 2].map((k) => { const d = new Date(day0); d.setDate(d.getDate() + k); return d; });
-  return calStrip(blocks, now, days, { act: false, trackPx: 150, label: tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) }) });
+  if (!raw.length) return '';
+  const dough = raw.find((blk) => blk.steps.some((x) => x.type === 'fold')) || raw[Math.floor(raw.length / 2)];
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const dd = new Date(dough.start); dd.setHours(0, 0, 0, 0);
+  const shift = today.getTime() - dd.getTime();
+  const fakeNow = dough.start + shift + Math.round((dough.end - dough.start) * 0.85);
+  const blocks = raw.map((blk) => {
+    const x = { ...blk, start: blk.start + shift, end: blk.end + shift };
+    x.done = x.end <= fakeNow; x.current = !x.done && x.start <= fakeNow;
+    return x;
+  });
+  const first = new Date(blocks[0].start); first.setHours(0, 0, 0, 0);
+  const days = [];
+  for (let d = new Date(first); d.getTime() <= blocks[blocks.length - 1].start && days.length < 3; d.setDate(d.getDate() + 1)) days.push(new Date(d));
+  return calStrip(blocks, fakeNow, days, { act: false, label: tx('welcome.calLabel', { when: dayTime(ovenDate(s).getTime()) }) });
 }
 
 function viewWelcome() {
