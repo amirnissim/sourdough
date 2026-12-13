@@ -52,6 +52,14 @@ export function nextWaterLevel(flour, level) {
 
 export const WHOLE_SHARE = 500 / 1400; // 36%
 export const FLOUR_PER_LOAF = 350;
+// Loaf sizes: flour per loaf, the proofing basket it fits (round, cm), and the time without the
+// lid (or after the steam) – the first 20 minutes are the same for every size.
+export const SIZES = {
+  small: { flour: 250, basket: 20, more: '10–15', moreMin: 10, extra: -10, each: '35–40' },
+  medium: { flour: 350, basket: 22, more: '20–25', moreMin: 20, extra: 0, each: '45–50' },
+  large: { flour: 500, basket: 25, more: '25–30', moreMin: 25, extra: 5, each: '50–55' },
+};
+export const sizeOf = (k) => SIZES[k] || SIZES.medium;
 export const RESERVE = 100; // grams of starter that go back to the fridge
 
 export const METHODS = {
@@ -111,8 +119,8 @@ export function nice(x) {
 }
 const round10 = (x) => Math.round(x / 10) * 10;
 
-export function computeRecipe({ loaves = 2, flour = 'strong', season = 'winter', water: level = WATER_START } = {}) {
-  const F = FLOUR_PER_LOAF * loaves;
+export function computeRecipe({ loaves = 2, flour = 'strong', season = 'winter', water: level = WATER_START, size = 'medium' } = {}) {
+  const F = sizeOf(size).flour * loaves;
   const fl = FLOURS[flour] || FLOURS.strong;
   const lvl = waterFor(flour, level);
   const hydration = lvl === 82 ? 1150 / 1400 : lvl / 100; // 82% is the original recipe: 1150 g water per 1400 g flour
@@ -263,8 +271,9 @@ export function buildSteps(opts, choice) {
   steps.push({ id: 'shape', type: 'shape', at: divide + 15 * MIN, dur: 15, presence: true, title: T['step.shape'], detail: T['step.shapeDetail'] });
   steps.push({ id: 'fridgeWait', type: 'wait', at: fridgeIn, fridgeMin: FRIDGE_MIN, until: oven - method.preheat * MIN, presence: false, title: tx('step.fridgeWait', { hours: fmtHours(choice.fridge) }) });
   steps.push({ id: 'preheat', type: 'preheat', at: oven - method.preheat * MIN, dur: 5, presence: true, title: T['step.preheat'], detail: preheatDetail(opts.method), amt: { method: opts.method } });
-  steps.push({ id: 'bake', type: 'bake', at: oven, dur: method.bake, presence: true, title: T['step.bake'], detail: bakeDetail(opts.method, opts.loaves), amt: { method: opts.method, n: opts.loaves } });
-  const out = oven + method.bake * MIN;
+  const bakeMin = method.bake + sizeOf(opts.size).extra;
+  steps.push({ id: 'bake', type: 'bake', at: oven, dur: bakeMin, presence: true, title: T['step.bake'], detail: bakeDetail(opts.method, opts.loaves, opts.size), amt: { method: opts.method, n: opts.loaves, size: opts.size || 'medium' } });
+  const out = oven + bakeMin * MIN;
   steps.push({ id: 'eat', type: 'eat', at: out + 120 * MIN, presence: false, title: T['step.eat'], detail: T['step.eatDetail'] });
   return steps;
 }
@@ -275,10 +284,11 @@ export function preheatDetail(method) {
   return T['step.preheatPot'];
 }
 
-export function bakeDetail(method, loaves) {
-  if (method === 'tray') return T['step.bakeTray'];
-  if (method === 'stone') return T['step.bakeStone'];
-  return loaves > 1 ? `${T['step.bakePot']} ${T['step.bakePotMore']}` : T['step.bakePot'];
+export function bakeDetail(method, loaves, size) {
+  const more = sizeOf(size).more;
+  if (method === 'tray') return tx('step.bakeTray', { more });
+  if (method === 'stone') return tx('step.bakeStone', { more });
+  return loaves > 1 ? `${tx('step.bakePot', { more })} ${tx('step.bakePotMore', { each: sizeOf(size).each })}` : tx('step.bakePot', { more });
 }
 
 export function fmtHours(mins) {

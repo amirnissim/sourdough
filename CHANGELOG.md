@@ -1,5 +1,9 @@
 # Versions
 
+- **6.3.0** – Loaf size.
+  - On the recipe, under the number of loaves: קטנה, בינונית or גדולה – 250, 350 or 500 g of flour a loaf – each with its dough weight and the round proofing basket it fits (20, 22 or 25 cm). Medium is the default; up to eight loaves of any size. The size always shows in the recipe line ("2 ככרות בינוניות · …"), is kept in the bake and its history, and is offered again next time. Old links open as medium.
+  - The bake: 20 minutes covered for every size, then 10–15 (small), 20–25 (medium) or 25–30 (large) minutes more – "עד צבע חום עמוק וריח של לחם אפוי". The oven time stays; taking the bread out and slicing move with the size. Cooling stays two hours.
+  - The dough proofs in a basket in the fridge – a kitchen bowl with a towel when there is none; neither is floured. Dividing, shaping, the oven step, the technique guide and the equipment guide now say so.
 - **6.2.0** – The times screen, and one set of names everywhere.
   - Times: the question reads "מתי הלחם ייכנס לתנור?"; the recipe line, "מתחילים …" and the bread icon are gone (the "מתכון" step leads back to the recipe). The picker has two wheels: the day, and the time in half hours. "עוד אפשרויות" is gone: the fridge time and the final feeding ratio are chosen by the planner, as they were by default.
   - The planning calendar names its blocks as the bake page does – רענון, האכלה, בצק, עיצוב, תנור; no "פריסה" block; the oven like any stage; the key keeps only night and fridge. Its day heads say היום and מחר as the other calendars do.

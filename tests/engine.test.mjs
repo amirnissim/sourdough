@@ -161,3 +161,16 @@ test('a mild kitchen sits between cool and warm', () => {
   for (const k of [1, 2, 4, 8]) assert.ok(E.RATIO_HOURS.mild[k] < E.RATIO_HOURS.winter[k] && E.RATIO_HOURS.mild[k] > E.RATIO_HOURS.summer[k]);
   assert.ok(E.SEASONS.mild.bulk < E.SEASONS.winter.bulk && E.SEASONS.mild.bulk > E.SEASONS.summer.bulk);
 });
+
+test('loaf size: flour per loaf, and a longer bake for a larger loaf with the oven time kept', () => {
+  const r = (size) => E.computeRecipe({ loaves: 2, flour: 'regular', season: 'winter', water: 70, size });
+  assert.equal(r('small').flourTotal, 500);
+  assert.equal(r('medium').flourTotal, 700);
+  assert.equal(r('large').flourTotal, 1000);
+  assert.equal(r(undefined).flourTotal, 700);
+  const base = { ovenTime: new Date(2026, 11, 20, 8, 0), season: 'winter', loaves: 2, flour: 'regular', method: 'pot', starterAge: 'week', water: 70, schedule: E.QUIET_NIGHT };
+  const bake = (size) => E.plan({ ...base, size }).steps.find((x) => x.type === 'bake');
+  assert.equal(bake('small').at, bake('large').at);
+  assert.ok(bake('small').dur < bake('medium').dur && bake('medium').dur < bake('large').dur);
+  assert.match(bake('large').detail, /25–30/);
+});

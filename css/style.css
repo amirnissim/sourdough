@@ -738,3 +738,6 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 .wheels.dt { grid-template-columns: 3fr 2fr; }
 .bcal .calhead { border-bottom: 0; padding-bottom: 4px; }
 .flowsteps li a { display: inline-flex; align-items: center; gap: inherit; color: inherit; text-decoration: none; }
+/* 6.3: loaf size */
+.choices.sizes { margin-top: 10px; }
+.choices.sizes .sub { line-height: 1.35; }
