@@ -741,3 +741,9 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 /* 6.3: loaf size */
 .choices.sizes { margin-top: 10px; }
 .choices.sizes .sub { line-height: 1.35; }
+/* 6.3.1: amounts wherever a step opens; the recipe from the bake page; the recipe step looks like a link */
+.sheet .zacts { margin: 8px 0 12px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.sheet .zacts li { background: var(--soft); border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+.srow .stt .samt { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+.pagehead .recipelink { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 14px; color: var(--accent-text); }
+.flowsteps li.done a { color: var(--accent-text); font-weight: 700; }

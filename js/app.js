@@ -183,6 +183,17 @@ if (!location.hash && B.getBakes().length) {
   route = 'welcome';
 }
 
+// A new bake not saved yet: kept while its two screens are open, picked up again on the next "אפייה חדשה".
+const DRAFT_KEY = 'sourdough:draft';
+const keepDraft = () => { try { localStorage.setItem(DRAFT_KEY, q()); } catch (e) { /* ignore */ } };
+const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ } };
+function loadDraft() {
+  let d = null;
+  try { d = localStorage.getItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+  if (!d) return false;
+  Object.assign(st, fromQuery(d, st));
+  return true;
+}
 function save() {
   try { localStorage.setItem(STORE_KEY, q()); } catch (e) { /* ignore */ }
 }
@@ -616,6 +627,14 @@ function bakeCal(b, t, now) {
 let openStages = {};
 const stageOpen = (b, key, dflt) => { const k = `${b.id}:${key}`; return k in openStages ? openStages[k] : dflt; };
 const NOWPILL = () => `<span class="nowpill">${T['home.now']}</span>`;
+// A feeding's amounts, short, for its row in the list.
+function feedAmt(s) {
+  const a = s.amt;
+  if (!a) return '';
+  if (s.type === 'wake') return tx('row.wakeAmt', a);
+  if (s.type === 'final') return tx('row.finalAmt', a);
+  return '';
+}
 function stepRow(b, t, s, now) {
   const at = b.marks[s.id];
   const on = at != null;
@@ -623,7 +642,7 @@ function stepRow(b, t, s, now) {
   const time = on ? `<button type="button" class="tm edit" data-act="editMark" data-val="${s.id}" aria-label="${tx('plan.editTime', { title: s.title, time: E.fmtTime(at) })}">${E.fmtTime(at)}</button>`
     : `<span class="tm">${E.fmtTime(t.eff[s.id])}</span>`;
   return `<div class="srow${on ? ' on' : ''}${isNow ? ' now' : ''}" id="st-${s.id}"><button type="button" class="cbx" data-act="check" data-val="${s.id}" aria-pressed="${on}" aria-label="${s.title}">${on ? ICON.check() : ''}</button>
-    <button type="button" class="stt" data-act="zoom" data-val="${s.id}">${s.title}</button>${isNow ? NOWPILL() : time}</div>`;
+    <button type="button" class="stt" data-act="zoom" data-val="${s.id}">${s.title}${feedAmt(s) ? `<span class="samt">${feedAmt(s)}</span>` : ''}</button>${isNow ? NOWPILL() : time}</div>`;
 }
 // The line between two stages: what the bread does meanwhile, and for how long.
 function waitLine(b, t, from, to, now, after) {
@@ -699,7 +718,8 @@ function viewBake() {
   const t = B.track(b, now);
   const name = bakeName(b);
   const head = `<header class="pagehead"><a class="back" href="#/mine" data-act="goBack">→ ${T['bakery.title']}</a>
-    <div class="titlerow"><h1>${name}</h1><button type="button" class="iconbtn" data-act="menu" data-val="${b.id}" aria-label="${T['menu.label']}" aria-haspopup="menu" aria-expanded="${menuOpen === b.id}">${ICON.dots()}</button></div></header>`;
+    <div class="titlerow"><h1>${name}</h1><button type="button" class="iconbtn" data-act="menu" data-val="${b.id}" aria-label="${T['menu.label']}" aria-haspopup="menu" aria-expanded="${menuOpen === b.id}">${ICON.dots()}</button></div>
+    <a class="recipelink" href="#/recipe?${b.q}&id=${b.id}">${ICON.book('currentColor', 16)}<span>${recipeLine(b.summary.n, b.summary.flour, b.summary.wl, b.summary.size)}</span></a></header>`;
   let body = '';
   if (t.state === 'home' && t.step) {
     const s = t.step;
@@ -812,6 +832,7 @@ function zoomSheet(b, t) {
     <h2 class="huge">${s.title}</h2>
     ${'speechSynthesis' in window ? `<button type="button" class="ghostpill" data-act="readNow">${ICON.speaker()} ${T['speak.read']}</button>` : ''}
     ${ph ? photo(ph[0], ph[1]) : ''}
+    ${s.amt ? `<ul class="zacts">${stepActions(s, b).map((x) => `<li>${x.text}</li>`).join('')}</ul>` : ''}
     ${parts.length ? `<ol class="howto">${parts.map((p) => `<li>${p}</li>`).join('')}</ol>` : ''}
     ${key && T[`${key}.tip`] ? `<div class="tip">${T[`${key}.tip`]}</div>` : ''}
     ${why ? `<div class="whyblock"><b>${T['plan.why']}</b> ${why}</div>` : ''}
@@ -1397,8 +1418,8 @@ function render(prevRoute) {
     case 'welcome': html = viewWelcome(); store(WELCOME_KEY, true); break;
     case 'mine': html = viewMine(); break;
     case 'past': html = viewPast(); break;
-    case 'newbake': html = viewNewBake(); break;
-    case 'when': html = viewWhen(); break;
+    case 'newbake': html = viewNewBake(); if (!editId) keepDraft(); break;
+    case 'when': html = viewWhen(); if (!editId) keepDraft(); break;
     case 'plan': html = routeId() && B.getBake(routeId()) ? viewBake() : viewPlan(); break;
     case 'bake': html = viewBake(); break;
     case 'recipe': html = viewRecipe(); break;
@@ -1599,6 +1620,7 @@ app.addEventListener('click', async (e) => {
     }
     case 'newBake':
       editId = null;
+      if (val !== 'welcome' && loadDraft()) { save(); go('newbake'); break; }
       st.season = E.defaultSeason();
       if (val === 'welcome') Object.assign(st, welcomeBake());
       else {
@@ -1611,6 +1633,7 @@ app.addEventListener('click', async (e) => {
     case 'save': {
       if (el.getAttribute('aria-disabled') === 'true') break;
       const nb = makeBake(st);
+      clearDraft();
       const old = editId && B.getBake(editId);
       if (old) { nb.id = old.id; nb.created = old.created; nb.reminded = old.reminded; }
       B.putBake(nb);
@@ -1655,7 +1678,7 @@ app.addEventListener('click', async (e) => {
     // Read out what the instructions sheet shows, once.
     case 'readNow': {
       const sh = app.querySelector('.sheet.tall');
-      if (sh) speakText([...sh.querySelectorAll('h2, .howto li, .tip, .whyblock')].map((x) => x.textContent.trim()).filter(Boolean).map((x) => (/[.!?:]$/.test(x) ? x : `${x}.`)).join(' '));
+      if (sh) speakText([...sh.querySelectorAll('h2, .zacts li, .howto li, .tip, .whyblock')].map((x) => x.textContent.trim()).filter(Boolean).map((x) => (/[.!?:]$/.test(x) ? x : `${x}.`)).join(' '));
       break;
     }
     // Starting the next stage before its time (out of the house later, say): it opens now, and its steps count from what you mark.

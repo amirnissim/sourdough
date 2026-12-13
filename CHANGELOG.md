@@ -1,5 +1,9 @@
 # Versions
 
+- **6.3.1** – From the first baker's feedback.
+  - Amounts wherever a step opens: the instructions of every step list its actions with the amounts (a refresh: how much starter to keep, how much flour and water), and in "כל הצעדים" a feeding shows its amounts under its name – not only on the card while it is on now.
+  - The recipe from the bake page: the recipe line under the bake's name opens the recipe, not only the ⋮ menu.
+  - A new bake left half way is picked up again on the next "אפייה חדשה", instead of being replaced by the last bake's recipe. The "מתכון" step on the times screen looks like the link it is.
 - **6.3.0** – Loaf size.
   - On the recipe, under the number of loaves: קטנה, בינונית or גדולה – 250, 350 or 500 g of flour a loaf – each with its dough weight and the round proofing basket it fits (20, 22 or 25 cm). Medium is the default; up to eight loaves of any size. The size always shows in the recipe line ("2 ככרות בינוניות · …"), is kept in the bake and its history, and is offered again next time. Old links open as medium.
   - The bake: 20 minutes covered for every size, then 10–15 (small), 20–25 (medium) or 25–30 (large) minutes more – "עד צבע חום עמוק וריח של לחם אפוי". The oven time stays; taking the bread out and slicing move with the size. Cooling stays two hours.
