@@ -148,3 +148,19 @@ test('marking asks first only when steps before it are not marked yet', () => {
   B.markThrough(b, steps[1].id, steps[1].at);
   assert.equal(B.needsConfirm(b, steps[2].id), false);
 });
+
+test('shaping done ahead of time ends the rise: the wait on now is the fridge', () => {
+  const b = makeBake();
+  const shapeBlk = B.track(b).blocks.find((x) => x.steps.some((s) => s.type === 'shape'));
+  const early = shapeBlk.start - 80 * E.MIN;
+  // Everything up to shaping marked on time; dividing and shaping marked 80 minutes early.
+  for (const s of b.steps) {
+    if (!s.presence) continue;
+    if (shapeBlk.steps.includes(s)) break;
+    B.markThrough(b, s.id, B.track(b).eff[s.id]);
+  }
+  shapeBlk.steps.forEach((s, i) => { B.markThrough(b, s.id, early + i * 15 * E.MIN); });
+  const t = B.track(b, early + 40 * E.MIN);
+  assert.equal(t.state, 'away');
+  assert.equal(t.wait.id, 'fridgeWait');
+});

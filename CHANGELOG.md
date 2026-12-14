@@ -1,5 +1,6 @@
 # Versions
 
+- **6.8.1** – Fix: a stage done ahead of time ends the wait before it. Shaping marked early left "הבצק תופח · עוד 49 דקות" with "עכשיו" in the list, timed to the planned shaping, while the dough was already in the fridge; now the wait ends when the next step was done, and the fridge is the wait on now.
 - **6.8.0** – Olives (or another addition) count in the loaves' weight.
   - On the first fold, by "מוסיפים 50 גרם זיתים (לא חובה).": "הוספתי" marks them as added at the recipe's weight; then the weight shows ("✎ 50 גרם") and opens a wheel of 0–300 g, in tens, under "משקל התוספות".
   - Dividing: "מוציאים את הבצק למשטח, שוקלים אותו, ומחלקים ל־4 חלקים שווים במשקל, כ־750 גרם כל אחד." – the weight includes what was added.

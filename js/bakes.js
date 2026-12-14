@@ -113,9 +113,12 @@ export function track(b, now = Date.now()) {
   const step = blk ? blk.steps.find((s) => marks[s.id] == null) : null;
   const unmarked = blocks.filter((x) => x.past).flatMap((x) => x.steps.filter((s) => marks[s.id] == null));
   // What the bread is doing between stages: the wait step that covers now.
+  // A wait ends when the step after it comes due – or when it was done, if that was earlier
+  // (shaping marked ahead of time ends the rise then).
   const untilOf = (s) => {
     const nx = steps.slice(steps.indexOf(s) + 1).find((x) => x.presence);
-    return nx ? eff[nx.id] : s.until + off(b, s) + 0;
+    if (!nx) return s.until + off(b, s);
+    return marks[nx.id] != null ? Math.min(eff[nx.id], marks[nx.id]) : eff[nx.id];
   };
   const wait = state === 'home' ? null : steps.find((s) => s.type === 'wait' && eff[s.id] <= now && now < untilOf(s));
   return {
