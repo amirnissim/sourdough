@@ -688,7 +688,7 @@ function stepsList(b, t, now) {
     }).join('');
     out.push(`<div class="stgbox ${cls}">${head}<div class="srows">${rows}</div></div>${line}`);
   });
-  return `<div class="spread"><h2>${T['bake.allSteps']}</h2></div><div class="steps6">${out.join('')}</div>`;
+  return `<div class="spread allhead"><h2>${T['bake.allSteps']}</h2><a class="recipelink" href="#/recipe?${b.q}&id=${b.id}">${ICON.book('currentColor', 16)}<span>${T['bake.recipe']}</span></a></div><div class="steps6">${out.join('')}</div>`;
 }
 // Marking a step that would also mark earlier open steps asks first.
 let confirmAhead = null;
@@ -719,7 +719,7 @@ function viewBake() {
   const name = bakeName(b);
   const head = `<header class="pagehead"><a class="back" href="#/mine" data-act="goBack">→ ${T['bakery.title']}</a>
     <div class="titlerow"><h1>${name}</h1><button type="button" class="iconbtn" data-act="menu" data-val="${b.id}" aria-label="${T['menu.label']}" aria-haspopup="menu" aria-expanded="${menuOpen === b.id}">${ICON.dots()}</button></div>
-    <a class="recipelink" href="#/recipe?${b.q}&id=${b.id}">${ICON.book('currentColor', 16)}<span>${T['bake.recipe']}</span></a></header>`;
+</header>`;
   let body = '';
   if (t.state === 'home' && t.step) {
     const s = t.step;
@@ -1063,7 +1063,7 @@ function markPicker(b) {
   const more = mp.late && B.needsConfirm(b, s.id);
   return `<div class="scrim" data-act="pickClose"></div><div class="sheet picker" role="dialog" aria-label="${s.title}">
     <h2>${s.title}</h2><p class="muted">${T['picker.whenDone']}</p>
-    <div class="wheels ${dayCol ? 'three' : 'two'}">${dayCol}${num('h', 24, d.getHours(), T['picker.hour'])}${num('m', 60, d.getMinutes(), T['picker.minute'])}</div>
+    <div class="wheels ${dayCol ? 'three' : 'two'}">${dayCol}${num('m', 60, d.getMinutes(), T['picker.minute'])}${num('h', 24, d.getHours(), T['picker.hour'])}</div>
     ${more ? `<p class="small muted pickmore">${T['picker.alsoEarlier']}</p>` : ''}
     <div class="row2"><button type="button" class="btn outline" data-act="pickClose">${T['common.cancel']}</button><button type="button" class="btn" data-act="pickOk">${more ? T['ahead.yes'] : T['picker.ok']}</button></div>
   </div>`;

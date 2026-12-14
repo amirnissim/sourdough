@@ -228,7 +228,7 @@ export function buildSteps(opts, choice) {
     const r = choice.wakeRatios[i];
     steps.push({
       id: `wake${i + 1}`, type: 'wake', at: wakeTimes[i], dur: 10, presence: true,
-      title: i === 0 ? T['step.wakeFirst'] : tx('step.wakeN', { n: i + 1 }),
+      title: tx(i === 0 ? 'step.wakeFirst' : 'step.wakeN', { ratio: ratioLabel(r) }),
       detail: tx('step.wakeDetail', { keep: wf[i].keep, flour: wf[i].flour, water: wf[i].water, ratio: ratioLabel(r) }),
       ratio: r, hours: RATIO_RANGES[opts.season][r], amt: { keep: wf[i].keep, flour: wf[i].flour, water: wf[i].water },
     });

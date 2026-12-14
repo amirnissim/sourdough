@@ -1,5 +1,9 @@
 # Versions
 
+- **6.3.3** – From testing a bake.
+  - A refresh's step is named as its stage: "רענון" with its ratio (was "מוציאים את המחמצת ומאכילים" and "האכלת התעוררות 2"), also in bakes already saved; and "רענון" in place of "האכלת התעוררות" in the live strip, the bake page and the photo place.
+  - The time a step was done: hours on the left wheel and minutes on the right, as the time reads.
+  - The recipe button moved to the row of "כל הצעדים".
 - **6.3.2** – From testing a bake.
   - The recipe from the bake page is a small button: "מתכון", with the book icon, in place of the recipe line.
   - A step not marked in time: in a stage whose time is over, an unmarked step shows "לא סומן" in a warm colour in place of its time, and so does the stage's header when none of its steps were marked.

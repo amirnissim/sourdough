@@ -3,8 +3,8 @@
 // clock, and a step whose time has passed without a mark simply stays unmarked.
 // Inside a stage, the next step is timed from the one actually done; a wait is timed from the
 // end of the stage before it. The fridge takes up any change, so the oven keeps its time.
-import { MIN, homeBlocks, FRIDGE_MIN } from './engine.js';
-import { T } from './texts.js';
+import { MIN, homeBlocks, FRIDGE_MIN, ratioLabel } from './engine.js';
+import { T, t as tx } from './texts.js';
 
 const KEY = 'sourdough:bakes';
 const OLD_ACTIVE = 'sourdough:active';
@@ -20,7 +20,11 @@ export function getBakes() {
   const list = load(KEY);
   if (!Array.isArray(list)) return [];
   const bakes = list.filter((b) => b && b.id && Array.isArray(b.steps));
-  bakes.forEach((b) => b.steps.forEach((s) => { if (s.type === 'fold' && /^fold[123]$/.test(s.id)) s.title = T[`step.fold.${s.id.slice(4)}`]; }));
+  bakes.forEach((b) => b.steps.forEach((s) => {
+    if (s.type === 'fold' && /^fold[123]$/.test(s.id)) s.title = T[`step.fold.${s.id.slice(4)}`];
+    // 6.3.3: a refresh is named "רענון" with its ratio, as its stage is.
+    if (s.type === 'wake' && s.ratio) s.title = tx(s.id === 'wake1' ? 'step.wakeFirst' : 'step.wakeN', { ratio: ratioLabel(s.ratio) });
+  }));
   return bakes;
 }
 function saveBakes(list) { save(KEY, list); }
