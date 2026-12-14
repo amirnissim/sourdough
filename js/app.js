@@ -635,12 +635,12 @@ function feedAmt(s) {
   if (s.type === 'final') return tx('row.finalAmt', a);
   return '';
 }
-function stepRow(b, t, s, now) {
+function stepRow(b, t, s, now, missed = false) {
   const at = b.marks[s.id];
   const on = at != null;
   const isNow = t.state === 'home' && t.step === s && (B.opening(b, t, s, now) || t.stepAt <= now);
   const time = on ? `<button type="button" class="tm edit" data-act="editMark" data-val="${s.id}" aria-label="${tx('plan.editTime', { title: s.title, time: E.fmtTime(at) })}">${E.fmtTime(at)}</button>`
-    : `<span class="tm">${E.fmtTime(t.eff[s.id])}</span>`;
+    : missed ? `<span class="tm miss">${T['bake.missed']}</span>` : `<span class="tm">${E.fmtTime(t.eff[s.id])}</span>`;
   return `<div class="srow${on ? ' on' : ''}${isNow ? ' now' : ''}" id="st-${s.id}"><button type="button" class="cbx" data-act="check" data-val="${s.id}" aria-pressed="${on}" aria-label="${s.title}">${on ? ICON.check() : ''}</button>
     <button type="button" class="stt" data-act="zoom" data-val="${s.id}">${s.title}${feedAmt(s) ? `<span class="samt">${feedAmt(s)}</span>` : ''}</button>${isNow ? NOWPILL() : time}</div>`;
 }
@@ -675,7 +675,7 @@ function stepsList(b, t, now) {
     const multi = blk.steps.length > 1;
     const range = multi ? `${whenShort(blk.start)}–${E.fmtTime(blk.end)}` : whenShort(blk.start);
     const lastAt = b.marks[last.id];
-    const meta = blk.done ? whenShort(lastAt) : blk.past ? tx('bake.ofN', { k: blk.marked, n: blk.steps.length }) : range;
+    const meta = blk.done ? whenShort(lastAt) : blk.past ? (blk.marked ? tx('bake.ofN', { k: blk.marked, n: blk.steps.length }) : T['bake.missed']) : range;
     const open = stageOpen(b, first.id, blk.current || blk.past);
     const cls = blk.done ? 'dn' : blk.current ? 'cur' : blk.past ? 'pa' : 'fu';
     const icon = blk.done ? ICON.check() : blk.current ? ICON.house('', 'currentColor') : '';
@@ -684,7 +684,7 @@ function stepsList(b, t, now) {
     const rows = blk.steps.map((s) => {
       const resting = t.state === 'home' && t.step === s && t.stepAt > now && !B.opening(b, t, s, now) && s !== first;
       const rest = resting ? `<div class="rline"><i></i><span>${(T[`rest.${s.type}`] || '').replace(/\.$/, '')} · ${tx('plan.left', { d: inLabel(t.stepAt - now) })}</span></div>` : '';
-      return rest + stepRow(b, t, s, now);
+      return rest + stepRow(b, t, s, now, blk.past);
     }).join('');
     out.push(`<div class="stgbox ${cls}">${head}<div class="srows">${rows}</div></div>${line}`);
   });
@@ -719,7 +719,7 @@ function viewBake() {
   const name = bakeName(b);
   const head = `<header class="pagehead"><a class="back" href="#/mine" data-act="goBack">→ ${T['bakery.title']}</a>
     <div class="titlerow"><h1>${name}</h1><button type="button" class="iconbtn" data-act="menu" data-val="${b.id}" aria-label="${T['menu.label']}" aria-haspopup="menu" aria-expanded="${menuOpen === b.id}">${ICON.dots()}</button></div>
-    <a class="recipelink" href="#/recipe?${b.q}&id=${b.id}">${ICON.book('currentColor', 16)}<span>${recipeLine(b.summary.n, b.summary.flour, b.summary.wl, b.summary.size)}</span></a></header>`;
+    <a class="recipelink" href="#/recipe?${b.q}&id=${b.id}">${ICON.book('currentColor', 16)}<span>${T['bake.recipe']}</span></a></header>`;
   let body = '';
   if (t.state === 'home' && t.step) {
     const s = t.step;
@@ -1033,17 +1033,39 @@ function initWheels() {
     });
   });
 }
-// The time a step was done, on the same wheels: hour and minutes.
+// The time a step was done, on the same wheels: day (when the choice spans days), hour and minutes.
+// `late`: a step not marked yet whose time is long past – it asks when it was done before marking.
 let markPick = null;
+const LATE = 30 * E.MIN;
+const isLate = (b, id) => b.marks[id] == null && Date.now() - B.track(b).eff[id] > LATE;
+function markDays(b, from) {
+  const day0 = new Date(from); day0.setHours(0, 0, 0, 0);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const out = [];
+  for (let d = new Date(day0); d <= today && out.length < 14; d.setDate(d.getDate() + 1)) out.push(new Date(d));
+  return out.length ? out : [today];
+}
 function markPicker(b) {
-  const s = b.steps.find((x) => x.id === markPick);
-  if (!s || b.marks[s.id] == null) return '';
-  const d = new Date(b.marks[s.id]);
-  const col = (name, n, sel, label) => `<div class="wheel" data-wheel="${name}" data-sel="${sel}" role="listbox" aria-label="${label}" tabindex="0">${Array.from({ length: n }, (_, i) => `<div class="wi" role="option" data-v="${pad(i)}">${pad(i)}</div>`).join('')}</div>`;
+  const mp = markPick;
+  const s = b.steps.find((x) => x.id === mp.id);
+  if (!s || (!mp.late && b.marks[s.id] == null) || (mp.late && b.marks[s.id] != null)) return '';
+  const t = B.track(b);
+  const at = mp.late ? Math.min(t.eff[s.id], Date.now()) : b.marks[s.id];
+  const marked = b.steps.filter((x) => b.marks[x.id] != null);
+  const prev = mp.late ? marked[marked.length - 1] : marked[marked.findIndex((x) => x.id === s.id) - 1];
+  const from = Math.min(at, prev ? b.marks[prev.id] : at);
+  const days = markDays(b, from);
+  const d = new Date(at);
+  const today = isoDay(new Date()); const yest = isoDay(new Date(Date.now() - 24 * E.HOUR));
+  const dayLabel = (x) => { const k = isoDay(x); return k === today ? T['days.today'] : k === yest ? T['days.yesterday'] : `${E.DAY_NAMES[x.getDay()]} ${x.getDate()}.${x.getMonth() + 1}`; };
+  const num = (name, n, sel, label) => `<div class="wheel" data-wheel="${name}" data-sel="${sel}" role="listbox" aria-label="${label}" tabindex="0">${Array.from({ length: n }, (_, i) => `<div class="wi" role="option" data-v="${pad(i)}">${pad(i)}</div>`).join('')}</div>`;
+  const dayCol = days.length > 1 ? `<div class="wheel" data-wheel="day" data-sel="${Math.max(0, days.findIndex((x) => isoDay(x) === isoDay(d)))}" role="listbox" aria-label="${T['picker.day']}" tabindex="0">${days.map((x) => `<div class="wi" role="option" data-v="${isoDay(x)}">${dayLabel(x)}</div>`).join('')}</div>` : '';
+  const more = mp.late && B.needsConfirm(b, s.id);
   return `<div class="scrim" data-act="pickClose"></div><div class="sheet picker" role="dialog" aria-label="${s.title}">
     <h2>${s.title}</h2><p class="muted">${T['picker.whenDone']}</p>
-    <div class="wheels two">${col('h', 24, d.getHours(), T['picker.hour'])}${col('m', 60, d.getMinutes(), T['picker.minute'])}</div>
-    <div class="row2"><button type="button" class="btn outline" data-act="pickClose">${T['common.cancel']}</button><button type="button" class="btn" data-act="pickOk">${T['picker.ok']}</button></div>
+    <div class="wheels ${dayCol ? 'three' : 'two'}">${dayCol}${num('h', 24, d.getHours(), T['picker.hour'])}${num('m', 60, d.getMinutes(), T['picker.minute'])}</div>
+    ${more ? `<p class="small muted pickmore">${T['picker.alsoEarlier']}</p>` : ''}
+    <div class="row2"><button type="button" class="btn outline" data-act="pickClose">${T['common.cancel']}</button><button type="button" class="btn" data-act="pickOk">${more ? T['ahead.yes'] : T['picker.ok']}</button></div>
   </div>`;
 }
 const wheelVal = (name) => {
@@ -1197,6 +1219,30 @@ function setMarkTime(id, hm) {
   const lo = i > 0 ? b.marks[marked[i - 1].id] : -Infinity;
   const hi = Math.min(Date.now(), i < marked.length - 1 ? b.marks[marked[i + 1].id] : Infinity);
   b.marks[id] = Math.min(hi, Math.max(lo, at));
+  B.putBake(b); render();
+}
+
+// The day and time picked for a step: a late step is marked then (with the open steps before it,
+// at their planned times); a marked step moves there. Kept in order between the marks around it, never after now.
+function setMarkAt(mp, day, h, m) {
+  const b = bakeOfRoute();
+  if (!b) return;
+  let base;
+  if (day) { const [Y, M, D] = day.split('-').map(Number); base = new Date(Y, M - 1, D); } else base = new Date(mp.late ? Math.min(B.track(b).eff[mp.id], Date.now()) : b.marks[mp.id]);
+  base.setHours(Number(h), Number(m), 0, 0);
+  let at = Math.min(Date.now(), base.getTime());
+  const marked = b.steps.filter((x) => b.marks[x.id] != null);
+  if (mp.late) {
+    const last = marked[marked.length - 1];
+    if (last) at = Math.max(at, b.marks[last.id]);
+    B.markThrough(b, mp.id, at);
+  } else {
+    if (b.marks[mp.id] == null) return;
+    const i = marked.findIndex((x) => x.id === mp.id);
+    const lo = i > 0 ? b.marks[marked[i - 1].id] : -Infinity;
+    const hi = i < marked.length - 1 ? b.marks[marked[i + 1].id] : Infinity;
+    b.marks[mp.id] = Math.min(hi, Math.max(lo, at));
+  }
   B.putBake(b); render();
 }
 
@@ -1545,7 +1591,7 @@ function goBake(b) {
 }
 
 function downloadIcs(b) {
-  const ics = buildIcs(effSteps(b), { url: shareUrl(b.q), why: C.STEP_TEXT });
+  const ics = buildIcs(effSteps(b), { url: `${location.origin}${location.pathname}#/plan?${b.q}&id=${b.id}`, why: C.STEP_TEXT });
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1608,7 +1654,7 @@ app.addEventListener('click', async (e) => {
     case 'pickClose': pickerOpen = false; markPick = null; render(); break;
     case 'pickOk': {
       const day = wheelVal('day'); const h = wheelVal('h'); const m = wheelVal('m'); const tm = wheelVal('t');
-      if (markPick) { const id = markPick; markPick = null; if (h && m) setMarkTime(id, `${h}:${m}`); else render(); break; }
+      if (markPick) { const mp = markPick; markPick = null; if (h && m) setMarkAt(mp, day, h, m); else render(); break; }
       pickerOpen = false;
       if (day && tm) update({ day, time: tm }); else render();
       break;
@@ -1713,6 +1759,7 @@ app.addEventListener('click', async (e) => {
     case 'zoomDone': {
       const b = bakeOfRoute();
       zoomId = null;
+      if (b && isLate(b, val)) { markPick = { id: val, late: true }; render(); initWheels(); break; }
       if (b && B.needsConfirm(b, val)) { confirmAhead = val; render(); break; }
       if (b) { B.markThrough(b, val); B.putBake(b); }
       render(); window.scrollTo(0, 0);
@@ -1724,7 +1771,7 @@ app.addEventListener('click', async (e) => {
       if (!b) break;
       if (b.marks[val] != null) {
         if (!B.unmark(b, val)) { toast(T['toast.undoLast']); break; }
-      } else if (B.needsConfirm(b, val)) { confirmAhead = val; render(); break; } else B.markThrough(b, val);
+      } else if (isLate(b, val)) { markPick = { id: val, late: true }; render(); initWheels(); break; } else if (B.needsConfirm(b, val)) { confirmAhead = val; render(); break; } else B.markThrough(b, val);
       B.putBake(b); render();
       break;
     }
@@ -1775,7 +1822,7 @@ app.addEventListener('click', async (e) => {
       e.preventDefault();
       const b = bakeOfRoute();
       if (!b || b.marks[val] == null) break;
-      markPick = val; render(); initWheels();
+      markPick = { id: val }; render(); initWheels();
       break;
     }
     case 'undoMark': {

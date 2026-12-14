@@ -1,5 +1,11 @@
 # Versions
 
+- **6.3.2** – From testing a bake.
+  - The recipe from the bake page is a small button: "מתכון", with the book icon, in place of the recipe line.
+  - A step not marked in time: in a stage whose time is over, an unmarked step shows "לא סומן" in a warm colour in place of its time, and so does the stage's header when none of its steps were marked.
+  - Marking a step more than half an hour after its time asks "מתי בוצע?" on wheels – day (אתמול, היום…), hour and minutes – set to its planned time. The plan follows the time picked, not the time of the tap. When earlier steps are open too, the same sheet says they will be marked at their planned times, and its button is "לסמן הכול".
+  - Changing the time of a marked step has the day wheel too, when the bake spans more than one day.
+  - Calendar events link to the bake: a tap on the reminder opens its page (the plan, on another device).
 - **6.3.1** – From the first baker's feedback.
   - Amounts wherever a step opens: the instructions of every step list its actions with the amounts (a refresh: how much starter to keep, how much flour and water), and in "כל הצעדים" a feeding shows its amounts under its name – not only on the card while it is on now.
   - The recipe from the bake page: the recipe line under the bake's name opens the recipe, not only the ⋮ menu.

@@ -747,3 +747,8 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 .srow .stt .samt { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
 .pagehead .recipelink { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 14px; color: var(--accent-text); }
 .flowsteps li.done a { color: var(--accent-text); font-weight: 700; }
+/* 6.3.2: the recipe as a small button; steps not marked in time; the day on the mark picker */
+.pagehead .recipelink { align-self: flex-start; margin-top: 6px; padding: 5px 12px; border: 1.5px solid var(--accent); border-radius: 999px; font-weight: 500; line-height: 1.2; }
+.srow .tm.miss { color: var(--warn-fg); font-weight: 500; white-space: nowrap; }
+.stg.pa .meta { color: var(--warn-fg); font-weight: 500; }
+.sheet .pickmore { margin: -6px 0 14px; }

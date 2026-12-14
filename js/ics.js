@@ -1,4 +1,4 @@
-// Builds an .ics calendar file with one event (and a reminder) per hands-on step.
+// Builds an .ics calendar file with one event (and a reminder) per hands-on step; each event links to the bake.
 import { MIN } from './engine.js';
 import { t as tx } from './texts.js';
 
@@ -43,6 +43,7 @@ export function buildIcs(steps, { url = '', why = {} } = {}) {
       `DTEND:${stamp(s.at + Math.max(s.dur || 10, 10) * MIN)}`,
       fold(`SUMMARY:${esc(tx('ics.title', { title: s.title }))}`),
       fold(`DESCRIPTION:${esc(desc)}`),
+      ...(url ? [fold(`URL:${url}`)] : []),
       'BEGIN:VALARM', 'ACTION:DISPLAY', fold(`DESCRIPTION:${esc(s.title)}`), 'TRIGGER:-PT5M', 'END:VALARM',
       'END:VEVENT',
     );
