@@ -1,5 +1,6 @@
 # Versions
 
+- **6.6.2** – The example in a step's note field fits the step: what is worth remembering from a refresh, the feeding, mixing, the starter, a fold, the check, dividing, shaping, heating the oven, baking and eating; "למשל: מה היה שונה הפעם" for any other.
 - **6.6.1** – From testing a bake.
   - Reading aloud stops when the instructions sheet closes (or another opens, or the step is marked there); it went on after the sheet was closed.
   - Wherever the hands are wetted, oiling them with a little olive oil is offered too: the folds (and their tip), mixing by hand, the soft dough of 75% water, and the alternative to a mixer.

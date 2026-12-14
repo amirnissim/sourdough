@@ -848,7 +848,7 @@ function noteField(b, s, where = 'sheet') {
   const note = (b.notes && b.notes[s.id]) || '';
   if (!note && noteOpen !== `${where}:${s.id}`) return `<button type="button" class="ghostpill notebtn" data-act="addNote" data-val="${where}:${s.id}">${ICON.pencil()} ${T['note.add']}</button>`;
   return `<div class="field-col stepnote"><label class="q small" for="note-${where}">${T['note.label']}</label>
-    <textarea id="note-${where}" rows="2" data-stepnote="${s.id}" placeholder="${T['note.placeholder']}">${escHtml(note)}</textarea></div>`;
+    <textarea id="note-${where}" rows="2" data-stepnote="${s.id}" placeholder="${T[`note.placeholder.${s.type}`] || T['note.placeholder']}">${escHtml(note)}</textarea></div>`;
 }
 // The extras at the end of a step's instructions, the same in the card on now and in the sheet:
 // the stretching tip, the baker's note, and what to weigh for the next step.
