@@ -1554,7 +1554,7 @@ function render(prevRoute) {
   // On a bake's page while you are at home: keep the screen on.
   const bk = route === 'bake' && bakeOfRoute();
   const home = bk && B.track(bk).state === 'home';
-  if (home) requestWakeLock(); else releaseWakeLock();
+  if (home || getAlarm()) requestWakeLock(); else releaseWakeLock();
 }
 
 async function requestWakeLock() {
@@ -1629,41 +1629,50 @@ function goBake(b) {
   if (location.hash === h) render(); else location.hash = h;
 }
 
-// The phone's own clock keeps the time while the site is closed. Up to three hours: a timer for
-// what is left; longer: an alarm (Android) or a reminder (calendar) at the time of the next stage.
+// A timer in the app, for a rest of up to three hours: it keeps the screen on and rings when the
+// next step is due. (A site can't open the phone's clock app: the browser allows only apps marked
+// safe to open from it.) One timer at a time, kept across reloads.
 const TIMER_MAX = 3 * E.HOUR;
+const ALARM_KEY = 'sourdough:alarm';
 const prefixL = (x) => (/^\d/.test(x) ? `־${x}` : x);
+function getAlarm() {
+  try { const a = JSON.parse(localStorage.getItem(ALARM_KEY) || 'null'); return a && a.at > Date.now() - E.MIN ? a : null; } catch (e) { return null; }
+}
+function setAlarm(a) {
+  try { if (a) localStorage.setItem(ALARM_KEY, JSON.stringify(a)); else localStorage.removeItem(ALARM_KEY); } catch (e) { /* private mode */ }
+  clearTimeout(alarmTimer);
+  if (a) alarmTimer = setTimeout(ringAlarm, Math.max(0, a.at - Date.now()));
+}
+let alarmTimer;
+function ringAlarm() {
+  const a = getAlarm();
+  if (!a || a.at > Date.now() + 1000) return;
+  setAlarm(null);
+  [0, 2500, 5000].forEach((d) => setTimeout(chime, d));
+  render();
+}
 function timerButton(b, at, now) {
   const left = at - now;
-  if (left < 2 * E.MIN) return '';
-  const label = left <= TIMER_MAX ? tx('timer.for', { d: prefixL(inLabel(left)) }) : tx('timer.at', { time: prefixL(whenShort(at)) });
-  return `<button type="button" class="timerbtn" data-act="phoneTimer" data-val="${b.id}">${ICON.alarm()}<span>${label}</span></button>`;
+  const a = getAlarm();
+  if (a && a.bake === b.id) {
+    return `<button type="button" class="timerbtn on" data-act="phoneTimer" data-val="${b.id}" aria-pressed="true">${ICON.alarm()}<span>${tx('timer.on', { time: prefixL(E.fmtTime(a.at)) })}</span></button><p class="small muted">${T['timer.awake']}</p>`;
+  }
+  if (left < 2 * E.MIN || left > TIMER_MAX) return '';
+  return `<button type="button" class="timerbtn" data-act="phoneTimer" data-val="${b.id}" aria-pressed="false">${ICON.alarm()}<span>${tx('timer.for', { d: prefixL(inLabel(left)) })}</span></button>`;
 }
 function phoneTimer(b) {
+  const a = getAlarm();
+  if (a && a.bake === b.id) { setAlarm(null); render(); return; }
   const t = B.track(b);
-  const nb = t.next || t.blocks[0];
-  if (!nb) return;
-  const at = nb.start; const left = at - Date.now();
-  const step = { ...nb.steps[0], at };
-  const msg = tx('ics.title', { title: step.title });
-  const url = `${location.origin}${location.pathname}#/plan?${b.q}&id=${b.id}`;
-  if (/Android/i.test(navigator.userAgent)) {
-    const d = new Date(at);
-    const g = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-    const fallback = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(msg)}&dates=${g(at)}/${g(at + 15 * E.MIN)}&details=${encodeURIComponent(url)}`;
-    const extras = left <= TIMER_MAX
-      ? `action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH=${Math.round(left / 1000)};B.android.intent.extra.alarm.SKIP_UI=true`
-      : `action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${d.getHours()};i.android.intent.extra.alarm.MINUTES=${d.getMinutes()}`;
-    location.href = `intent:#Intent;${extras};S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent(msg)};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
-    return;
-  }
-  const ics = buildIcs([step], { url, why: {} });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-  a.download = 'sourdough-reminder.ics';
-  document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  const at = t.state === 'home' && t.step ? t.stepAt : (t.next || t.blocks[0] || {}).start;
+  if (!at || at <= Date.now()) return;
+  // Sound needs a tap to be allowed later: wake it now.
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { /* no sound */ }
+  setAlarm({ bake: b.id, at });
+  requestWakeLock();
+  render();
 }
+setAlarm(getAlarm());
 
 function downloadIcs(b) {
   const ics = buildIcs(effSteps(b), { url: `${location.origin}${location.pathname}#/plan?${b.q}&id=${b.id}`, why: C.STEP_TEXT });
@@ -2072,6 +2081,8 @@ setInterval(() => {
     if (k && !alerted.has(k)) { alerted.add(k); due = true; }
   }
   if (due) chime();
+  const al = getAlarm();
+  if (al && al.at <= Date.now()) ringAlarm();
   if (sheetBusy()) return;
   if (due || route === 'bake' || Date.now() - lastTick > 60 * 1000) { lastTick = Date.now(); render(); }
 }, 15 * 1000);

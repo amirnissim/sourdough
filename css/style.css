@@ -770,3 +770,5 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 /* 6.5: a timer on the phone's own clock, from the waiting card */
 .timerbtn { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 5px 12px; border: 1.5px solid var(--accent); border-radius: 999px; background: transparent; color: var(--accent-text); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.2; cursor: pointer; }
 .timerbtn svg { width: 16px; height: 16px; }
+.timerbtn.on { background: var(--accent); color: #fff; }
+.timerbtn + p.small { margin-top: 4px; }
