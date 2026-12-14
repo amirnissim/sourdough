@@ -757,3 +757,13 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 .srow .stt .sinfo svg { width: 15px; height: 15px; }
 .status .amtline { margin-top: 2px; }
 .nw { white-space: nowrap; }
+/* 6.4: a note on each step; what to weigh for the next step */
+.srow .stt .snote { display: flex; align-items: flex-start; gap: 4px; margin-top: 2px; font-size: 12px; color: var(--accent-text); font-weight: 400; }
+.srow .stt .snote svg { width: 13px; height: 13px; flex: none; margin-top: 2px; }
+.sheet .notebtn { align-self: flex-start; margin: 4px 0 10px; }
+.sheet .notebtn svg { width: 15px; height: 15px; }
+.sheet .stepnote { margin: 4px 0 10px; }
+.sheet .stepnote textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--card); color: var(--text); resize: vertical; }
+.sheet .prepnext { margin: 0 0 8px; }
+.stepnotes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.stepnotes b { font-weight: 700; margin-inline-end: 4px; }

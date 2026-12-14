@@ -1,5 +1,9 @@
 # Versions
 
+- **6.4.0** – From testing a bake.
+  - A note on every step: "הוספת הערה" in its instructions opens a field, kept as it is typed. A step with a note shows it under its name in "כל הצעדים", and when the bake ends the notes go with it to the finished bake, under "הערות מהצעדים".
+  - What to weigh for the next step: in the instructions of a step whose next step in the same stage needs weighing, one small line above "סיימתי" – the starter and the salt before they go in, the olives (if any) before the first fold.
+  - Adding the starter: a tip under its actions, on stretching and folding the dough as it is mixed, to build the gluten.
 - **6.3.6** – The box of the next step to do opens its instructions at any hour, not only once its time has come; it is marked there with "סיימתי". A step long past still asks when it was done; the boxes of later steps and un-marking the last mark work as before.
 - **6.3.5** – From testing a bake.
   - The box of the step on now opens its instructions, as a tap on its name does; it is marked there with "סיימתי". The boxes of other steps mark as before.
