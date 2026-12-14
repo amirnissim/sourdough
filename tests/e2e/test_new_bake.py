@@ -1,0 +1,226 @@
+"""A new bake: the recipe choices, kept as a draft, then the times, then saved."""
+from conftest import D
+
+
+def pressed(app):
+    return app.p.eval_on_selector_all('[aria-pressed=true]', 'els => els.map(e => (e.dataset.key || e.dataset.act) + "=" + e.dataset.val)')
+
+
+def open_new(app):
+    app.go('#/mine')
+    app.p.click('button[data-act="newBake"] >> nth=0')
+    app.wait(200)
+
+
+def test_empty_bakery_offers_the_next_bread(app):
+    app.start()
+    app.go('#/mine')
+    t = app.text()
+    assert 'מתי הלחם הבא?' in t and 'תכנון הלחם' in t
+
+
+def test_defaults(app):
+    app.start()
+    open_new(app)
+    assert app.text('h1') == 'אפייה חדשה'
+    assert sorted(pressed(app)) == sorted(['size=medium', 'flour=regular', 'water=70', 'age=twoWeeks', 'season=winter'])
+    assert app.p.locator('.stepper .val').first.inner_text() == '2'
+
+
+def test_kitchen_default_follows_the_month(app):
+    app.start(D(10, 9, month=7))  # July: warm
+    open_new(app)
+    assert 'season=summer' in pressed(app)
+
+
+def test_loaves_from_one_to_eight(app):
+    app.start()
+    open_new(app)
+    for _ in range(10):
+        app.p.click('button[data-act="loaves"][data-val="1"]')
+    assert app.p.locator('.stepper .val').first.inner_text() == '8'
+    for _ in range(10):
+        app.p.click('button[data-act="loaves"][data-val="-1"]')
+    assert app.p.locator('.stepper .val').first.inner_text() == '1'
+
+
+def test_sizes_show_weight_and_basket(app):
+    app.start()
+    open_new(app)
+    sizes = app.p.eval_on_selector_all('[data-key=size]', 'els => els.map(e => e.innerText.replace(/\\n/g, " / "))')
+    assert sizes[0].startswith('קטנה') and 'סלסלה 20 ס"מ' in sizes[0]
+    assert sizes[1].startswith('בינונית') and 'סלסלה 22 ס"מ' in sizes[1]
+    assert sizes[2].startswith('גדולה') and 'סלסלה 25 ס"מ' in sizes[2]
+    w = [int(''.join(c for c in s.split('כ־')[1].split(' ')[0] if c.isdigit())) for s in sizes]
+    assert w[0] < w[1] < w[2]
+
+
+def test_flour_order_and_protein(app):
+    app.start()
+    open_new(app)
+    flours = app.p.eval_on_selector_all('[data-key=flour]', 'els => els.map(e => e.dataset.val + ":" + e.innerText)')
+    assert flours[0].startswith('regular:קמח רגיל') and 'חלבון' in flours[0]
+    assert flours[1].startswith('strong:קמח חזק')
+
+
+def test_kitchen_choices_with_temperatures(app):
+    app.start()
+    open_new(app)
+    kit = app.p.eval_on_selector_all('[data-key=season]', 'els => els.map(e => e.dataset.val + ":" + e.innerText.replace(/\\n/g, " "))')
+    assert [k.split(':')[0] for k in kit] == ['winter', 'mild', 'summer']
+    assert 'כמה מעלות במטבח?' in app.text()
+    assert all('°' in k for k in kit)
+
+
+def test_water_levels(app):
+    app.start()
+    open_new(app)
+    assert app.p.eval_on_selector_all('[data-act=water]', 'els => els.map(e => e.dataset.val)') == ['70', '72', '75', '78', '82']
+    off = lambda: app.p.eval_on_selector_all('[data-act=water][aria-disabled=true]', 'els => els.map(e => e.dataset.val)')
+    assert off() == ['78', '82'], 'regular flour takes up to 75%'
+    app.p.click('[data-key=flour][data-val=strong]')
+    assert off() == []
+
+
+def test_choices_survive_back_step_link_and_close(app):
+    app.start()
+    open_new(app)
+    app.p.click('[data-key=size][data-val=large]')
+    app.p.click('[data-act=water][data-val="75"]')
+    app.p.click('[data-key=season][data-val=mild]')
+    want = sorted(pressed(app))
+    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
+    app.p.go_back(); app.wait(300)
+    assert sorted(pressed(app)) == want, 'browser back'
+    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
+    app.p.click('.flowsteps a'); app.wait(300)
+    assert sorted(pressed(app)) == want, 'step link'
+    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
+    app.p.click('.closex'); app.wait(300)
+    app.p.click('button[data-act="newBake"] >> nth=0'); app.wait(300)
+    assert sorted(pressed(app)) == want, 'X, then a new bake'
+
+
+def test_draft_is_cleared_on_save(app):
+    app.start()
+    app.new_bake(size='large')
+    assert app.store('sourdough:draft') is None
+
+
+def test_old_links_still_open(app):
+    app.start()
+    app.go('#/newbake?s=summer&n=2')
+    assert 'season=summer' in pressed(app)
+    app.go('#/newbake?n=2&f=regular&wl=70')
+    assert 'size=medium' in pressed(app)
+
+
+def test_when_page(app):
+    app.start()
+    open_new(app)
+    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
+    t = app.text()
+    assert 'מתי הלחם ייכנס לתנור?' in t
+    assert 'מתחילים היום' not in t, 'the start line was removed'
+    assert app.p.locator('.flowsteps li.done a').count() == 1
+    names = [n for n in ['רענון', 'האכלה', 'בצק', 'עיצוב', 'תנור'] if n in t]
+    assert names == ['רענון', 'האכלה', 'בצק', 'עיצוב', 'תנור'], 'calendar uses the stage names'
+
+
+def test_oven_time_wheels(app):
+    app.start()
+    open_new(app)
+    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
+    before = app.p.locator('.ovenfield').inner_text()
+    app.p.click('.ovenfield'); app.wait(300)
+    wheels = app.p.eval_on_selector_all('.wheel', 'els => els.map(e => e.dataset.wheel + ":" + e.children.length)')
+    assert wheels == ['day:21', 't:48']
+    sel = app.p.eval_on_selector_all('.wi.sel', 'els => els.map(e => e.textContent)')
+    assert sel[1] == before.split(', ')[1]
+    app.p.evaluate("document.querySelector('.wheel[data-wheel=t]').scrollTop += 2 * 44")
+    app.wait(250)
+    app.p.click('[data-act=pickOk]'); app.wait(300)
+    after = app.p.locator('.ovenfield').inner_text()
+    assert app.p.locator('.sheet.picker').count() == 0
+    assert after != before
+    h0, m0 = map(int, before.split(', ')[1].split(':')); h1, m1 = map(int, after.split(', ')[1].split(':'))
+    assert (h1 * 60 + m1) - (h0 * 60 + m0) == 60
+
+
+def test_save_keeps_the_choices_in_the_bake(app):
+    app.start()
+    url = app.new_bake(size='large', season='mild')
+    assert 'sz=large' in url and 's=mild' in url
+    b = app.bake()
+    assert b['summary']['size'] == 'large'
+    assert '/bake' in url or '/plan' in url
+
+
+def test_returning_baker_starts_from_the_last_recipe(app):
+    app.start()
+    app.new_bake(size='small', water='72')
+    open_new(app)
+    p = pressed(app)
+    assert 'size=small' in p and 'water=72' in p
+
+
+def test_too_soon_offers_the_earliest_time(app):
+    app.start()
+    app.go('#/when?s=winter&a=twoWeeks&m=pot&mx=hand&n=2&sz=medium&f=regular&wl=70&d=2026-12-13&t=12:00')
+    t = app.text()
+    assert 'המועד קרוב מדי' in t and 'המועד המוקדם ביותר: מחר ב־18:30' in t
+    app.p.click('[data-act=earliest]'); app.wait(200)
+    assert app.p.locator('.ovenfield').inner_text() == 'מחר, 18:30'
+    assert 'המועד קרוב מדי' not in app.text()
+
+
+def test_oven_steps_of_half_an_hour(app):
+    app.start()
+    app.go('#/when?s=winter&a=twoWeeks&m=pot&mx=hand&n=2&sz=medium&f=regular&wl=70&d=2026-12-15&t=08:00')
+    app.p.click('[data-act=oven][data-val="30"]'); app.wait(150)
+    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 08:30'
+    app.p.click('[data-act=oven][data-val="-30"]'); app.wait(150)
+    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 08:00'
+
+
+def test_shared_plan_lists_every_step(app):
+    app.start()
+    app.go('#/plan?s=winter&a=week&m=pot&mx=hand&n=3&sz=medium&f=strong&wl=72&d=2026-12-20&t=09:00')
+    t = app.text()
+    assert '3 ככרות בינוניות · קמח חזק · 72% מים · לתנור בראשון 20.12 ב־09:00' in t
+    for s in ('רענון 1:4:4', 'האכלה סופית 1:1:1', 'מערבבים קמח ומים', 'קיפול שלישי', 'עיצוב שני, ואל המקרר'):
+        assert s in t
+    app.p.click('[data-act=save]'); app.wait(300)
+    assert len(app.store('sourdough:bakes')) == 1
+
+
+def test_install_button_when_the_browser_offers(app):
+    app.start()
+    app.go('#/guides')
+    assert app.p.locator('[data-act=install]').count() == 0
+    app.p.evaluate("() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__prompted = 1; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); }")
+    app.wait(200)
+    app.go('#/guides')
+    app.p.click('[data-act=install]'); app.wait(200)
+    assert app.p.evaluate('window.__prompted') == 1
+
+
+def test_starter_share_follows_the_kitchen(app):
+    app.start()
+    open_new(app)
+    texts = {}
+    for k in ('winter', 'mild', 'summer'):
+        app.p.click(f'[data-key=season][data-val={k}]'); app.wait(120)
+        texts[k] = app.text()
+    assert texts['winter'] != texts['mild'] != texts['summer']
+
+
+def test_guides_for_the_kitchen_and_baskets(app):
+    app.start()
+    app.go('#/seasons')
+    t = app.text()
+    assert 'חום במטבח' in t and 'נעים' in t
+    app.go('#/equipment')
+    assert 'סלסלת התפחה' in app.text()
+    app.go('#/principles')
+    assert app.p.locator('main .card.list .row, main li').count() >= 3, 'the principles have their own page'

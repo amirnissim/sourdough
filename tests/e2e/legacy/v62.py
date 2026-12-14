@@ -1,0 +1,40 @@
+import asyncio, datetime
+from playwright.async_api import async_playwright
+U='http://localhost:8766/'; J=datetime.timezone(datetime.timedelta(hours=2))
+D=lambda d,h,m=0: datetime.datetime(2026,12,d,h,m,tzinfo=J)
+async def main():
+  async with async_playwright() as pw:
+    br=await pw.chromium.launch(); c=await br.new_context(viewport={'width':412,'height':915}, device_scale_factor=2, timezone_id='Asia/Jerusalem', service_workers='block')
+    p=await c.new_page(); errs=[]; p.on('pageerror', lambda e: errs.append(str(e)))
+    await p.clock.install(time=D(7,17,30)); await p.goto(U); await p.evaluate("localStorage.setItem('sourdough:welcomed','true')")
+    await p.goto(U+'#/mine'); await p.click('button[data-act="newBake"] >> nth=0'); await p.wait_for_timeout(200)
+    await p.click('a.btn >> text=אישור המתכון'); await p.wait_for_timeout(300)
+    print('WHEN:', (await p.locator('#app').inner_text())[:260].replace('\n',' | '))
+    await p.screenshot(path='/home/claude/out/v6/when62.png', full_page=True)
+    await p.click('.ovenfield'); await p.wait_for_timeout(300)
+    print('wheels sel:', await p.evaluate("[...document.querySelectorAll('.wi.sel')].map(x=>x.textContent)"))
+    await p.evaluate("()=>{const w=document.querySelector('.wheel[data-wheel=t]'); w.scrollTop+=44*3;}"); await p.wait_for_timeout(250)
+    await p.click('[data-act=pickOk]'); await p.wait_for_timeout(300)
+    print('after:', await p.locator('.ovenfield b').inner_text())
+    # back to recipe via the step head
+    await p.click('.flowsteps a'); await p.wait_for_timeout(200); print('route:', p.url.split('#')[1][:8])
+    await p.click('a.btn >> text=אישור המתכון'); await p.click('button[data-act="save"]'); await p.wait_for_timeout(300)
+    bake=p.url
+    steps=await p.evaluate("JSON.parse(localStorage.getItem('sourdough:bakes'))[0].steps.filter(s=>s.presence).map(s=>[s.id,s.at])")
+    at=dict(steps)
+    async def go(ms):
+      t=datetime.datetime.fromtimestamp(ms/1000,J); await p.clock.set_fixed_time(t); await p.goto(bake); await p.reload(); await p.wait_for_timeout(300)
+    await go(at['autolyse']+60_000)
+    print('dough card tools:', await p.evaluate("[...document.querySelectorAll('.card.status [data-act=bakeTool]')].map(b=>b.textContent+(b.getAttribute('aria-pressed')=='true'?'*':''))"))
+    print('mix line:', [x for x in (await p.locator('.card.status').inner_text()).split('\n') if 'מערבב' in x][:2])
+    await p.click('[data-act=bakeTool][data-val="mx:mixer"]'); await p.wait_for_timeout(200)
+    print('mix line after:', [x for x in (await p.locator('.card.status').inner_text()).split('\n') if 'מיקסר' in x or 'מהירות' in x][:2])
+    await p.screenshot(path='/home/claude/out/v6/dough-tools.png')
+    await go(at['preheat']+60_000)
+    print('oven tools:', await p.evaluate("[...document.querySelectorAll('.card.status [data-act=bakeTool]')].map(b=>b.textContent+(b.getAttribute('aria-pressed')=='true'?'*':''))"))
+    await p.click('[data-act=bakeTool][data-val="method:stone"]'); await p.wait_for_timeout(200)
+    print('preheat text:', (await p.locator('.card.status .ticks').inner_text()).replace('\n',' | '))
+    print('cal heads:', await p.evaluate("[...document.querySelectorAll('.bcal .calhead')].map(h=>h.innerText.replace('\\n','/'))"))
+    print('prefs:', await p.evaluate("JSON.parse(localStorage.getItem('sourdough:state')||'{}')"))
+    print('ERRORS:', errs or 'none'); await br.close()
+asyncio.run(main())

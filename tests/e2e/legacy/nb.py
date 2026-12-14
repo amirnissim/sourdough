@@ -1,0 +1,13 @@
+import asyncio, datetime
+from playwright.async_api import async_playwright
+U='http://localhost:8766/'; J=datetime.timezone(datetime.timedelta(hours=2))
+async def main():
+  async with async_playwright() as pw:
+    br=await pw.chromium.launch(); c=await br.new_context(viewport={'width':412,'height':915}, device_scale_factor=1, timezone_id='Asia/Jerusalem', service_workers='block')
+    p=await c.new_page()
+    await p.clock.install(time=datetime.datetime(2026,12,7,16,40,tzinfo=J)); await p.goto(U); await p.evaluate("localStorage.setItem('sourdough:welcomed','true')")
+    await p.goto(U+'#/mine'); await p.click('button[data-act="newBake"] >> nth=0'); await p.wait_for_timeout(300)
+    await p.screenshot(path='/home/claude/out/v6/newbake-now.png', full_page=True)
+    print((await p.locator('#app').inner_text()).replace('\n',' | '))
+    await br.close()
+asyncio.run(main())

@@ -1,5 +1,6 @@
 # Versions
 
+- **6.8.2** – Tests. 88 browser tests in `tests/e2e/` (pytest + Playwright, a phone-sized Chromium, a fake clock, failing on any page error) cover the site from a first visit through a whole bake; with the 35 engine tests they run on GitHub Actions on every push. The 73 one-off scripts they replace are kept in `tests/e2e/legacy/` (not run), and `tests/e2e/INVENTORY.md` maps each to the test that covers it or to the version that removed its feature. No change to the site.
 - **6.8.1** – Fix: a stage done ahead of time ends the wait before it. Shaping marked early left "הבצק תופח · עוד 49 דקות" with "עכשיו" in the list, timed to the planned shaping, while the dough was already in the fridge; now the wait ends when the next step was done, and the fridge is the wait on now.
 - **6.8.0** – Olives (or another addition) count in the loaves' weight.
   - On the first fold, by "מוסיפים 50 גרם זיתים (לא חובה).": "הוספתי" marks them as added at the recipe's weight; then the weight shows ("✎ 50 גרם") and opens a wheel of 0–300 g, in tens, under "משקל התוספות".

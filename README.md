@@ -15,11 +15,22 @@ python3 -m http.server 8000
 
 ## Tests
 
-The scheduling and recipe logic is plain JavaScript with no DOM, tested with Node's built-in runner:
+Two kinds, both run by GitHub Actions on every push (`.github/workflows/tests.yml`):
+
+**Engine** – the recipe, the schedule and how a bake is tracked (`js/engine.js`, `js/bakes.js`), plain JavaScript with no DOM, on Node's built-in runner:
 
 ```sh
-TZ=Asia/Jerusalem node --test tests/engine.test.mjs
+TZ=Asia/Jerusalem node --test tests/*.test.mjs
 ```
+
+**Browser** – the site itself in Chromium, on a phone-sized screen with a fake clock, from a first visit through a whole bake (`tests/e2e/`). Each test starts its own local server and fails on any page error:
+
+```sh
+pip install pytest playwright && python3 -m playwright install chromium
+python3 -m pytest tests/e2e -q
+```
+
+`tests/e2e/INVENTORY.md` maps every earlier one-off browser script to the test that now covers it, or to why it no longer applies.
 
 ## Where things are
 

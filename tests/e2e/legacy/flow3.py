@@ -1,0 +1,50 @@
+import asyncio, datetime
+from playwright.async_api import async_playwright
+U='http://localhost:8766/'
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={'width':390,'height':844}, timezone_id='Asia/Jerusalem', locale='he-IL', service_workers='block')
+        page = await ctx.new_page(); errs=[]
+        page.on('pageerror', lambda e: errs.append('pageerror: '+str(e)))
+        await page.clock.set_fixed_time(datetime.datetime(2026,12,3,12,40,tzinfo=datetime.timezone.utc))
+        await page.goto(U); await page.evaluate('localStorage.clear()')
+        await page.goto(U); await page.wait_for_timeout(400)
+        print('landing route:', page.url.split('#')[1][:8], '| title:', await page.locator('h1').first.inner_text())
+        await page.screenshot(path='/tmp/s3/w0.png')
+        for i in range(3):
+            await page.click('button[data-act="wnext"]'); await page.wait_for_timeout(100)
+        await page.screenshot(path='/tmp/s3/w3.png')
+        print('step 4 q:', await page.locator('h2.qbig').inner_text())
+        await page.click('button[data-act="wnext"]')
+        await page.click('button[data-act="preset"][data-val="home"]')
+        await page.click('a.btn:has-text("תכנן לי את הלחם")'); await page.wait_for_timeout(300)
+        print('plan days:', await page.locator('details.day').count(), '| open:', await page.locator('details.day[open]').count())
+        print('guide links:', await page.locator('.guidelink').count())
+        await page.screenshot(path='/tmp/s3/plan.png')
+        await page.screenshot(path='/tmp/s3/plan_full.png', full_page=True)
+        await page.click('button[data-act="shareMenu"]'); print('share menu:', await page.locator('.sharemenu .btn').count())
+        await page.click('button[data-act="start"]'); await page.wait_for_timeout(300)
+        print('bake, tabbar hidden:', await page.locator('#tabbar').is_hidden(), '| h1:', await page.locator('.k h1').inner_text())
+        await page.screenshot(path='/tmp/s3/bake.png')
+        await page.click('a.exit'); await page.wait_for_timeout(300)
+        print('after exit:', page.url.split('#')[1][:6], '| tab on:', await page.locator('.tab.on').inner_text())
+        await page.screenshot(path='/tmp/s3/mine.png', full_page=True)
+        await page.click('.tab:has-text("מדריכים")'); await page.wait_for_timeout(300)
+        await page.screenshot(path='/tmp/s3/guides.png', full_page=True)
+        await page.click('a.row.guide:has-text("קיפול")'); await page.wait_for_timeout(300)
+        print('technique h1:', await page.locator('h1').inner_text())
+        # guide link with section from plan
+        await page.goto(U+'#/plan'); await page.wait_for_timeout(300)
+        await page.click('details.day[open] details.step >> nth=0')
+        print('plan locked banner:', await page.locator('.info').first.inner_text())
+        for r in ['water','seasons','how','care','percent','starter','equipment','recipe']:
+            await page.goto(U+'#/'+r); await page.wait_for_timeout(200)
+            print(r, '->', await page.locator('h1').first.inner_text())
+        await page.goto(U+'#/technique?sec=shape'); await page.wait_for_timeout(300)
+        await page.goto(U+'#/plan'); await page.wait_for_timeout(200)
+        await page.goto(U+'#/technique?sec=shape'); await page.wait_for_timeout(300)
+        print('scrolled to shape:', await page.evaluate("Math.round(document.getElementById('sec-shape').getBoundingClientRect().top)"))
+        print('errors:', errs or 'none')
+        await b.close()
+asyncio.run(main())
