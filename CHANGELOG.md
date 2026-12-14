@@ -1,5 +1,8 @@
 # Versions
 
+- **6.3.4** – From testing a bake.
+  - Amounts for the dough: under "מערבבים קמח ומים" the flours and the water, under "מוסיפים מחמצת, ואחריה מלח" the starter and the salt – in "כל הצעדים", and on the card while waiting for the stage, so they can be weighed ahead. Each amount stays whole when the line wraps.
+  - A small ⓘ by the name of every step in "כל הצעדים", a sign that it opens for its instructions.
 - **6.3.3** – From testing a bake.
   - A refresh's step is named as its stage: "רענון" with its ratio (was "מוציאים את המחמצת ומאכילים" and "האכלת התעוררות 2"), also in bakes already saved; and "רענון" in place of "האכלת התעוררות" in the live strip, the bake page and the photo place.
   - The time a step was done: hours on the left wheel and minutes on the right, as the time reads.

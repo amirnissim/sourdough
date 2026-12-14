@@ -752,3 +752,8 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 .srow .tm.miss { color: var(--warn-fg); font-weight: 500; white-space: nowrap; }
 .stg.pa .meta { color: var(--warn-fg); font-weight: 500; }
 .sheet .pickmore { margin: -6px 0 14px; }
+/* 6.3.4: amounts of the mix and the starter; a small sign that a step opens for its details */
+.srow .stt .sinfo { display: inline-flex; vertical-align: -2px; margin-inline-start: 6px; color: var(--faint); }
+.srow .stt .sinfo svg { width: 15px; height: 15px; }
+.status .amtline { margin-top: 2px; }
+.nw { white-space: nowrap; }

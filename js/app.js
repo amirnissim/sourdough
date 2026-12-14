@@ -25,6 +25,7 @@ const ICON = {
   phone: () => svg('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/>', 26, '', 'var(--accent)'),
   bread: (c) => svg('<path d="M4 11a8 5 0 0 1 16 0v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 9l1.5 2M13.5 8.5l1.5 2"/>', 22, '', c),
   plus: (c) => svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', 22, '', c),
+  info: () => svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5v.5"/>', 16, '', 'currentColor'),
   book: (c, size = 22) => svg('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M9 7h6"/>', size, '', c),
   snow: () => svg('<path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5L4.9 17.5"/>', 16),
   sun: () => svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>', 16),
@@ -627,14 +628,18 @@ function bakeCal(b, t, now) {
 let openStages = {};
 const stageOpen = (b, key, dflt) => { const k = `${b.id}:${key}`; return k in openStages ? openStages[k] : dflt; };
 const NOWPILL = () => `<span class="nowpill">${T['home.now']}</span>`;
-// A feeding's amounts, short, for its row in the list.
+// A step's amounts, short, for its row in the list and the card before its stage.
 function feedAmt(s) {
   const a = s.amt;
   if (!a) return '';
   if (s.type === 'wake') return tx('row.wakeAmt', a);
   if (s.type === 'final') return tx('row.finalAmt', a);
+  if (s.type === 'autolyse') return tx('row.mixAmt', { ...a, whiteName: T[a.flour === 'regular' ? 'step.whiteRegular' : 'step.whiteStrong'] });
+  if (s.type === 'levain') return tx('row.levainAmt', a);
   return '';
 }
+// The same amounts, each item kept whole when the line wraps.
+const amtHtml = (s) => feedAmt(s).split(' · ').map((x) => `<span class="nw">${x}</span>`).join(' · ');
 function stepRow(b, t, s, now, missed = false) {
   const at = b.marks[s.id];
   const on = at != null;
@@ -642,7 +647,7 @@ function stepRow(b, t, s, now, missed = false) {
   const time = on ? `<button type="button" class="tm edit" data-act="editMark" data-val="${s.id}" aria-label="${tx('plan.editTime', { title: s.title, time: E.fmtTime(at) })}">${E.fmtTime(at)}</button>`
     : missed ? `<span class="tm miss">${T['bake.missed']}</span>` : `<span class="tm">${E.fmtTime(t.eff[s.id])}</span>`;
   return `<div class="srow${on ? ' on' : ''}${isNow ? ' now' : ''}" id="st-${s.id}"><button type="button" class="cbx" data-act="check" data-val="${s.id}" aria-pressed="${on}" aria-label="${s.title}">${on ? ICON.check() : ''}</button>
-    <button type="button" class="stt" data-act="zoom" data-val="${s.id}">${s.title}${feedAmt(s) ? `<span class="samt">${feedAmt(s)}</span>` : ''}</button>${isNow ? NOWPILL() : time}</div>`;
+    <button type="button" class="stt" data-act="zoom" data-val="${s.id}"><span class="stn">${s.title}<i class="sinfo">${ICON.info()}</i></span>${feedAmt(s) ? `<span class="samt">${amtHtml(s)}</span>` : ''}</button>${isNow ? NOWPILL() : time}</div>`;
 }
 // The line between two stages: what the bread does meanwhile, and for how long.
 function waitLine(b, t, from, to, now, after) {
@@ -797,9 +802,9 @@ function viewBake() {
     const since = t.wait ? t.eff[t.wait.id] : now;
     const ringHtml = planned ? '' : ringFor(nb.start - now, Math.max(nb.start - since, nb.start - now));
     body = `<section class="card status">
-      ${planned ? `<div><div class="label">${T['planned.label']}</div><div class="big">${tx('planned.starts', { when: dayTime(nb.start) })}</div><p class="muted">${nb.steps[0].title}.</p></div>
+      ${planned ? `<div><div class="label">${T['planned.label']}</div><div class="big">${tx('planned.starts', { when: dayTime(nb.start) })}</div><p class="muted">${nb.steps[0].title}.</p>${feedAmt(nb.steps[0]) ? `<p class="small muted">${amtHtml(nb.steps[0])}</p>` : ''}</div>
         <button type="button" class="btn outline" data-act="edit" data-val="${b.id}">${T['planned.change']}</button>`
-    : `<div class="timerrow">${ringHtml}<div><div class="q">${tx('away.free', { when: whenShort(nb.start) })}</div><p class="small muted">${tx('planned.then', { title: nb.steps[0].title })}</p></div></div>`}
+    : `<div class="timerrow">${ringHtml}<div><div class="q">${tx('away.free', { when: whenShort(nb.start) })}</div><p class="small muted">${tx('planned.then', { title: nb.steps[0].title })}</p>${feedAmt(nb.steps[0]) ? `<p class="small muted amtline">${amtHtml(nb.steps[0])}</p>` : ''}</div></div>`}
     </section>
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}`;

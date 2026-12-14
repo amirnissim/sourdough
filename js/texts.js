@@ -353,6 +353,8 @@ export const SECTIONS = [
     ['act.final.feed', 'פעולות בדף האפייה', 'מוסיפים {flour} גרם קמח ו־{water} גרם מים, ומערבבים.'],
     ['row.wakeAmt', 'רשימת הצעדים: כמויות הרענון', '{keep} גרם מחמצת · {flour} קמח · {water} מים'],
     ['row.finalAmt', 'רשימת הצעדים: כמויות ההאכלה', '{starter} גרם מחמצת · {flour} קמח · {water} מים'],
+    ['row.mixAmt', 'רשימת הצעדים: כמויות הערבוב', '{white} גרם {whiteName} · {whole} קמח מלא · {water} מים'],
+    ['row.levainAmt', 'רשימת הצעדים: כמויות המחמצת והמלח', '{levain} גרם מחמצת · {salt} מלח'],
     ['act.grams', 'פעולות בדף האפייה', '{g} גרם {name}'],
     ['act.water', 'פעולות בדף האפייה', 'מים'],
     ['act.whole', 'פעולות בדף האפייה', 'קמח מלא'],
