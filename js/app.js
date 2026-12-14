@@ -1827,9 +1827,9 @@ app.addEventListener('click', async (e) => {
       confirmDelete = false; menuOpen = false;
       S.deleteEntry(val).then(() => { toast(T['toast.deleted']); render(); });
       break;
-    case 'zoom': zoomId = val; noteOpen = null; render(); break;
+    case 'zoom': stopSpeaking(); zoomId = val; noteOpen = null; render(); break;
     case 'phoneTimer': { const b = B.getBake(val); if (b) phoneTimer(b); break; }
-    case 'zoomClose': zoomId = null; noteOpen = null; render(); break;
+    case 'zoomClose': stopSpeaking(); zoomId = null; noteOpen = null; render(); break;
     case 'addNote': {
       noteOpen = val; render();
       const f = document.getElementById(`note-${val.split(':')[0]}`);
@@ -1849,6 +1849,7 @@ app.addEventListener('click', async (e) => {
       break;
     }
     case 'zoomDone': {
+      stopSpeaking();
       const b = bakeOfRoute();
       zoomId = null; noteOpen = null;
       if (b && isLate(b, val)) { markPick = { id: val, late: true }; render(); initWheels(); break; }

@@ -1,5 +1,8 @@
 # Versions
 
+- **6.6.1** – From testing a bake.
+  - Reading aloud stops when the instructions sheet closes (or another opens, or the step is marked there); it went on after the sheet was closed.
+  - Wherever the hands are wetted, oiling them with a little olive oil is offered too: the folds (and their tip), mixing by hand, the soft dough of 75% water, and the alternative to a mixer.
 - **6.6.0** – The timer is the app's own. A site can't open the phone's clock app (the browser opens only apps marked safe to open from it), so the button no longer tries, and no longer falls back to the calendar.
   - "טיימר ל־40 דקות" on the waiting card and the rest card, for a wait of up to three hours. A tap sets it: the button reads "יצלצל ב־14:50 · ביטול", the screen stays on until then, and at that time the app rings three times (and vibrates, where the phone can). A second tap cancels it. It is kept across a reload.
 - **6.5.1** – The card on now has what the instructions sheet has.
