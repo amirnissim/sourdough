@@ -1,5 +1,9 @@
 # Versions
 
+- **6.5.1** – The card on now has what the instructions sheet has.
+  - The step on now, in the card at the top: "הוספת הערה", "להכין לצעד הבא" and the stretching tip – they were only in the sheet that opens from the list.
+  - The phone timer also on the rest within a stage, as between the folds.
+  - A note is saved as it is typed and before any tap, from the card or the sheet.
 - **6.5.0** – A timer on the phone, for waits (a trial). On the waiting card, under what comes next, a small button: up to three hours "טיימר ל־40 דקות", longer "תזכורת ל־13:00".
   - On Android it asks the phone's clock app for a timer for the time left (or an alarm at the time, for a long wait); if the phone refuses, Google Calendar opens with the event to add.
   - Elsewhere (iPhone, computers) it downloads one calendar event for the next stage, with a reminder five minutes ahead and a link to the bake.

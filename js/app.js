@@ -751,7 +751,7 @@ function viewBake() {
       const since = prev && b.marks[prev.id] != null ? b.marks[prev.id] : null;
       const total = since ? t.stepAt - since : 60 * E.MIN;
       body = `<section class="card status">${top}
-        <div class="timerrow">${ringFor(left, total)}<div><div class="q">${(T[`rest.${s.type}`] || '').replace(/\.$/, '')}</div><p class="small muted">${tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) })}</p></div></div>
+        <div class="timerrow">${ringFor(left, total)}<div><div class="q">${(T[`rest.${s.type}`] || '').replace(/\.$/, '')}</div><p class="small muted">${tx('home.nextAt', { title: s.title, time: E.fmtTime(t.stepAt) })}</p>${timerButton(b, t.stepAt, now)}</div></div>
       </section>`;
     } else if (s.type === 'divide' && !(b.ready && b.ready.divide)) {
       // The dough decides: is the rise over?
@@ -792,8 +792,10 @@ function viewBake() {
         ${st.start && curIdx === 0 ? `<div class="box soft"><b>${T['cond.startWhen']}</b><p>${st.start}</p></div>` : ''}
         ${acts.some((x) => x.weigh) ? `<p class="small muted">${T['act.tare']}</p>` : ''}
         ${actionList(b, s, acts, curIdx)}
+        ${s.type === 'levain' ? `<div class="tip">${T['act.levain.stretch']}</div>` : ''}
         ${s.type === 'bake' && s.amt && s.amt.n > 1 && (s.amt.method || 'pot') === 'pot' ? `<p class="small muted">${T['act.bake.onePot']}</p>` : ''}
         ${st.done ? `<div class="box soft"><b>${T['cond.doneWhen']}</b><p>${st.done}</p></div>` : ''}
+        ${stepExtras(b, t, s, 'card')}
         <button type="button" class="donebar inline" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>
       </section>`;
     }
@@ -842,11 +844,17 @@ function prepNext(t, s) {
 }
 // A note of the baker's own on a step: a button until there is one, then the field.
 let noteOpen = null;
-function noteField(b, s) {
+function noteField(b, s, where = 'sheet') {
   const note = (b.notes && b.notes[s.id]) || '';
-  if (!note && noteOpen !== s.id) return `<button type="button" class="ghostpill notebtn" data-act="addNote" data-val="${s.id}">${ICON.pencil()} ${T['note.add']}</button>`;
-  return `<div class="field-col stepnote"><label class="q small" for="stepnote">${T['note.label']}</label>
-    <textarea id="stepnote" rows="2" data-stepnote="${s.id}" placeholder="${T['note.placeholder']}">${escHtml(note)}</textarea></div>`;
+  if (!note && noteOpen !== `${where}:${s.id}`) return `<button type="button" class="ghostpill notebtn" data-act="addNote" data-val="${where}:${s.id}">${ICON.pencil()} ${T['note.add']}</button>`;
+  return `<div class="field-col stepnote"><label class="q small" for="note-${where}">${T['note.label']}</label>
+    <textarea id="note-${where}" rows="2" data-stepnote="${s.id}" placeholder="${T['note.placeholder']}">${escHtml(note)}</textarea></div>`;
+}
+// The extras at the end of a step's instructions, the same in the card on now and in the sheet:
+// the stretching tip, the baker's note, and what to weigh for the next step.
+function stepExtras(b, t, s, where) {
+  const prep = b.marks[s.id] == null ? prepNext(t, s) : '';
+  return `${noteField(b, s, where)}${prep ? `<p class="small muted prepnext">${tx('prep.next', { what: prep })}</p>` : ''}`;
 }
 function zoomSheet(b, t) {
   const s = b.steps.find((x) => x.id === zoomId);
@@ -866,8 +874,7 @@ function zoomSheet(b, t) {
     ${parts.length ? `<ol class="howto">${parts.map((p) => `<li>${p}</li>`).join('')}</ol>` : ''}
     ${key && T[`${key}.tip`] ? `<div class="tip">${T[`${key}.tip`]}</div>` : ''}
     ${why ? `<div class="whyblock"><b>${T['plan.why']}</b> ${why}</div>` : ''}
-    ${noteField(b, s)}
-    ${b.marks[s.id] == null && prepNext(t, s) ? `<p class="small muted prepnext">${tx('prep.next', { what: prepNext(t, s) })}</p>` : ''}
+    ${stepExtras(b, t, s, 'sheet')}
     ${b.marks[s.id] == null ? `<button type="button" class="donebar inline" data-act="zoomDone" data-val="${s.id}">${ICON.checkBig()}<span>${T['home.done']}</span></button>` : ''}
   </div>`;
 }
@@ -1703,6 +1710,7 @@ app.addEventListener('click', async (e) => {
   if (!el) return;
   const act = el.dataset.act;
   const val = el.dataset.val;
+  saveStepNote();
   if (act !== 'cancelBake') confirmCancel = false;
   if (act !== 'delPast' && act !== 'menuDelHist') confirmDelete = false;
   const bk = () => B.getBake(val) || bakeOfRoute();
@@ -1812,10 +1820,10 @@ app.addEventListener('click', async (e) => {
       break;
     case 'zoom': zoomId = val; noteOpen = null; render(); break;
     case 'phoneTimer': { const b = B.getBake(val); if (b) phoneTimer(b); break; }
-    case 'zoomClose': saveStepNote(); zoomId = null; noteOpen = null; render(); break;
+    case 'zoomClose': zoomId = null; noteOpen = null; render(); break;
     case 'addNote': {
       noteOpen = val; render();
-      const f = document.getElementById('stepnote');
+      const f = document.getElementById(`note-${val.split(':')[0]}`);
       if (f) f.focus();
       break;
     }
@@ -1832,7 +1840,6 @@ app.addEventListener('click', async (e) => {
       break;
     }
     case 'zoomDone': {
-      saveStepNote();
       const b = bakeOfRoute();
       zoomId = null; noteOpen = null;
       if (b && isLate(b, val)) { markPick = { id: val, late: true }; render(); initWheels(); break; }
@@ -2031,10 +2038,12 @@ app.addEventListener('change', (e) => {
 
 // Notes are saved as they are typed, without redrawing the screen.
 let noteTimer;
-// A step's note, kept on its bake (read afresh, so marks made meanwhile stay).
-function saveStepNote() {
+// A step's note, kept on its bake (read afresh, so marks made meanwhile stay): the field typed in
+// last, saved as it is typed, on leaving it, and before any tap.
+let noteEl = null;
+function saveStepNote(f = noteEl) {
   clearTimeout(stepNoteTimer);
-  const f = document.getElementById('stepnote');
+  noteEl = null;
   const id = routeId();
   if (!f || !id) return;
   const b = B.getBake(id);
@@ -2047,7 +2056,7 @@ function saveStepNote() {
 let stepNoteTimer;
 app.addEventListener('input', (e) => {
   const el = e.target;
-  if (el.dataset && el.dataset.stepnote) { clearTimeout(stepNoteTimer); stepNoteTimer = setTimeout(saveStepNote, 400); return; }
+  if (el.dataset && el.dataset.stepnote) { noteEl = el; clearTimeout(stepNoteTimer); stepNoteTimer = setTimeout(() => saveStepNote(el), 400); return; }
   if (!el.dataset || !el.dataset.note) return;
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => S.updateEntry(el.dataset.note, { note: el.value.trim() }), 400);
