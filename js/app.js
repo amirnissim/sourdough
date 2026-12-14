@@ -640,10 +640,12 @@ function feedAmt(s) {
 }
 // The same amounts, each item kept whole when the line wraps.
 const amtHtml = (s) => feedAmt(s).split(' · ').map((x) => `<span class="nw">${x}</span>`).join(' · ');
+// The step on now: its time has come (or it opened early), in the stage on now.
+const isNowStep = (b, t, s, now = Date.now()) => t.state === 'home' && t.step === s && (B.opening(b, t, s, now) || t.stepAt <= now);
 function stepRow(b, t, s, now, missed = false) {
   const at = b.marks[s.id];
   const on = at != null;
-  const isNow = t.state === 'home' && t.step === s && (B.opening(b, t, s, now) || t.stepAt <= now);
+  const isNow = isNowStep(b, t, s, now);
   const time = on ? `<button type="button" class="tm edit" data-act="editMark" data-val="${s.id}" aria-label="${tx('plan.editTime', { title: s.title, time: E.fmtTime(at) })}">${E.fmtTime(at)}</button>`
     : missed ? `<span class="tm miss">${T['bake.missed']}</span>` : `<span class="tm">${E.fmtTime(t.eff[s.id])}</span>`;
   return `<div class="srow${on ? ' on' : ''}${isNow ? ' now' : ''}" id="st-${s.id}"><button type="button" class="cbx" data-act="check" data-val="${s.id}" aria-pressed="${on}" aria-label="${s.title}">${on ? ICON.check() : ''}</button>
@@ -1770,10 +1772,13 @@ app.addEventListener('click', async (e) => {
       render(); window.scrollTo(0, 0);
       break;
     }
-    // A box in the list: marks the step and the ones before it, or un-marks the last one marked.
+    // A box in the list: the step on now opens its instructions (marked there with "סיימתי"); another step
+    // is marked with the ones before it; a marked one is un-marked if it is the last.
     case 'check': {
       const b = bakeOfRoute();
       if (!b) break;
+      const s = b.steps.find((x) => x.id === val);
+      if (b.marks[val] == null && s && isNowStep(b, B.track(b), s)) { zoomId = val; render(); break; }
       if (b.marks[val] != null) {
         if (!B.unmark(b, val)) { toast(T['toast.undoLast']); break; }
       } else if (isLate(b, val)) { markPick = { id: val, late: true }; render(); initWheels(); break; } else if (B.needsConfirm(b, val)) { confirmAhead = val; render(); break; } else B.markThrough(b, val);

@@ -1,5 +1,7 @@
 # Versions
 
+- **6.3.5** – From testing a bake.
+  - The box of the step on now opens its instructions, as a tap on its name does; it is marked there with "סיימתי". The boxes of other steps mark as before.
 - **6.3.4** – From testing a bake.
   - Amounts for the dough: under "מערבבים קמח ומים" the flours and the water, under "מוסיפים מחמצת, ואחריה מלח" the starter and the salt – in "כל הצעדים", and on the card while waiting for the stage, so they can be weighed ahead. Each amount stays whole when the line wraps.
   - A small ⓘ by the name of every step in "כל הצעדים", a sign that it opens for its instructions.
