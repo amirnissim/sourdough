@@ -1,5 +1,8 @@
 # Versions
 
+- **6.5.0** – A timer on the phone, for waits (a trial). On the waiting card, under what comes next, a small button: up to three hours "טיימר ל־40 דקות", longer "תזכורת ל־13:00".
+  - On Android it asks the phone's clock app for a timer for the time left (or an alarm at the time, for a long wait); if the phone refuses, Google Calendar opens with the event to add.
+  - Elsewhere (iPhone, computers) it downloads one calendar event for the next stage, with a reminder five minutes ahead and a link to the bake.
 - **6.4.0** – From testing a bake.
   - A note on every step: "הוספת הערה" in its instructions opens a field, kept as it is typed. A step with a note shows it under its name in "כל הצעדים", and when the bake ends the notes go with it to the finished bake, under "הערות מהצעדים".
   - What to weigh for the next step: in the instructions of a step whose next step in the same stage needs weighing, one small line above "סיימתי" – the starter and the salt before they go in, the olives (if any) before the first fold.

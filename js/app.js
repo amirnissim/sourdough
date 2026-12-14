@@ -41,6 +41,7 @@ const ICON = {
   dots: () => svg('<circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>', 22),
   list: () => svg('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', 20),
   pencil: () => svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>', 20),
+  alarm: () => svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 4L3 6M19 4l2 2"/>', 16),
   clock: () => svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
   bell: () => svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>', 24, '', 'var(--accent)'),
   undo: () => svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', 14),
@@ -809,7 +810,7 @@ function viewBake() {
     body = `<section class="card status">
       ${planned ? `<div><div class="label">${T['planned.label']}</div><div class="big">${tx('planned.starts', { when: dayTime(nb.start) })}</div><p class="muted">${nb.steps[0].title}.</p>${feedAmt(nb.steps[0]) ? `<p class="small muted">${amtHtml(nb.steps[0])}</p>` : ''}</div>
         <button type="button" class="btn outline" data-act="edit" data-val="${b.id}">${T['planned.change']}</button>`
-    : `<div class="timerrow">${ringHtml}<div><div class="q">${tx('away.free', { when: whenShort(nb.start) })}</div><p class="small muted">${tx('planned.then', { title: nb.steps[0].title })}</p>${feedAmt(nb.steps[0]) ? `<p class="small muted amtline">${amtHtml(nb.steps[0])}</p>` : ''}</div></div>`}
+    : `<div class="timerrow">${ringHtml}<div><div class="q">${tx('away.free', { when: whenShort(nb.start) })}</div><p class="small muted">${tx('planned.then', { title: nb.steps[0].title })}</p>${feedAmt(nb.steps[0]) ? `<p class="small muted amtline">${amtHtml(nb.steps[0])}</p>` : ''}${timerButton(b, nb.start, now)}</div></div>`}
     </section>
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}`;
@@ -1621,6 +1622,42 @@ function goBake(b) {
   if (location.hash === h) render(); else location.hash = h;
 }
 
+// The phone's own clock keeps the time while the site is closed. Up to three hours: a timer for
+// what is left; longer: an alarm (Android) or a reminder (calendar) at the time of the next stage.
+const TIMER_MAX = 3 * E.HOUR;
+const prefixL = (x) => (/^\d/.test(x) ? `־${x}` : x);
+function timerButton(b, at, now) {
+  const left = at - now;
+  if (left < 2 * E.MIN) return '';
+  const label = left <= TIMER_MAX ? tx('timer.for', { d: prefixL(inLabel(left)) }) : tx('timer.at', { time: prefixL(whenShort(at)) });
+  return `<button type="button" class="timerbtn" data-act="phoneTimer" data-val="${b.id}">${ICON.alarm()}<span>${label}</span></button>`;
+}
+function phoneTimer(b) {
+  const t = B.track(b);
+  const nb = t.next || t.blocks[0];
+  if (!nb) return;
+  const at = nb.start; const left = at - Date.now();
+  const step = { ...nb.steps[0], at };
+  const msg = tx('ics.title', { title: step.title });
+  const url = `${location.origin}${location.pathname}#/plan?${b.q}&id=${b.id}`;
+  if (/Android/i.test(navigator.userAgent)) {
+    const d = new Date(at);
+    const g = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const fallback = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(msg)}&dates=${g(at)}/${g(at + 15 * E.MIN)}&details=${encodeURIComponent(url)}`;
+    const extras = left <= TIMER_MAX
+      ? `action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH=${Math.round(left / 1000)};B.android.intent.extra.alarm.SKIP_UI=true`
+      : `action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${d.getHours()};i.android.intent.extra.alarm.MINUTES=${d.getMinutes()}`;
+    location.href = `intent:#Intent;${extras};S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent(msg)};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+    return;
+  }
+  const ics = buildIcs([step], { url, why: {} });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+  a.download = 'sourdough-reminder.ics';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
 function downloadIcs(b) {
   const ics = buildIcs(effSteps(b), { url: `${location.origin}${location.pathname}#/plan?${b.q}&id=${b.id}`, why: C.STEP_TEXT });
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
@@ -1774,6 +1811,7 @@ app.addEventListener('click', async (e) => {
       S.deleteEntry(val).then(() => { toast(T['toast.deleted']); render(); });
       break;
     case 'zoom': zoomId = val; noteOpen = null; render(); break;
+    case 'phoneTimer': { const b = B.getBake(val); if (b) phoneTimer(b); break; }
     case 'zoomClose': saveStepNote(); zoomId = null; noteOpen = null; render(); break;
     case 'addNote': {
       noteOpen = val; render();
