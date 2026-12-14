@@ -1,5 +1,10 @@
 # Versions
 
+- **6.8.0** – Olives (or another addition) count in the loaves' weight.
+  - On the first fold, by "מוסיפים 50 גרם זיתים (לא חובה).": "הוספתי" marks them as added at the recipe's weight; then the weight shows ("✎ 50 גרם") and opens a wheel of 0–300 g, in tens, under "משקל התוספות".
+  - Dividing: "מוציאים את הבצק למשטח, שוקלים אותו, ומחלקים ל־4 חלקים שווים במשקל, כ־750 גרם כל אחד." – the weight includes what was added.
+  - A finished bake keeps the weight added: "תוספות: 80 גרם".
+  - "הוספת הערה" is a small button in the card on now too, not the card's full width.
 - **6.7.1** – The timer sheet says the reminder's time is set in the calendar before saving: a link can't set it, and Google Calendar uses the calendar's default.
 - **6.7.0** – The timer button tells of the full app to come. A tap opens a sheet: "טיימר שמצלצל גם כשהטלפון נעול" – soon in the full app, with the phone's clock and a notice before every step – and meanwhile a calendar reminder for the next step ("להוסיף ליומן": Google Calendar on Android, a calendar file elsewhere) or "סגירה". The in-app timer, which rang only with the app open, is gone; the screen still stays on during a stage, and the chime when a step is due stays.
 - **6.6.2** – The example in a step's note field fits the step: what is worth remembering from a refresh, the feeding, mixing, the starter, a fold, the check, dividing, shaping, heating the oven, baking and eating; "למשל: מה היה שונה הפעם" for any other.

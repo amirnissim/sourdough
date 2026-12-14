@@ -424,6 +424,7 @@ function finish(b) {
     id: b.id, at: sm.oven || Date.now(), n: sm.n, size: sm.size || 'medium', flour: sm.flour, wl: sm.wl, method: sm.method, mx: sm.mx,
     season: p.get('s') || st.season, rating: null, tags: [], note: '', photo: false,
     stepNotes: b.steps.filter((s) => b.notes && b.notes[s.id]).map((s) => ({ title: s.title, note: b.notes[s.id] })),
+    extras: addedOf(b),
   });
   S.clearJustDone();
   B.removeBake(b.id);
@@ -512,6 +513,7 @@ function viewPast() {
       <div class="photo-row">${photoThumb(e, 'thumb lg')}<label class="btn outline small filebtn">${ICON.camera()} ${T[e.photo ? 'done.photoRetake' : 'done.photoAdd']}<input type="file" accept="image/*" capture="environment" data-photo="${e.id}"></label></div></div>
     <div class="field-col"><label class="q" for="note">${T['done.notes']}</label><div class="tags" role="group">${tags}</div>
       <textarea id="note" rows="2" data-note="${e.id}" placeholder="${T['done.notesPlaceholder']}">${e.note || ''}</textarea></div>
+    ${e.extras ? `<p class="small muted">${tx('past.extras', { g: e.extras })}</p>` : ''}
     ${(e.stepNotes || []).length ? `<div class="field-col"><div class="q">${T['past.stepNotes']}</div><ul class="stepnotes">${e.stepNotes.map((x) => `<li><b>${escHtml(x.title)}</b> ${escHtml(x.note)}</li>`).join('')}</ul></div>` : ''}
   </section>
   <button type="button" class="btn" data-act="again" data-val="${e.id}">${ICON.repeat()} ${T['hist.again']}</button>
@@ -521,6 +523,26 @@ function viewPast() {
 // ---------- the bake page ----------
 // Every stage leads to itself in "כל הצעדים", as the rows under "השלבים הבאים" do.
 // A short list of what the hands do in a step, with amounts and timers.
+// Olives (or another addition) as added: none until marked, then their weight, which can be changed.
+const addedOf = (b) => (b && b.extras && b.extras.olives) || 0;
+// A loaf's weight with what was added: the recipe's dough plus the additions, shared by the loaves.
+const loafWeight = (b, a) => Math.round((a.weight * a.n + addedOf(b)) / a.n / 10) * 10;
+function extraPill(b, x) {
+  if (x.extra !== 'olives' || !b) return '';
+  const g = addedOf(b);
+  return g ? `<button type="button" class="ghostpill xpill on" data-act="extraPick">${ICON.pencil()} ${tx('act.grams', { g, name: '' }).trim()}</button>`
+    : `<button type="button" class="ghostpill xpill" data-act="extraAdd">${T['extras.add']}</button>`;
+}
+let extraPick = false;
+function extraPicker(b) {
+  const g = addedOf(b);
+  const vals = Array.from({ length: 31 }, (_, i) => i * 10);
+  return `<div class="scrim" data-act="pickClose"></div><div class="sheet picker" role="dialog" aria-label="${T['extras.title']}">
+    <h2>${T['extras.title']}</h2>
+    <div class="wheels one"><div class="wheel" data-wheel="g" data-sel="${Math.max(0, vals.indexOf(Math.round(g / 10) * 10))}" role="listbox" aria-label="${T['extras.title']}" tabindex="0">${vals.map((v) => `<div class="wi" role="option" data-v="${v}">${tx('act.grams', { g: v, name: '' }).trim()}</div>`).join('')}</div></div>
+    <div class="row2"><button type="button" class="btn outline" data-act="pickClose">${T['common.cancel']}</button><button type="button" class="btn" data-act="pickOk">${T['picker.ok']}</button></div>
+  </div>`;
+}
 function stepActions(s, b) {
   const a = s.amt;
   const L = (key, vars) => ({ text: tx(key, vars || {}) });
@@ -536,9 +558,9 @@ function stepActions(s, b) {
       L(b.summary.mx === 'mixer' ? 'act.autolyse.mixer' : 'act.autolyse.mix'),
     ];
     case 'levain': return [L('act.levain.add', a), L('act.levain.salt', a), L('act.levain.reserve', a)];
-    case 'fold': return a.olives ? [L('act.fold.olives', a), L('act.fold')] : [L('act.fold')];
+    case 'fold': return a.olives ? [{ ...L('act.fold.olives', a), extra: 'olives' }, L('act.fold')] : [L('act.fold')];
     case 'check': return [L('act.check')];
-    case 'divide': return a.n > 1 ? [L('act.divide.many', a), L('act.divide.balls'), L('act.divide.fridgeMany', a)] : [L('act.divide.one'), L('act.divide.ball'), L('act.divide.fridgeOne')];
+    case 'divide': return a.n > 1 ? [L('act.divide.many', { ...a, weight: loafWeight(b, a) }), L('act.divide.balls'), L('act.divide.fridgeMany', a)] : [L('act.divide.one'), L('act.divide.ball'), L('act.divide.fridgeOne')];
     case 'shape': return [L('act.shape.wrap'), L('act.shape.bowl'), L('act.shape.fridge')];
     case 'preheat': return [L(`act.preheat.${a.method || 'pot'}`)];
     case 'bake': {
@@ -571,7 +593,7 @@ function actionList(b, s, acts, curIdx) {
     const cls = done ? 'done' : i === curIdx ? 'cur' : '';
     const mark = x.timer ? `<span class="tick timer${done ? ' on' : ''}" aria-hidden="true">${ICON.clock()}</span>`
       : `<button type="button" class="tick" data-act="tick" data-val="${s.id}:${i}" aria-pressed="${done}" aria-label="${x.text}">${done ? ICON.check() : ''}</button>`;
-    return `<li class="${cls}">${mark}<span class="txt">${x.text}</span></li>`;
+    return `<li class="${cls}">${mark}<span class="txt">${x.text}${extraPill(b, x)}</span></li>`;
   }).join('')}</ul>`;
 }
 
@@ -817,7 +839,7 @@ function viewBake() {
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}`;
   }
-  return `${head}${bakeCal(b, t, now)}${body}${stepsList(b, t, now)}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}${confirmAhead ? aheadSheet(b) : ''}${markPick ? markPicker(b) : ''}${timerSheet === b.id ? timerInfo() : ''}`;
+  return `${head}${bakeCal(b, t, now)}${body}${stepsList(b, t, now)}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}${confirmAhead ? aheadSheet(b) : ''}${markPick ? markPicker(b) : ''}${timerSheet === b.id ? timerInfo() : ''}${extraPick ? extraPicker(b) : ''}`;
 }
 
 function menuSheet(b, t) {
@@ -869,7 +891,7 @@ function zoomSheet(b, t) {
     <h2 class="huge">${s.title}</h2>
     ${'speechSynthesis' in window ? `<button type="button" class="ghostpill" data-act="readNow">${ICON.speaker()} ${T['speak.read']}</button>` : ''}
     ${ph ? photo(ph[0], ph[1]) : ''}
-    ${s.amt ? `<ul class="zacts">${stepActions(s, b).map((x) => `<li>${x.text}</li>`).join('')}</ul>` : ''}
+    ${s.amt ? `<ul class="zacts">${stepActions(s, b).map((x) => `<li>${x.text}${extraPill(b, x)}</li>`).join('')}</ul>` : ''}
     ${s.type === 'levain' ? `<div class="tip">${T['act.levain.stretch']}</div>` : ''}
     ${parts.length ? `<ol class="howto">${parts.map((p) => `<li>${p}</li>`).join('')}</ol>` : ''}
     ${key && T[`${key}.tip`] ? `<div class="tip">${T[`${key}.tip`]}</div>` : ''}
@@ -1734,10 +1756,24 @@ app.addEventListener('click', async (e) => {
       update({ wl: Number(val) }, { keepTuning: true });
       break;
     case 'pickOven': pickerOpen = true; render(); initWheels(); break;
-    case 'pickClose': pickerOpen = false; markPick = null; render(); break;
+    case 'pickClose': pickerOpen = false; markPick = null; extraPick = false; render(); break;
+    case 'extraAdd': {
+      const b = bakeOfRoute();
+      const f1 = b && b.steps.find((x) => x.amt && x.amt.olives);
+      if (f1) { b.extras = { ...(b.extras || {}), olives: f1.amt.olives }; B.putBake(b); }
+      render();
+      break;
+    }
+    case 'extraPick': extraPick = true; render(); initWheels(); break;
     case 'pickOk': {
       const day = wheelVal('day'); const h = wheelVal('h'); const m = wheelVal('m'); const tm = wheelVal('t');
       if (markPick) { const mp = markPick; markPick = null; if (h && m) setMarkAt(mp, day, h, m); else render(); break; }
+      if (extraPick) {
+        extraPick = false;
+        const b = bakeOfRoute(); const g = Number(wheelVal('g'));
+        if (b && !Number.isNaN(g)) { b.extras = { ...(b.extras || {}), olives: g }; B.putBake(b); }
+        render(); break;
+      }
       pickerOpen = false;
       if (day && tm) update({ day, time: tm }); else render();
       break;
@@ -2087,7 +2123,7 @@ setInterval(() => {
 }, 15 * 1000);
 let lastTick = Date.now();
 // Don't redraw under a finger that is typing or under an open menu.
-const sheetBusy = () => menuOpen || zoomId || confirmAhead || pickerOpen || markPick || timerSheet || (document.activeElement && document.activeElement.tagName === 'TEXTAREA');
+const sheetBusy = () => menuOpen || zoomId || confirmAhead || pickerOpen || markPick || timerSheet || extraPick || (document.activeElement && document.activeElement.tagName === 'TEXTAREA');
 
 // Our own record of visited screens, so "→ back" links go one step back when they can.
 let lastId = routeId();
@@ -2098,7 +2134,7 @@ window.addEventListener('hashchange', () => {
   const key = location.hash.split('?')[0] + (r.step ? `:${r.step}` : '');
   if (navStack.length > 1 && navStack[navStack.length - 2] === key) navStack.pop(); else navStack.push(key);
   if (r.route !== 'bake') stopSpeaking();
-  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; confirmAhead = null; pickerOpen = false; markPick = null; timerSheet = null; }
+  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; confirmAhead = null; pickerOpen = false; markPick = null; timerSheet = null; extraPick = false; }
   lastId = routeId();
   route = r.route;
   sec = r.sec;
