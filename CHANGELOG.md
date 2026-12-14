@@ -1,5 +1,6 @@
 # Versions
 
+- **6.7.1** – The timer sheet says the reminder's time is set in the calendar before saving: a link can't set it, and Google Calendar uses the calendar's default.
 - **6.7.0** – The timer button tells of the full app to come. A tap opens a sheet: "טיימר שמצלצל גם כשהטלפון נעול" – soon in the full app, with the phone's clock and a notice before every step – and meanwhile a calendar reminder for the next step ("להוסיף ליומן": Google Calendar on Android, a calendar file elsewhere) or "סגירה". The in-app timer, which rang only with the app open, is gone; the screen still stays on during a stage, and the chime when a step is due stays.
 - **6.6.2** – The example in a step's note field fits the step: what is worth remembering from a refresh, the feeding, mixing, the starter, a fold, the check, dividing, shaping, heating the oven, baking and eating; "למשל: מה היה שונה הפעם" for any other.
 - **6.6.1** – From testing a bake.

@@ -1642,7 +1642,7 @@ function timerButton(b, at, now) {
 }
 function timerInfo() {
   return `<div class="scrim" data-act="timerClose"></div><div class="sheet" role="dialog" aria-label="${T['timer.title']}">
-    <h2>${T['timer.title']}</h2><p>${T['timer.soon']}</p><p class="muted">${T['timer.meanwhile']}</p>
+    <h2>${T['timer.title']}</h2><p>${T['timer.soon']}</p><p class="muted">${T['timer.meanwhile']}</p><p class="small muted">${T['timer.calHint']}</p>
     <div class="row2"><button type="button" class="btn outline" data-act="timerClose">${T['common.close']}</button><button type="button" class="btn" data-act="timerCal">${T['timer.toCal']}</button></div>
   </div>`;
 }
