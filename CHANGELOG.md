@@ -1,5 +1,6 @@
 # Versions
 
+- **6.3.6** – The box of the next step to do opens its instructions at any hour, not only once its time has come; it is marked there with "סיימתי". A step long past still asks when it was done; the boxes of later steps and un-marking the last mark work as before.
 - **6.3.5** – From testing a bake.
   - The box of the step on now opens its instructions, as a tap on its name does; it is marked there with "סיימתי". The boxes of other steps mark as before.
 - **6.3.4** – From testing a bake.

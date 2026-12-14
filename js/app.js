@@ -1772,13 +1772,14 @@ app.addEventListener('click', async (e) => {
       render(); window.scrollTo(0, 0);
       break;
     }
-    // A box in the list: the step on now opens its instructions (marked there with "סיימתי"); another step
-    // is marked with the ones before it; a marked one is un-marked if it is the last.
+    // A box in the list: the next step to do opens its instructions, at any hour (marked there with "סיימתי");
+    // a step long past asks when it was done; another step is marked with the ones before it;
+    // a marked one is un-marked if it is the last.
     case 'check': {
       const b = bakeOfRoute();
       if (!b) break;
-      const s = b.steps.find((x) => x.id === val);
-      if (b.marks[val] == null && s && isNowStep(b, B.track(b), s)) { zoomId = val; render(); break; }
+      const next = B.track(b).blocks.flatMap((x) => x.steps).find((x) => b.marks[x.id] == null);
+      if (b.marks[val] == null && !isLate(b, val) && next && next.id === val) { zoomId = val; render(); break; }
       if (b.marks[val] != null) {
         if (!B.unmark(b, val)) { toast(T['toast.undoLast']); break; }
       } else if (isLate(b, val)) { markPick = { id: val, late: true }; render(); initWheels(); break; } else if (B.needsConfirm(b, val)) { confirmAhead = val; render(); break; } else B.markThrough(b, val);
