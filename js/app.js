@@ -817,7 +817,7 @@ function viewBake() {
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}`;
   }
-  return `${head}${bakeCal(b, t, now)}${body}${stepsList(b, t, now)}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}${confirmAhead ? aheadSheet(b) : ''}${markPick ? markPicker(b) : ''}`;
+  return `${head}${bakeCal(b, t, now)}${body}${stepsList(b, t, now)}${menuOpen === b.id ? menuSheet(b, t) : ''}${zoomId ? zoomSheet(b, t) : ''}${confirmAhead ? aheadSheet(b) : ''}${markPick ? markPicker(b) : ''}${timerSheet === b.id ? timerInfo() : ''}`;
 }
 
 function menuSheet(b, t) {
@@ -1554,7 +1554,7 @@ function render(prevRoute) {
   // On a bake's page while you are at home: keep the screen on.
   const bk = route === 'bake' && bakeOfRoute();
   const home = bk && B.track(bk).state === 'home';
-  if (home || getAlarm()) requestWakeLock(); else releaseWakeLock();
+  if (home) requestWakeLock(); else releaseWakeLock();
 }
 
 async function requestWakeLock() {
@@ -1629,50 +1629,48 @@ function goBake(b) {
   if (location.hash === h) render(); else location.hash = h;
 }
 
-// A timer in the app, for a rest of up to three hours: it keeps the screen on and rings when the
-// next step is due. (A site can't open the phone's clock app: the browser allows only apps marked
-// safe to open from it.) One timer at a time, kept across reloads.
+// The timer button, for a rest of up to three hours. A site can't ring while the phone is locked,
+// nor open the phone's clock app, so it tells of the full app to come, and meanwhile offers
+// a calendar reminder for the next step: Google Calendar on Android, a calendar file elsewhere.
 const TIMER_MAX = 3 * E.HOUR;
-const ALARM_KEY = 'sourdough:alarm';
 const prefixL = (x) => (/^\d/.test(x) ? `־${x}` : x);
-function getAlarm() {
-  try { const a = JSON.parse(localStorage.getItem(ALARM_KEY) || 'null'); return a && a.at > Date.now() - E.MIN ? a : null; } catch (e) { return null; }
-}
-function setAlarm(a) {
-  try { if (a) localStorage.setItem(ALARM_KEY, JSON.stringify(a)); else localStorage.removeItem(ALARM_KEY); } catch (e) { /* private mode */ }
-  clearTimeout(alarmTimer);
-  if (a) alarmTimer = setTimeout(ringAlarm, Math.max(0, a.at - Date.now()));
-}
-let alarmTimer;
-function ringAlarm() {
-  const a = getAlarm();
-  if (!a || a.at > Date.now() + 1000) return;
-  setAlarm(null);
-  [0, 2500, 5000].forEach((d) => setTimeout(chime, d));
-  render();
-}
+let timerSheet = null;
 function timerButton(b, at, now) {
   const left = at - now;
-  const a = getAlarm();
-  if (a && a.bake === b.id) {
-    return `<button type="button" class="timerbtn on" data-act="phoneTimer" data-val="${b.id}" aria-pressed="true">${ICON.alarm()}<span>${tx('timer.on', { time: prefixL(E.fmtTime(a.at)) })}</span></button><p class="small muted">${T['timer.awake']}</p>`;
-  }
   if (left < 2 * E.MIN || left > TIMER_MAX) return '';
-  return `<button type="button" class="timerbtn" data-act="phoneTimer" data-val="${b.id}" aria-pressed="false">${ICON.alarm()}<span>${tx('timer.for', { d: prefixL(inLabel(left)) })}</span></button>`;
+  return `<button type="button" class="timerbtn" data-act="timerInfo" data-val="${b.id}">${ICON.alarm()}<span>${tx('timer.for', { d: prefixL(inLabel(left)) })}</span></button>`;
 }
-function phoneTimer(b) {
-  const a = getAlarm();
-  if (a && a.bake === b.id) { setAlarm(null); render(); return; }
+function timerInfo() {
+  return `<div class="scrim" data-act="timerClose"></div><div class="sheet" role="dialog" aria-label="${T['timer.title']}">
+    <h2>${T['timer.title']}</h2><p>${T['timer.soon']}</p><p class="muted">${T['timer.meanwhile']}</p>
+    <div class="row2"><button type="button" class="btn outline" data-act="timerClose">${T['common.close']}</button><button type="button" class="btn" data-act="timerCal">${T['timer.toCal']}</button></div>
+  </div>`;
+}
+// The next step's time: the one on now within a stage, or the start of the next stage.
+function nextAt(b) {
   const t = B.track(b);
-  const at = t.state === 'home' && t.step ? t.stepAt : (t.next || t.blocks[0] || {}).start;
-  if (!at || at <= Date.now()) return;
-  // Sound needs a tap to be allowed later: wake it now.
-  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { /* no sound */ }
-  setAlarm({ bake: b.id, at });
-  requestWakeLock();
-  render();
+  if (t.state === 'home' && t.step) return { at: t.stepAt, step: t.step };
+  const nb = t.next || t.blocks[0];
+  return nb ? { at: nb.start, step: nb.steps[0] } : null;
 }
-setAlarm(getAlarm());
+function calReminder(b) {
+  const n = nextAt(b);
+  if (!n || n.at <= Date.now()) return;
+  const step = { ...n.step, at: n.at };
+  const msg = tx('ics.title', { title: step.title });
+  const url = `${location.origin}${location.pathname}#/plan?${b.q}&id=${b.id}`;
+  if (/Android/i.test(navigator.userAgent)) {
+    const g = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(msg)}&dates=${g(n.at)}/${g(n.at + 15 * E.MIN)}&details=${encodeURIComponent(url)}`, '_blank');
+    return;
+  }
+  const ics = buildIcs([step], { url, why: {} });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+  a.download = 'sourdough-reminder.ics';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
 
 function downloadIcs(b) {
   const ics = buildIcs(effSteps(b), { url: `${location.origin}${location.pathname}#/plan?${b.q}&id=${b.id}`, why: C.STEP_TEXT });
@@ -1828,7 +1826,9 @@ app.addEventListener('click', async (e) => {
       S.deleteEntry(val).then(() => { toast(T['toast.deleted']); render(); });
       break;
     case 'zoom': stopSpeaking(); zoomId = val; noteOpen = null; render(); break;
-    case 'phoneTimer': { const b = B.getBake(val); if (b) phoneTimer(b); break; }
+    case 'timerInfo': timerSheet = val; render(); break;
+    case 'timerClose': timerSheet = null; render(); break;
+    case 'timerCal': { const b = B.getBake(timerSheet); timerSheet = null; if (b) calReminder(b); render(); break; }
     case 'zoomClose': stopSpeaking(); zoomId = null; noteOpen = null; render(); break;
     case 'addNote': {
       noteOpen = val; render();
@@ -2082,14 +2082,12 @@ setInterval(() => {
     if (k && !alerted.has(k)) { alerted.add(k); due = true; }
   }
   if (due) chime();
-  const al = getAlarm();
-  if (al && al.at <= Date.now()) ringAlarm();
   if (sheetBusy()) return;
   if (due || route === 'bake' || Date.now() - lastTick > 60 * 1000) { lastTick = Date.now(); render(); }
 }, 15 * 1000);
 let lastTick = Date.now();
 // Don't redraw under a finger that is typing or under an open menu.
-const sheetBusy = () => menuOpen || zoomId || confirmAhead || pickerOpen || markPick || (document.activeElement && document.activeElement.tagName === 'TEXTAREA');
+const sheetBusy = () => menuOpen || zoomId || confirmAhead || pickerOpen || markPick || timerSheet || (document.activeElement && document.activeElement.tagName === 'TEXTAREA');
 
 // Our own record of visited screens, so "→ back" links go one step back when they can.
 let lastId = routeId();
@@ -2100,7 +2098,7 @@ window.addEventListener('hashchange', () => {
   const key = location.hash.split('?')[0] + (r.step ? `:${r.step}` : '');
   if (navStack.length > 1 && navStack[navStack.length - 2] === key) navStack.pop(); else navStack.push(key);
   if (r.route !== 'bake') stopSpeaking();
-  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; confirmAhead = null; pickerOpen = false; markPick = null; }
+  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; confirmAhead = null; pickerOpen = false; markPick = null; timerSheet = null; }
   lastId = routeId();
   route = r.route;
   sec = r.sec;
