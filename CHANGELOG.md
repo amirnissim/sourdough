@@ -1,5 +1,8 @@
 # Versions
 
+- **6.8.3** – Clean-up, no change on screen.
+  - Removed the plan page's code for a running bake (its timeline states, "להתחיל עכשיו", undo, the hidden time field), unreachable since 6.0, when a bake's link began to open the bake page; with it three handlers, six unused texts and 18 style rules. A shared plan renders the same, checked to the pixel.
+  - GitHub Actions moved to current runners (checkout v5, setup-node v5 with Node 24, setup-python v6).
 - **6.8.2** – Tests. 88 browser tests in `tests/e2e/` (pytest + Playwright, a phone-sized Chromium, a fake clock, failing on any page error) cover the site from a first visit through a whole bake; with the 35 engine tests they run on GitHub Actions on every push. The 73 one-off scripts they replace are kept in `tests/e2e/legacy/` (not run), and `tests/e2e/INVENTORY.md` maps each to the test that covers it or to the version that removed its feature. No change to the site.
 - **6.8.1** – Fix: a stage done ahead of time ends the wait before it. Shaping marked early left "הבצק תופח · עוד 49 דקות" with "עכשיו" in the list, timed to the planned shaping, while the dough was already in the fridge; now the wait ends when the next step was done, and the fridge is the wait on now.
 - **6.8.0** – Olives (or another addition) count in the loaves' weight.

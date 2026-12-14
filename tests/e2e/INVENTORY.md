@@ -82,4 +82,4 @@ Every script is listed below with what it checked. Each behaviour that still exi
 
 ## Found while mapping
 
-The plan page still holds code for a running bake (its timeline, "start now", undo). That code can't be reached any more, because since 6.0 a plan link with a bake's id opens the bake page itself. It is untested and could be removed.
+The plan page held code for a running bake (its timeline, "start now", undo), which could not be reached once a plan link with a bake's id opened the bake page itself (6.0). It was removed in 6.8.3; the plan page is unchanged, to the pixel.

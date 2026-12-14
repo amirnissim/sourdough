@@ -1150,14 +1150,12 @@ function otherBlocks() {
 
 // One point on the line: a step (opens for its details), a wait, or the end.
 // state: { done, at (when it was marked), cur, left (time left in a wait now on), filled (line to the next point) }
-function tlStep(s, state = {}) {
-  const now = state.cur ? `<span class="nowpill">${T['plan.now']}</span>` : '';
-  const cls = `${state.done ? ' done' : ''}${state.cur ? ' cur' : ''}${state.filled ? ' filled' : ''}`;
+// A step on the plan's line: its time, and its details to open.
+function tlStep(s) {
   if (s.type === 'wait') {
-    const tail = state.cur && state.left > 0 ? tx('plan.left', { d: inLabel(state.left) }) : durLabel(s.until - s.at);
-    return `<li class="tl wait${cls}" id="st-${s.id}"><span class="node"><span class="dot"></span></span><div class="tb"><span>${s.title} · ${tail}</span>${now}</div></li>`;
+    return `<li class="tl wait" id="st-${s.id}"><span class="node"><span class="dot"></span></span><div class="tb"><span>${s.title} · ${durLabel(s.until - s.at)}</span></div></li>`;
   }
-  const time = E.fmtTime(state.at != null ? state.at : s.at);
+  const time = E.fmtTime(s.at);
   const t = C.STEP_TEXT[s.type] || {};
   const conflictLine = s.conflict ? `<span class="warnline">${tx('plan.fallsIn', { when: C.CONFLICT_KIND[s.conflict] })}</span>` : '';
   const nudged = s.nudged ? `<span class="sub">${tx('plan.nudged', { n: Math.abs(s.nudged) })}</span>` : '';
@@ -1165,122 +1163,43 @@ function tlStep(s, state = {}) {
   const ph = isBake ? C.BAKE_PHOTO[st.method] : C.STEP_PHOTO[s.type];
   const mixing = s.type === 'autolyse' ? `<div>${C.MIX[st.mx].text}</div>` : '';
   const methods = isBake ? `<div class="small muted">${tx('plan.bakingIn', { method: E.METHODS[st.method].label })}</div>` : '';
-  const dot = state.done ? `<span class="dot" role="img" aria-label="${T['plan.doneMark']}">${ICON.check()}</span>` : '<span class="dot"></span>';
-  const undo = state.undo ? `<button type="button" class="undo" data-act="undoMark" data-val="${s.id}" aria-label="${tx('away.undo', { title: s.title })}">${ICON.undo()}<span>${T['plan.undo']}</span></button>` : '';
-  const now2 = state.startNow ? `<button type="button" class="startnow" data-act="startEarly" data-val="${state.startNow}">${T['plan.startNow']}</button>` : '';
-  // A step whose time has come is done from the bake page: tapping it goes there, not open.
-  if (state.go) return `<li class="tl step${cls}"><span class="node">${dot}</span><div class="tb"><a class="go" id="st-${s.id}" href="${state.go}"><span class="tm">${time}</span><span class="tt">${s.title}</span>${now}</a></div></li>`;
-  return `<li class="tl step${cls}${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node">${dot}</span><div class="tb">
-    <details id="st-${s.id}"${state.cur || state.open ? ' open' : ''}><summary>${state.edit ? `<button type="button" class="tm edit" data-act="editMark" data-val="${s.id}" aria-label="${tx('plan.editTime', { title: s.title, time })}">${time}</button>` : `<span class="tm">${time}</span>`}<span class="tt">${s.title}</span>${undo}${now}${conflictLine}${nudged}</summary>
+  return `<li class="tl step${s.type === 'eat' ? ' end' : ''}${s.conflict ? ' conflict' : ''}"><span class="node"><span class="dot"></span></span><div class="tb">
+    <details id="st-${s.id}"><summary><span class="tm">${time}</span><span class="tt">${s.title}</span>${conflictLine}${nudged}</summary>
     <div class="more">
       ${s.detail ? `<div>${s.detail}</div>` : ''}${methods}${mixing}
       ${ph ? photo(ph[0], ph[1]) : ''}
       ${t.start ? `<div><b>${T['cond.startWhen']}</b> ${t.start}</div>` : ''}${t.done ? `<div><b>${T['cond.doneWhen']}</b> ${t.done}</div>` : ''}${t.why ? `<div><b>${T['plan.why']}</b> ${t.why}</div>` : ''}
-    </div></details>${now2}</div></li>`;
+    </div></details></div></li>`;
 }
 
+// A plan not yet saved (a shared link, or a bake's link opened elsewhere): one line through it –
+// days mark where they begin, stages stand as stations, steps and waits are points between them.
+// A saved bake's link opens the bake page itself.
 function viewPlan() {
-  const bk = bakeOfRoute();
-  let steps; let res = null;
-  if (bk) steps = effSteps(bk);
-  else { res = computePlan(); steps = res.steps; lastEarliest = res.earliest || null; }
-  const oven = bk ? bk.summary.oven : ovenDate(st).getTime();
-  const summary = tx('plan.summary', { loaves: loavesLabel(st.n, st.size), flour: E.FLOURS[st.flour].label, water: st.wl, when: ovenPhrase(oven) });
-  const late = res && res.tooSoon;
-  // A running bake: what is done, and what is on now.
-  const now = Date.now();
-  const t = bk ? B.track(bk, now) : null;
-  const curId = t ? (t.state === 'home' && t.step ? t.step.id : t.wait ? t.wait.id : null) : null;
-  // Stages keep the shape of the plan: a step marked early never splits its stage in two.
-  const blocks = t ? t.blocks : E.homeBlocks(steps);
-  const blockOf = new Map();
-  blocks.forEach((blk) => blk.steps.forEach((x) => blockOf.set(x.id, blk)));
-  const tb = (blk) => t && t.blocks.find((x) => x.steps[0].id === blk.steps[0].id);
-  const stateOf = (x) => {
-    if (!t || t.state === 'planned') return {};
-    const at = bk.marks[x.id];
-    const cur = x.id === curId;
-    if (x.type === 'wait') return { cur, done: !cur && x.until <= now, left: cur ? t.waitUntil - now : 0 };
-    const blk = blockOf.get(x.id);
-    return { cur, at, done: at != null || (!!blk && !!tb(blk) && tb(blk).done) };
-  };
-  // One line through the whole bake: days mark where they begin, stages stand as stations,
-  // steps and waits are points between them. The line is filled up to what is on now.
+  const res = computePlan();
+  const steps = res.steps;
+  lastEarliest = res.earliest || null;
+  const summary = tx('plan.summary', { loaves: loavesLabel(st.n, st.size), flour: E.FLOURS[st.flour].label, water: st.wl, when: ovenPhrase(ovenDate(st).getTime()) });
+  const late = res.tooSoon;
+  const firsts = new Set(E.homeBlocks(steps).map((blk) => blk.steps[0].id));
   const dayLabel = (ms) => {
     const f = E.fmtDay(ms);
     return f === T['days.todayFull'] || f === T['days.tomorrowFull'] ? `${f}, ${E.DAY_NAMES[new Date(ms).getDay()]}` : f;
   };
-  // While resting inside the stage on now: a point on the line before the step rested toward.
-  const resting = !!t && t.state === 'home' && !!t.step && t.stepAt > now && !B.opening(bk, t, t.step);
-  // Only the last step done can be un-marked, and only if it was marked – a step done because
-  // its stage's time passed has no mark to take back, so nothing before it offers one either.
-  const lastDone = t && (t.state === 'home' || t.state === 'away') ? [...steps].reverse().find((x) => x.type !== 'wait' && stateOf(x).done) : null;
-  const lastMarked = lastDone && bk.marks[lastDone.id] != null ? lastDone : null;
   const items = [];
   let day = null;
   for (const x of steps) {
     const k = E.dayKey(x.at);
-    if (k !== day) { day = k; items.push({ kind: 'day', ms: x.at }); }
-    const blk = blockOf.get(x.id);
-    if (resting && t.step.id === x.id) items.push({ kind: 'rest', x });
-    if (blk && blk.steps[0].id === x.id) {
-      const done = blk.steps.every((y) => stateOf(y).done);
-      const here = !!t && t.state === 'home' && !!t.block && t.block.steps[0].id === x.id;
-      items.push({ kind: 'stage', x, blk, done, here });
-    }
-    items.push({ kind: 'step', x, state: stateOf(x) });
+    if (k !== day) { day = k; items.push(`<li class="tl day"><span class="node"></span><span class="lb">${dayLabel(x.at)}</span></li>`); }
+    if (firsts.has(x.id)) items.push(`<li class="tl stage" id="stage-${x.id}"><span class="node"><span class="dot"></span></span><div class="tb"><span class="sn">${T[`sess.${x.type}`] || x.title}</span></div></li>`);
+    items.push(tlStep(x));
   }
-  const reached = (it) => (it.kind === 'rest' ? true : it.kind === 'step' ? !!(it.state.done || it.state.cur) : it.kind === 'stage' ? it.done || it.here : false);
-  // A day mark counts as reached when what follows it was.
-  for (let i = items.length - 1; i >= 0; i -= 1) if (items[i].kind === 'day') items[i].reachedDay = !!items[i + 1] && reached(items[i + 1]);
-  const isReached = (it) => (it.kind === 'day' ? it.reachedDay : reached(it));
-  const timeline = `<ol class="timeline">${items.map((it, i) => {
-    const filled = !!items[i + 1] && isReached(items[i + 1]) ? ' filled' : '';
-    if (it.kind === 'day') return `<li class="tl day${filled}"><span class="node"></span><span class="lb">${dayLabel(it.ms)}</span></li>`;
-    if (it.kind === 'stage') {
-      const { x, blk, done, here } = it;
-      const meta = here ? ` <span class="meta">· ${tx('home.stepOf', { i: blk.steps.findIndex((y) => y.id === t.step.id) + 1, n: blk.steps.length })} · ${tx('cal.until', { time: E.fmtTime(t.block.end) })}</span>` : '';
-      const early = !!t && t.state === 'away' && !!t.next && t.next.steps[0].id === x.id
-        ? `<button type="button" class="startnow" data-act="startEarly" data-val="${bk.id}">${T['plan.startNow']}</button>` : '';
-      return `<li class="tl stage${done ? ' done' : ''}${here ? ' here' : ''}${filled}" id="stage-${x.id}"><span class="node"><span class="dot">${done ? ICON.check() : ''}</span></span><div class="tb">${here ? `<a class="go" href="${bakeHref(bk)}"><span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}</a>` : `<span class="sn">${T[`sess.${x.type}`] || x.title}</span>${meta}`}${early}</div></li>`;
-    }
-    if (it.kind === 'rest') {
-      const rest = (T[`rest.${it.x.type}`] || '').replace(/\.$/, '');
-      return `<li class="tl rest${filled}"><span class="node"><span class="dot"></span></span><div class="tb"><span>${rest} · ${tx('plan.left', { d: inLabel(t.stepAt - now) })}</span></div></li>`;
-    }
-    // The last step marked can be un-marked; the step rested toward can start now.
-    const inStage = !!t && t.state === 'home' && !!t.block && t.block.steps.some((y) => y.id === it.x.id);
-    const undo = !!lastMarked && lastMarked.id === it.x.id;
-    const startNow = inStage && t.step && t.step.id === it.x.id && !B.opening(bk, t, it.x) && t.stepAt - Date.now() > E.MIN ? bk.id : '';
-    const edit = !!t && (t.state === 'home' || t.state === 'away') && bk.marks[it.x.id] != null;
-    const cur = it.state.cur && !startNow;
-    return tlStep(it.x, { ...it.state, filled: !!filled, undo, edit, startNow, cur, go: cur && t.state === 'home' ? bakeHref(bk) : '' });
-  }).join('')}</ol>`;
-  return `${header({ title: bk ? bakeName(bk) : T['plan.title'], back: bk ? { href: bakeHref(bk), label: T['plan.backBake'] } : { href: '#/mine', label: T['bakery.title'] } })}
+  return `${header({ title: T['plan.title'], back: { href: '#/mine', label: T['bakery.title'] } })}
   <p class="summary">${summary}</p>
   ${late ? `<div class="note"><b>${T['plan.tooLateTitle']}</b><span>${tx('plan.tooLateText', { when: ovenPhrase(res.earliest.getTime()) })}</span><a class="btn" href="${link('when')}">${T['plan.pickTime']}</a></div>` : ''}
   <div class="legend"><span><i class="lgring" aria-hidden="true"></i> ${T['common.house']}</span><span><i class="lgdash" aria-hidden="true"></i> ${T['common.alone']}</span></div>
-  ${timeline}
-  ${bk ? '<input type="time" id="markTime" class="marktime" tabindex="-1" aria-hidden="true">' : ''}
-  ${bk || late ? '' : `<div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save">${T['plan.save']}</button></div></div>`}`;
-}
-
-// A mark moved to the clock time picked: the nearest such time to the old mark, kept in order
-// between the marks around it, and never later than now.
-function setMarkTime(id, hm) {
-  const b = bakeOfRoute();
-  const m = /^(\d{2}):(\d{2})$/.exec(hm || '');
-  if (!b || !m || b.marks[id] == null) return;
-  const old = b.marks[id];
-  const d = new Date(old); d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  let at = d.getTime();
-  if (at - old > 12 * E.HOUR) at -= 24 * E.HOUR; else if (old - at > 12 * E.HOUR) at += 24 * E.HOUR;
-  const marked = b.steps.filter((x) => b.marks[x.id] != null);
-  const i = marked.findIndex((x) => x.id === id);
-  const lo = i > 0 ? b.marks[marked[i - 1].id] : -Infinity;
-  const hi = Math.min(Date.now(), i < marked.length - 1 ? b.marks[marked[i + 1].id] : Infinity);
-  b.marks[id] = Math.min(hi, Math.max(lo, at));
-  B.putBake(b); render();
+  <ol class="timeline">${items.join('')}</ol>
+  ${late ? '' : `<div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save">${T['plan.save']}</button></div></div>`}`;
 }
 
 // The day and time picked for a step: a late step is marked then (with the open steps before it,
@@ -1847,13 +1766,6 @@ app.addEventListener('click', async (e) => {
       break;
     }
     // Starting the next stage before its time (out of the house later, say): it opens now, and its steps count from what you mark.
-    case 'startEarly': {
-      const b = B.getBake(val); const t = b && B.track(b);
-      if (t && t.state === 'home' && t.step) { b.early = t.step.id; B.putBake(b); }
-      else if (t && t.next) { b.early = t.next.steps[0].id; B.putBake(b); }
-      location.hash = bakeHref(b);
-      break;
-    }
     case 'menu': menuOpen = menuOpen ? false : (val || routeId()); confirmCancel = false; confirmDelete = false; render(); break;
     case 'menuClose': menuOpen = false; confirmCancel = false; confirmDelete = false; render(); break;
     case 'menuDelHist':
@@ -1956,19 +1868,6 @@ app.addEventListener('click', async (e) => {
       const b = bakeOfRoute();
       if (!b || b.marks[val] == null) break;
       markPick = { id: val }; render(); initWheels();
-      break;
-    }
-    case 'undoMark': {
-      e.preventDefault();
-      const b = bakeOfRoute();
-      if (b && b.marks[val] != null) { B.unmark(b, val); B.putBake(b); render(); }
-      break;
-    }
-    case 'toggleMark': {
-      const b = bakeOfRoute();
-      if (!b) break;
-      if (b.marks[val] != null) B.unmark(b, val); else { B.mark(b, val); if (b.ticks) delete b.ticks[val]; }
-      B.putBake(b); render();
       break;
     }
     case 'ready': {
@@ -2074,7 +1973,6 @@ app.addEventListener('change', (e) => {
     return;
   }
   if (el.dataset && el.dataset.note) { S.updateEntry(el.dataset.note, { note: el.value.trim() }); return; }
-  if (el.id === 'markTime') { setMarkTime(el.dataset.step, el.value); return; }
   const key = el.dataset && el.dataset.key;
   if (key === 'oven') {
     const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(el.value);
