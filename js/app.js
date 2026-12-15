@@ -42,6 +42,7 @@ const ICON = {
   list: () => svg('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', 20),
   pencil: () => svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>', 20),
   alarm: () => svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 4L3 6M19 4l2 2"/>', 16),
+  help: () => svg('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17v.5"/>', 18),
   clock: () => svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
   bell: () => svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>', 24, '', 'var(--accent)'),
   undo: () => svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', 14),
@@ -317,6 +318,12 @@ const STAGE_KEYS = E.STAGES;
 const KITCHEN_ICON = { winter: () => ICON.snow(), mild: () => ICON.thermo(), summer: () => ICON.sun() };
 
 // ---------- המאפייה: three lists (in progress, planned, finished) ----------
+// How much a stage's time can move: a refresh, the feeding and the oven can (the dough waits in the
+// fridge); the dough and shaping happen at home, on time.
+const FLEX_OF = { wake: 'wake', final: 'final', autolyse: 'dough', levain: 'dough', fold: 'dough', check: 'dough', divide: 'shape', shape: 'shape', preheat: 'oven', bake: 'oven', eat: 'oven' };
+const flexOf = (blk) => FLEX_OF[blk.steps[0].type] || 'dough';
+const isFlex = (blk) => ['wake', 'final', 'oven'].includes(flexOf(blk));
+const flexLine = (blk) => (isFlex(blk) ? `<p class="flexline">${ICON.clock()}<span>${T[`flex.card.${flexOf(blk)}`]}</span></p>` : '');
 const sessName = (blk) => T[`sess.${blk.steps[0].type}`] || T[`cal.${STAGE_KEYS[blk.stage]}`];
 const sessWhat = (blk) => T[`sessWhat.${blk.steps[0].type}`] || blk.steps.map((s) => s.title).join(', ');
 
@@ -633,7 +640,7 @@ function calStrip(blocks, now, days, { act = true, label = '', trackPx = 92 } = 
       if (pos[i].top + pos[i].h > limit) pos[i].top = Math.max(0, limit - pos[i].h);
     }
     const inner = pos.map(({ blk, top, h }) => {
-      const cls = blk.done ? 'd' : blk.current ? 'c' : blk.past ? 'p' : 'f';
+      const cls = `${blk.done ? 'd' : blk.current ? 'c' : blk.past ? 'p' : 'f'}${isFlex(blk) ? ' x' : ''}`;
       const st = `style="top:${top.toFixed(1)}%;height:${h.toFixed(1)}%"`;
       return act ? `<button type="button" class="cb6 ${cls}" ${st} data-act="toStage" data-val="${blk.steps[0].id}">${sessName(blk)}</button>`
         : `<span class="cb6 ${cls}" ${st}>${sessName(blk)}</span>`;
@@ -810,6 +817,7 @@ function viewBake() {
       body = `<section class="card status">${how}${top}
         ${timerOn ? `<div class="timerrow">${ringFor(Math.max(0, tLeft), cur.timer * E.MIN)}<div><div class="q">${tLeft > 0 ? tx('home.timerUntil', { what: cur.text, time: E.fmtTime(tStart + cur.timer * E.MIN) }) : T['home.timerDone']}</div></div></div>` : ''}
         <div><div class="label">${T['home.now']} · ${stageName(t, t.block)}</div><div class="big">${s.title}</div>${late > 15 && curIdx === 0 && !look ? `<p class="small muted">${tx('home.late', { d: inLabel(late * E.MIN) })}</p>` : t.stepAt > now ? `<p class="small muted">${t.block.steps[0] === s ? E.fmtTime(t.stepAt) : tx('home.restEnds', { time: E.fmtTime(t.stepAt) })}</p>` : ''}</div>
+        ${curIdx === 0 && t.block.steps[0] === s ? flexLine(t.block) : ''}
         ${curIdx === 0 ? toolChoice(b, s) : ''}
         ${st.start && curIdx === 0 ? `<div class="box soft"><b>${T['cond.startWhen']}</b><p>${st.start}</p></div>` : ''}
         ${acts.some((x) => x.weigh) ? `<p class="small muted">${T['act.tare']}</p>` : ''}
@@ -832,9 +840,9 @@ function viewBake() {
     const since = t.wait ? t.eff[t.wait.id] : now;
     const ringHtml = planned ? '' : ringFor(nb.start - now, Math.max(nb.start - since, nb.start - now));
     body = `<section class="card status">
-      ${planned ? `<div><div class="label">${T['planned.label']}</div><div class="big">${tx('planned.starts', { when: dayTime(nb.start) })}</div><p class="muted">${nb.steps[0].title}.</p>${feedAmt(nb.steps[0]) ? `<p class="small muted">${amtHtml(nb.steps[0])}</p>` : ''}</div>
+      ${planned ? `<div><div class="label">${T['planned.label']}</div><div class="big">${tx('planned.starts', { when: dayTime(nb.start) })}</div><p class="muted">${nb.steps[0].title}.</p>${feedAmt(nb.steps[0]) ? `<p class="small muted">${amtHtml(nb.steps[0])}</p>` : ''}${flexLine(nb)}</div>
         <button type="button" class="btn outline" data-act="edit" data-val="${b.id}">${T['planned.change']}</button>`
-    : `<div class="timerrow">${ringHtml}<div><div class="q">${tx('away.free', { when: whenShort(nb.start) })}</div><p class="small muted">${tx('planned.then', { title: nb.steps[0].title })}</p>${feedAmt(nb.steps[0]) ? `<p class="small muted amtline">${amtHtml(nb.steps[0])}</p>` : ''}${timerButton(b, nb.start, now)}</div></div>`}
+    : `<div class="timerrow">${ringHtml}<div><div class="q">${tx('away.free', { when: whenShort(nb.start) })}</div><p class="small muted">${tx('planned.then', { title: nb.steps[0].title })}</p>${feedAmt(nb.steps[0]) ? `<p class="small muted amtline">${amtHtml(nb.steps[0])}</p>` : ''}${flexLine(nb)}${timerButton(b, nb.start, now)}</div></div>`}
     </section>
     ${planned && !b.reminded ? `<section class="card tipcard">${ICON.bell()}<div class="grow"><div class="q">${T['remind.title']}</div><p class="small muted">${T['remind.text']}</p>
       <div class="row2"><button type="button" class="btn small" data-act="remind" data-val="yes">${T['remind.yes']}</button><button type="button" class="btn outline small" data-act="remind" data-val="no">${T['remind.no']}</button></div></div></section>` : ''}`;
@@ -1013,7 +1021,7 @@ function calendar(steps, others = []) {
       const name = sessName(b); // the stage's name, as on the bake page
       const long = end - b.start > 40 * E.MIN;
       const h = Math.max(pc.h, 22);
-      inner += `<span class="blk" style="top:${pc.top}px;height:${h}px"><b>${name} ${E.fmtTime(b.start)}</b>${long && h >= 38 ? `<span>${tx('cal.until', { time: E.fmtTime(end) })}</span>` : ''}</span>`;
+      inner += `<span class="blk${isFlex(b) ? ' flex' : ''}" style="top:${pc.top}px;height:${h}px"><b>${name} ${E.fmtTime(b.start)}</b>${long && h >= 38 ? `<span>${tx('cal.until', { time: E.fmtTime(end) })}</span>` : ''}</span>`;
     }
     for (const o of others) {
       const po = piece(o.start, o.end, ds);
@@ -1032,7 +1040,7 @@ function calendar(steps, others = []) {
     <div class="calgrid heads">${heads}<div></div></div>
     <div class="calgrid body" style="height:${24 * PXH}px">${cols}<div class="hours">${hours}</div></div>
   </section>
-  <div class="legend"><span><i class="lg night"></i>${T['cal.night']}</span><span><i class="lg fridge"></i>${T['cal.fridge']}</span>${others.length ? `<span><i class="lg other"></i>${T['cal.other']}</span>` : ''}</div>`;
+  <div class="legend"><span><i class="lg flex"></i>${T['flex.legendFlex']}</span><span><i class="lg home"></i>${T['flex.legendHome']}</span><span><i class="lg night"></i>${T['cal.night']}</span><span><i class="lg fridge"></i>${T['cal.fridge']}</span>${others.length ? `<span><i class="lg other"></i>${T['cal.other']}</span>` : ''}</div>`;
 }
 
 function viewWhen() {
@@ -1050,9 +1058,25 @@ function viewWhen() {
     ? `<div class="note"><b>${T['wizard.tooSoonTitle']}</b><span>${tx('wizard.tooSoonText', { when: ovenPhrase(res.earliest.getTime()) })}</span><button type="button" class="btn" data-act="earliest">${T['common.takeTime']}</button></div>`
     : ''}
   ${calendar(res.steps, otherBlocks())}
+  <button type="button" class="linkbtn flexask" data-act="flexInfo">${ICON.help()}<span>${T['flex.title']}</span></button>
   ${night ? `<p class="small accent">${night === 1 ? T['when.nightOne'] : tx('when.nightMany', { n: night })}</p>` : ''}
   <div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save" ${res.tooSoon ? 'aria-disabled="true"' : ''}>${T['when.plan']}</button></div></div>
-  ${pickerOpen ? ovenPicker() : ''}`;
+  ${pickerOpen ? ovenPicker() : ''}${flexOpen ? flexSheet(res.steps) : ''}`;
+}
+
+// Not home at one of the times? How much each stage can move, and what to do when the dough can't.
+let flexOpen = false;
+function flexSheet(steps) {
+  const dough = E.homeBlocks(steps).find((blk) => flexOf(blk) === 'dough');
+  const h = dough ? Math.max(1, Math.round((dough.end - dough.start) / E.HOUR)) : 5;
+  const v = { h, gap: E.SEASONS[st.season].foldGap, min: E.FRIDGE_MIN / 60, max: E.fridgeMax() / 60 };
+  const row = (k) => `<div class="flexrow"><span class="ftag${['dough', 'shape'].includes(k) ? ' home' : ''}">${tx(`flex.${k}.tag`, v)}</span><b>${T[`sess.${{ wake: 'wake', final: 'final', dough: 'autolyse', shape: 'divide', oven: 'preheat' }[k]}`]}</b><p>${tx(`flex.${k}.text`, v)}</p></div>`;
+  return `<div class="scrim" data-act="flexClose"></div><div class="sheet" role="dialog" aria-label="${T['flex.title']}">
+    <h2>${T['flex.title']}</h2>
+    ${['wake', 'final', 'dough', 'shape', 'oven'].map(row).join('')}
+    <p class="small muted">${T['flex.foot']}</p>
+    <button type="button" class="btn" data-act="flexClose">${T['flex.ok']}</button>
+  </div>`;
 }
 
 // The oven's day and time, picked on wheels like the time a step was done: day, hour, minutes.
@@ -1775,6 +1799,8 @@ app.addEventListener('click', async (e) => {
       break;
     case 'zoom': stopSpeaking(); zoomId = val; noteOpen = null; render(); break;
     case 'timerInfo': timerSheet = val; render(); break;
+    case 'flexInfo': flexOpen = true; render(); break;
+    case 'flexClose': flexOpen = false; render(); break;
     case 'timerClose': timerSheet = null; render(); break;
     case 'timerCal': { const b = B.getBake(timerSheet); timerSheet = null; if (b) calReminder(b); render(); break; }
     case 'zoomClose': stopSpeaking(); zoomId = null; noteOpen = null; render(); break;
@@ -2021,7 +2047,7 @@ setInterval(() => {
 }, 15 * 1000);
 let lastTick = Date.now();
 // Don't redraw under a finger that is typing or under an open menu.
-const sheetBusy = () => menuOpen || zoomId || confirmAhead || pickerOpen || markPick || timerSheet || extraPick || (document.activeElement && document.activeElement.tagName === 'TEXTAREA');
+const sheetBusy = () => menuOpen || zoomId || confirmAhead || pickerOpen || markPick || timerSheet || extraPick || flexOpen || (document.activeElement && document.activeElement.tagName === 'TEXTAREA');
 
 // Our own record of visited screens, so "→ back" links go one step back when they can.
 let lastId = routeId();
@@ -2032,7 +2058,7 @@ window.addEventListener('hashchange', () => {
   const key = location.hash.split('?')[0] + (r.step ? `:${r.step}` : '');
   if (navStack.length > 1 && navStack[navStack.length - 2] === key) navStack.pop(); else navStack.push(key);
   if (r.route !== 'bake') stopSpeaking();
-  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; confirmAhead = null; pickerOpen = false; markPick = null; timerSheet = null; extraPick = false; }
+  if (r.route !== route || routeId() !== lastId) { menuOpen = false; zoomId = null; notYet = false; confirmAhead = null; pickerOpen = false; markPick = null; timerSheet = null; extraPick = false; flexOpen = false; }
   lastId = routeId();
   route = r.route;
   sec = r.sec;

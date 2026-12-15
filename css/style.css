@@ -759,3 +759,18 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 .xpill { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 8px; padding: 2px 10px; font-size: 13px; vertical-align: 1px; }
 .xpill svg { width: 13px; height: 13px; }
 .xpill.on { border-color: var(--accent); color: var(--accent-text); }
+/* 6.9: what can move – flexible stages dashed in the calendars; why, in a sheet and on the cards */
+.calcol .blk.flex { background: var(--card); color: var(--accent-text); border: 1.5px dashed var(--accent); }
+.legend .lg.flex { background: var(--card); border: 1.5px dashed var(--accent); box-sizing: border-box; }
+.legend .lg.home { background: var(--accent); }
+.cb6.f.x, .cb6.p.x { border-style: dashed; border-color: var(--accent); }
+.flexask { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin-top: 4px; }
+.flexask svg { width: 18px; height: 18px; }
+.flexrow { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.flexrow:first-of-type { border-top: 0; }
+.flexrow b { font-weight: 700; }
+.flexrow p { grid-column: 2; margin: 2px 0 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.ftag { grid-row: span 2; align-self: start; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1.5px dashed var(--accent); color: var(--accent-text); white-space: nowrap; }
+.ftag.home { background: var(--accent); border-style: solid; color: #fff; }
+.flexline { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; padding: 7px 10px; border-radius: 10px; background: var(--soft, #F5EFE9); color: var(--accent-text); font-size: 14px; line-height: 1.45; }
+.flexline svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }

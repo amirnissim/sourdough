@@ -1,5 +1,10 @@
 # Versions
 
+- **6.9.0** – What can move when you're not home (from a baker's question).
+  - The calendars mark which stages can move: a refresh, the feeding and the oven are dashed ("גמיש"); the dough and shaping stay solid ("להיות בבית בזמן") – in planning, with both in the legend, and on the bake page.
+  - Under the planning calendar, "לא בבית באחת השעות?" opens a sheet with each stage's leeway: a refresh up to two hours, the feeding up to an hour, about 5 hours at home for the dough (folds every 40–50 minutes by the kitchen, each a quarter-hour either way), shaping by the dough, the oven several hours (6 to 20 in the fridge); and if the dough doesn't fit the day, the oven time moves everything.
+  - The card of a refresh, the feeding and the oven – before, on now and while waiting for it – says how much it can move, and to mark the time it was done.
+  - 5 browser tests for it (93 in all).
 - **6.8.3** – Clean-up, no change on screen.
   - Removed the plan page's code for a running bake (its timeline states, "להתחיל עכשיו", undo, the hidden time field), unreachable since 6.0, when a bake's link began to open the bake page; with it three handlers, six unused texts and 18 style rules. A shared plan renders the same, checked to the pixel.
   - GitHub Actions moved to current runners (checkout v5, setup-node v5 with Node 24, setup-python v6).
