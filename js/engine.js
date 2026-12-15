@@ -63,10 +63,21 @@ export const sizeOf = (k) => SIZES[k] || SIZES.medium;
 export const RESERVE = 100; // grams of starter that go back to the fridge
 
 export const METHODS = {
-  pot: { label: T['method.pot'], preheat: 45, bake: 45 },
-  tray: { label: T['method.tray'], preheat: 40, bake: 45 },
-  stone: { label: T['method.stone'], preheat: 50, bake: 45 },
+  pot: { label: T['method.pot'], preheat: 45, bake: 45, reheat: 10 },
+  tray: { label: T['method.tray'], preheat: 40, bake: 45, reheat: 5 },
+  stone: { label: T['method.stone'], preheat: 50, bake: 45, reheat: 5 },
 };
+
+// The oven takes `together` loaves at a time: the rest wait in the fridge for their round, and the pot
+// (or the oven) heats up again between rounds. Returns the rounds and the minutes from the first loaf
+// in to the last one out.
+export function ovenRounds({ loaves = 1, together = 1, method = 'pot', size = 'medium' } = {}) {
+  const m = METHODS[method] || METHODS.pot;
+  const per = m.bake + sizeOf(size).extra;
+  const k = Math.max(1, Math.min(together || 1, loaves));
+  const rounds = Math.ceil(loaves / k);
+  return { rounds, together: k, per, total: rounds * per + (rounds - 1) * m.reheat };
+}
 
 export const STARTER_AGE = {
   week: { label: T['age.week'], feeds: 1 },
@@ -271,9 +282,9 @@ export function buildSteps(opts, choice) {
   steps.push({ id: 'shape', type: 'shape', at: divide + 15 * MIN, dur: 15, presence: true, title: T['step.shape'], detail: T['step.shapeDetail'] });
   steps.push({ id: 'fridgeWait', type: 'wait', at: fridgeIn, fridgeMin: FRIDGE_MIN, until: oven - method.preheat * MIN, presence: false, title: tx('step.fridgeWait', { hours: fmtHours(choice.fridge) }) });
   steps.push({ id: 'preheat', type: 'preheat', at: oven - method.preheat * MIN, dur: 5, presence: true, title: T['step.preheat'], detail: preheatDetail(opts.method), amt: { method: opts.method } });
-  const bakeMin = method.bake + sizeOf(opts.size).extra;
-  steps.push({ id: 'bake', type: 'bake', at: oven, dur: bakeMin, presence: true, title: T['step.bake'], detail: bakeDetail(opts.method, opts.loaves, opts.size), amt: { method: opts.method, n: opts.loaves, size: opts.size || 'medium' } });
-  const out = oven + bakeMin * MIN;
+  const ov = ovenRounds({ loaves: opts.loaves, together: opts.together, method: opts.method, size: opts.size });
+  steps.push({ id: 'bake', type: 'bake', at: oven, dur: ov.total, presence: true, title: T['step.bake'], detail: bakeDetail(opts.method, opts.loaves, opts.size), amt: { method: opts.method, n: opts.loaves, size: opts.size || 'medium', rounds: ov.rounds, together: ov.together } });
+  const out = oven + ov.total * MIN;
   steps.push({ id: 'eat', type: 'eat', at: out + 120 * MIN, presence: false, title: T['step.eat'], detail: T['step.eatDetail'] });
   return steps;
 }

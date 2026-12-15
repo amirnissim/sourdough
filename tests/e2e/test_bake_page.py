@@ -14,7 +14,7 @@ def status(app):
 def test_bake_page_head_calendar_and_stages(app):
     app.start()
     app.new_bake()
-    assert 'לחם ליום שלישי, 11:00' in app.text('.pagehead'), 'named for when it is eaten'
+    assert 'לחם ליום שלישי, 12:00' in app.text('.pagehead'), 'named for when it is eaten'
     heads = app.p.eval_on_selector_all('.bcal .calhead', 'els => els.map(e => e.innerText.replace(/\\n/g, " "))')
     assert heads == ['היום 13.12', 'מחר 14.12', 'שלישי 15.12']
     stages = app.p.eval_on_selector_all('.stg', 'els => els.map(e => e.innerText.split("\\n")[0])')
@@ -39,7 +39,7 @@ def test_planned_card_and_calendar_offer(app):
     app.start()
     app.new_bake()
     s = status(app)
-    assert 'לפני ההתחלה' in s and 'מתחילים היום 13:15' in s and '20 גרם מחמצת · 40 קמח · 35 מים' in s
+    assert 'לפני ההתחלה' in s and 'מתחילים היום 13:20' in s and '20 גרם מחמצת · 40 קמח · 35 מים' in s
     tip = app.text('.tipcard')
     assert 'תזכורות ביומן' in tip
     with app.p.expect_download() as dl:
@@ -134,7 +134,7 @@ def test_card_while_away_shows_the_next_amounts(app):
     app.mark_before(stop_type='final')
     app.at(app.step('final')['at'] - 4 * HOUR)
     s = status(app)
-    assert 'פנויים עד 07:15' in s
+    assert 'פנויים עד 07:20' in s
     assert 'ואז: האכלה סופית 1:1:1.' in s and '90 גרם מחמצת · 90 קמח · 90 מים' in s
     assert app.p.locator('section.status .timerbtn').count() == 0, 'no timer for a wait over three hours'
     # The amounts keep each item whole when they wrap.
@@ -147,7 +147,7 @@ def test_rest_card_within_a_stage(app):
     app.mark_before(stop_type='levain')
     app.at(app.step('autolyse')['at'] + 30 * MIN)
     s = status(app)
-    assert 'הקמח והמים נחים' in s and 'מוסיפים מחמצת, ואחריה מלח ב־14:15' in s and 'טיימר ל־30 דקות' in s
+    assert 'הקמח והמים נחים' in s and 'מוסיפים מחמצת, ואחריה מלח ב־14:20' in s and 'טיימר ל־30 דקות' in s
 
 
 def test_is_the_rise_over(app):

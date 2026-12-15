@@ -102,7 +102,7 @@ def test_marking_late_asks_when_with_a_day_wheel(app):
     assert wheels == ['day', 'm', 'h'], 'day, then minutes, then hours: in RTL the hours sit on the left'
     assert app.p.eval_on_selector_all('.sheet .wheel[data-wheel=day] .wi', 'els => els.map(e => e.textContent)') == ['אתמול', 'היום']
     sel = app.p.eval_on_selector_all('.sheet .wi.sel', 'els => els.map(e => e.textContent)')
-    assert sel == ['אתמול', '15', '22'], 'set to the planned time'
+    assert sel == ['אתמול', '20', '22'], 'set to the planned time'
     hx = {k: app.p.eval_on_selector(f'.sheet .wheel[data-wheel={k}]', 'e => e.getBoundingClientRect().left') for k in 'hm'}
     assert hx['h'] < hx['m'], 'hours left of minutes'
     # Pick 21:30, yesterday.
@@ -111,10 +111,10 @@ def test_marking_late_asks_when_with_a_day_wheel(app):
     app.p.click('.sheet [data-act=pickOk]'); app.wait(250)
     got = at_ms(marks(app)['wake2'])
     assert (got.day, got.hour, got.minute) == (13, 21, 30)
-    # The plan follows the time picked: the feeding moves 45 minutes earlier (22:15 → 21:30), not more.
+    # The plan follows the time picked: the feeding moves 50 minutes earlier (22:20 → 21:30), not more.
     feed = app.p.evaluate("""async () => { const B = await import('/js/bakes.js');
       return B.track(JSON.parse(localStorage.getItem('sourdough:bakes'))[0]).eff.final; }""")
-    assert app.step('final')['at'] - feed == 45 * MIN
+    assert app.step('final')['at'] - feed == 50 * MIN
 
 
 def test_marking_late_with_open_steps_before_marks_them_at_their_planned_times(app):

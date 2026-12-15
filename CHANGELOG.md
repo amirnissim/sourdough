@@ -1,5 +1,10 @@
 # Versions
 
+- **6.11.0** – Loaves baked in rounds.
+  - The loaves card asks, once there is more than one loaf, "כמה ככרות נכנסות יחד לתנור?" (1 up to the loaves, at most 4; 1 unless chosen, then as last time), and says what it does: "4 סבבים בתנור · 3 שעות ו־30 דקות". It also has the title "גודל ככר" over the sizes; "עד שמונה ככרות." is gone.
+  - The plan bakes in rounds: each round as long as one bake, the pot heating again 10 minutes between rounds (5 for a tray or a stone). The time to eat stays; the oven goes in that much earlier. Links keep the choice (`k`).
+  - The oven step says how many rounds and how many at a time, and that the loaves waiting stay in the fridge until their turn – in place of the line on one loaf at a time in a pot.
+  - 1 engine test and 1 browser test for it (36 and 97).
 - **6.10.0** – When we eat, on one screen; a finish worth sharing.
   - The time picked is when the bread is eaten: "מתי אוכלים?", with "מומלץ לפרוס כשעתיים לאחר סיום האפייה." under it. The plan runs back from it (the oven goes in two hours plus the baking before), shown as "מתחילים … · התנור ב־…". Bakes are named for that time ("לחם ליום שלישי, 11:00"). A change of recipe keeps the time to eat and moves the oven.
   - The recipe and the times are one screen: when to eat, the plan and its calendar on top, the recipe under it, "שמירה" at the end. An old link to the times screen opens it.

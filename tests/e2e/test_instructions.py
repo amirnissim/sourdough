@@ -51,7 +51,7 @@ def test_baking_by_colour_and_smell_and_one_pot_at_a_time(app):
     s = status(app)
     assert 'עד צבע חום עמוק וריח של לחם אפוי' in s
     assert 'מוציאים את הסלסלה מהמקרר' in s
-    assert 'בסיר אחד אופים ככר אחת בכל פעם' in s
+    assert '2 סבבים, ככר אחת בכל פעם. הככרות שמחכות נשארות במקרר עד שמגיע תורן.' in s
 
 
 def test_shaping_in_a_basket(app):

@@ -174,3 +174,15 @@ test('loaf size: flour per loaf, and a longer bake for a larger loaf with the ov
   assert.ok(bake('small').dur < bake('medium').dur && bake('medium').dur < bake('large').dur);
   assert.match(bake('large').detail, /25–30/);
 });
+
+test('loaves baked in rounds: the oven takes some together, the rest wait', () => {
+  assert.deepEqual(E.ovenRounds({ loaves: 4, together: 1, method: 'pot' }), { rounds: 4, together: 1, per: 45, total: 4 * 45 + 3 * 10 });
+  assert.deepEqual(E.ovenRounds({ loaves: 4, together: 2, method: 'tray' }), { rounds: 2, together: 2, per: 45, total: 2 * 45 + 5 });
+  assert.equal(E.ovenRounds({ loaves: 3, together: 2, method: 'pot', size: 'large' }).total, 2 * 50 + 10);
+  assert.equal(E.ovenRounds({ loaves: 2, together: 5 }).together, 2, 'never more together than there are loaves');
+  const base = { ovenTime: new Date(2026, 11, 20, 8, 0), season: 'winter', loaves: 4, size: 'medium', flour: 'regular', method: 'pot', starterAge: 'twoWeeks', water: 70, schedule: E.QUIET_NIGHT };
+  const eatOf = (o) => E.plan(o, {}).steps.find((s) => s.type === 'eat').at - o.ovenTime.getTime();
+  assert.equal(eatOf({ ...base, together: 1 }), (210 + 120) * 60000, 'four rounds, then two hours to cool');
+  assert.equal(eatOf({ ...base, together: 4 }), (45 + 120) * 60000);
+  assert.equal(eatOf({ ...base, together: undefined }), (210 + 120) * 60000, 'one at a time unless told');
+});

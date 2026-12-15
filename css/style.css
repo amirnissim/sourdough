@@ -783,3 +783,7 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 .cbadge svg { width: 34px; height: 34px; stroke-width: 2.4; }
 .card.status.celebrate .big { font-size: 30px; }
 .card.status.celebrate .btn { align-self: stretch; }
+/* 6.11: the loaves card – size and how many go in the oven together */
+.card .q.sub-q { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 16px; }
+.choices.four-col { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.choices.four-col .choice { text-align: center; justify-content: center; }

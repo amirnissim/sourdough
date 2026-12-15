@@ -21,7 +21,7 @@ def test_bakery_lists_a_bake_in_progress(app):
     app.at(app.steps()[0]['at'] + 60_000)
     app.go('#/mine')
     t = app.text()
-    assert 'בתהליך' in t and 'לחם ליום שלישי, 11:00' in t and 'רענון 1:2:2: עכשיו' in t
+    assert 'בתהליך' in t and 'לחם ליום שלישי, 12:00' in t and 'רענון 1:2:2: עכשיו' in t
     app.p.locator('.rowmenu').first.click(); app.wait(150)
     assert app.p.locator('.sheet [role=menuitem]').all_inner_texts() == ['המתכון', 'הוספה ליומן', 'שיתוף', 'ביטול האפייה']
 

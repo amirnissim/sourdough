@@ -74,7 +74,7 @@ function ovenDate(st) {
 
 function toOpts(st) {
   return {
-    ovenTime: ovenDate(st), season: st.season, loaves: st.n, size: st.size, flour: st.flour, method: st.method, starterAge: st.age, water: st.wl,
+    ovenTime: ovenDate(st), season: st.season, loaves: st.n, together: Math.min(st.k || 1, st.n), size: st.size, flour: st.flour, method: st.method, starterAge: st.age, water: st.wl,
     schedule: E.QUIET_NIGHT,
   };
 }
@@ -104,7 +104,7 @@ function suggested(base) {
 }
 
 function defaults() {
-  const st = { season: E.defaultSeason(), age: 'twoWeeks', method: 'pot', mx: 'hand', n: 2, size: 'medium', flour: 'regular', wl: E.WATER_START, fr: null, r: null };
+  const st = { season: E.defaultSeason(), age: 'twoWeeks', method: 'pot', mx: 'hand', n: 2, k: 1, size: 'medium', flour: 'regular', wl: E.WATER_START, fr: null, r: null };
   return Object.assign(st, suggested(st));
 }
 
@@ -120,6 +120,7 @@ function fromQuery(qs, base) {
   if (p.has('mx')) st.mx = pick(p.get('mx'), ['hand', 'mixer'], st.mx);
   if (p.has('n')) st.n = Math.min(MAX_LOAVES, Math.max(1, parseInt(p.get('n'), 10) || st.n));
   st.size = pick(p.get('sz'), Object.keys(E.SIZES), p.has('n') ? 'medium' : st.size);
+  if (p.has('k')) st.k = Math.min(4, Math.max(1, parseInt(p.get('k'), 10) || 1));
   if (p.has('f')) st.flour = pick(p.get('f'), Object.keys(E.FLOURS), st.flour);
   if (p.has('wl')) st.wl = pick(parseInt(p.get('wl'), 10), E.WATER_LEVELS, st.wl);
   if (p.has('d') && DAY_RE.test(p.get('d'))) st.day = p.get('d');
@@ -132,7 +133,7 @@ function fromQuery(qs, base) {
 
 function q(s = st) {
   const p = new URLSearchParams({
-    s: s.season, a: s.age, m: s.method, mx: s.mx, n: s.n, sz: s.size || 'medium', f: s.flour, wl: s.wl, d: s.day, t: s.time,
+    s: s.season, a: s.age, m: s.method, mx: s.mx, n: s.n, sz: s.size || 'medium', k: Math.min(s.k || 1, s.n), f: s.flour, wl: s.wl, d: s.day, t: s.time,
   });
   if (s.fr != null) p.set('fr', s.fr);
   if (s.r != null) p.set('r', s.r);
@@ -270,7 +271,7 @@ function makeBake(s) {
   return B.newBake({
     q: q(s),
     steps: res.steps.map(({ id, type, at, until, dur, presence, title, detail, conflict, ratio, amt, fridgeMin }) => ({ id, type, at, until, dur, presence, title, detail, conflict, ratio, amt, fridgeMin })),
-    summary: { n: s.n, size: s.size || 'medium', flour: s.flour, wl: s.wl, method: s.method, mx: s.mx, oven: ovenDate(s).getTime() },
+    summary: { n: s.n, k: Math.min(s.k || 1, s.n), size: s.size || 'medium', flour: s.flour, wl: s.wl, method: s.method, mx: s.mx, oven: ovenDate(s).getTime() },
   });
 }
 
@@ -453,7 +454,7 @@ function finish(b) {
   const sm = b.summary || {};
   const p = new URLSearchParams(b.q);
   S.addToHistory({
-    id: b.id, at: sm.oven || Date.now(), n: sm.n, size: sm.size || 'medium', flour: sm.flour, wl: sm.wl, method: sm.method, mx: sm.mx,
+    id: b.id, at: sm.oven || Date.now(), n: sm.n, k: sm.k || 1, size: sm.size || 'medium', flour: sm.flour, wl: sm.wl, method: sm.method, mx: sm.mx,
     season: p.get('s') || st.season, rating: null, tags: [], note: '', photo: false,
     stepNotes: b.steps.filter((s) => b.notes && b.notes[s.id]).map((s) => ({ title: s.title, note: b.notes[s.id] })),
     extras: addedOf(b),
@@ -482,7 +483,7 @@ function starterDays() {
 // The recipe of the last bake (with the water chosen for next time), to start the next one from.
 function lastRecipe() {
   const en = S.getHistory()[0];
-  return en ? { n: en.n || st.n, size: en.size || 'medium', flour: en.flour || st.flour, wl: E.waterFor(en.flour || st.flour, en.nextWl || en.wl || st.wl), method: en.method || st.method, mx: en.mx || st.mx } : {};
+  return en ? { n: en.n || st.n, k: en.k || 1, size: en.size || 'medium', flour: en.flour || st.flour, wl: E.waterFor(en.flour || st.flour, en.nextWl || en.wl || st.wl), method: en.method || st.method, mx: en.mx || st.mx } : {};
 }
 const ageFor = (days) => (days == null ? null : days <= 7 ? 'week' : days <= 14 ? 'twoWeeks' : 'more');
 
@@ -873,7 +874,7 @@ function viewBake() {
         ${acts.some((x) => x.weigh) ? `<p class="small muted">${T['act.tare']}</p>` : ''}
         ${actionList(b, s, acts, curIdx)}
         ${s.type === 'levain' ? `<div class="tip">${T['act.levain.stretch']}</div>` : ''}
-        ${s.type === 'bake' && s.amt && s.amt.n > 1 && (s.amt.method || 'pot') === 'pot' ? `<p class="small muted">${T['act.bake.onePot']}</p>` : ''}
+        ${s.type === 'bake' ? roundsLine(s) : ''}
         ${st.done ? `<div class="box soft"><b>${T['cond.doneWhen']}</b><p>${st.done}</p></div>` : ''}
         ${stepExtras(b, t, s, 'card')}
         <button type="button" class="donebar inline" data-act="doneNow" data-val="${b.id}">${ICON.checkBig()}<span>${bar}</span></button>
@@ -1042,8 +1043,9 @@ function viewNewBake() {
   ${night ? `<p class="small accent">${night === 1 ? T['when.nightOne'] : tx('when.nightMany', { n: night })}</p>` : ''}
   <section class="card"><div class="spread"><div class="q">${T['wizard.q2']}</div></div><div class="stepper">
     <button type="button" data-act="loaves" data-val="1" aria-label="${T['a11y.moreLoaves']}">+</button><div class="val" aria-live="polite">${st.n}</div><button type="button" data-act="loaves" data-val="-1" aria-label="${T['a11y.fewerLoaves']}">−</button>
-  </div><p class="small muted">${T['wizard.loavesNote']}</p>
-  <div class="choices three-col sizes" role="group" aria-label="${T['wizard.sizeQ']}">${Object.entries(E.SIZES).map(([k, z]) => choice('size', k, T[`size.${k}`], `${tx('size.weight', { w: E.computeRecipe({ loaves: 1, size: k, flour: st.flour, season: st.season, water: st.wl }).perLoaf })}<br>${tx('size.basket', { cm: z.basket })}`)).join('')}</div></section>
+  </div>
+  <div class="q sub-q" id="szq">${T['wizard.sizeTitle']}</div>
+  <div class="choices three-col sizes" role="group" aria-labelledby="szq">${Object.entries(E.SIZES).map(([k, z]) => choice('size', k, T[`size.${k}`], `${tx('size.weight', { w: E.computeRecipe({ loaves: 1, size: k, flour: st.flour, season: st.season, water: st.wl }).perLoaf })}<br>${tx('size.basket', { cm: z.basket })}`)).join('')}</div>${togetherPick()}</section>
   <section class="card"><div class="q" id="rf">${T['wizard.q3']}</div><div class="choices one" role="group" aria-labelledby="rf">${choice('flour', 'regular', T['wizard.regular'], `${T['wizard.regularSub']} ${T['wizard.regularProtein']}`)}${choice('flour', 'strong', T['wizard.strong'], `${T['wizard.strongSub']} ${T['wizard.strongProtein']}`)}</div></section>
   ${waterLevels()}
   <section class="card"><div class="q" id="ageq">${T['wizard.ageQ']}</div><div class="choices three-col" role="group" aria-labelledby="ageq">${Object.entries(E.STARTER_AGE).map(([k, v]) => choice('age', k, v.label)).join('')}</div><div class="tip">${T['wizard.ageNote']}</div></section>
@@ -1052,6 +1054,35 @@ function viewNewBake() {
   ${recipeTable()}
   <div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save" ${res.tooSoon ? 'aria-disabled="true"' : ''}>${T['when.plan']}</button></div></div>
   ${pickerOpen ? ovenPicker(eat) : ''}${flexOpen ? flexSheet(res.steps) : ''}`;
+}
+
+// The oven step of a bake with more rounds than one: how many, and that the rest wait in the fridge.
+// (Bakes planned before rounds were counted baked one loaf at a time in a pot.)
+function roundsLine(s) {
+  const a = s.amt || {};
+  const r = a.rounds || ((a.method || 'pot') === 'pot' ? a.n : 1);
+  const k = a.together || 1;
+  if (!a.n || a.n < 2 || r < 2) return '';
+  return `<p class="small muted">${k === 1 ? tx('act.bake.roundsOne', { r }) : tx('act.bake.roundsMany', { r, k })}</p>`;
+}
+// How many loaves go in the oven together: asked once there is more than one; up to four, or the loaves.
+// Under it, what that does to the time in the oven.
+function togetherPick() {
+  if (st.n < 2) return '';
+  const k = Math.min(st.k || 1, st.n);
+  const ov = E.ovenRounds({ loaves: st.n, together: k, method: st.method, size: st.size });
+  const opts = Array.from({ length: Math.min(4, st.n) }, (_, i) => i + 1);
+  const d = ovenDur(ov.total);
+  return `<div class="q sub-q" id="kq2">${T['wizard.togetherQ']}</div>
+  <div class="choices four-col" role="group" aria-labelledby="kq2">${opts.map((v) => `<button type="button" class="choice" data-act="set" data-key="k" data-val="${v}" aria-pressed="${v === k}">${v}</button>`).join('')}</div>
+  <p class="small accent center-text">${ov.rounds === 1 ? tx('wizard.roundOne', { d }) : tx('wizard.rounds', { n: ov.rounds, d })}</p>`;
+}
+// Minutes in the oven, exact: "45 דקות", "שעה ו־40 דקות", "3 שעות ו־30 דקות".
+function ovenDur(mins) {
+  if (mins < 60) return tx('time.minutes', { n: mins });
+  const h = Math.floor(mins / 60); const m = mins % 60;
+  const hw = h === 1 ? T['time.oneHour'] : h === 2 ? T['time.twoHours'] : tx('time.hours', { n: h });
+  return m ? tx('time.hoursAndMinutes', { h: hw, m }) : hw;
 }
 
 const PXH = 16; // calendar: pixels per hour
@@ -1743,7 +1774,7 @@ app.addEventListener('click', async (e) => {
   switch (act) {
     case 'set': {
       const key = el.dataset.key;
-      update({ [key]: key === 'n' ? Number(val) : val });
+      update({ [key]: key === 'n' || key === 'k' ? Number(val) : val }, { keepTuning: key === 'k' });
       break;
     }
     case 'loaves': update({ n: Math.min(MAX_LOAVES, Math.max(1, st.n + Number(val))) }, { keepTuning: true }); break;
