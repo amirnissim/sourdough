@@ -82,25 +82,6 @@ def test_water_levels(app):
     assert off() == []
 
 
-def test_choices_survive_back_step_link_and_close(app):
-    app.start()
-    open_new(app)
-    app.p.click('[data-key=size][data-val=large]')
-    app.p.click('[data-act=water][data-val="75"]')
-    app.p.click('[data-key=season][data-val=mild]')
-    want = sorted(pressed(app))
-    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
-    app.p.go_back(); app.wait(300)
-    assert sorted(pressed(app)) == want, 'browser back'
-    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
-    app.p.click('.flowsteps a'); app.wait(300)
-    assert sorted(pressed(app)) == want, 'step link'
-    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
-    app.p.click('.closex'); app.wait(300)
-    app.p.click('button[data-act="newBake"] >> nth=0'); app.wait(300)
-    assert sorted(pressed(app)) == want, 'X, then a new bake'
-
-
 def test_draft_is_cleared_on_save(app):
     app.start()
     app.new_bake(size='large')
@@ -113,38 +94,6 @@ def test_old_links_still_open(app):
     assert 'season=summer' in pressed(app)
     app.go('#/newbake?n=2&f=regular&wl=70')
     assert 'size=medium' in pressed(app)
-
-
-def test_when_page(app):
-    app.start()
-    open_new(app)
-    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
-    t = app.text()
-    assert 'מתי הלחם ייכנס לתנור?' in t
-    assert 'מתחילים היום' not in t, 'the start line was removed'
-    assert app.p.locator('.flowsteps li.done a').count() == 1
-    names = [n for n in ['רענון', 'האכלה', 'בצק', 'עיצוב', 'תנור'] if n in t]
-    assert names == ['רענון', 'האכלה', 'בצק', 'עיצוב', 'תנור'], 'calendar uses the stage names'
-
-
-def test_oven_time_wheels(app):
-    app.start()
-    open_new(app)
-    app.p.click('a.btn >> text=אישור המתכון'); app.wait(200)
-    before = app.p.locator('.ovenfield').inner_text()
-    app.p.click('.ovenfield'); app.wait(300)
-    wheels = app.p.eval_on_selector_all('.wheel', 'els => els.map(e => e.dataset.wheel + ":" + e.children.length)')
-    assert wheels == ['day:21', 't:48']
-    sel = app.p.eval_on_selector_all('.wi.sel', 'els => els.map(e => e.textContent)')
-    assert sel[1] == before.split(', ')[1]
-    app.p.evaluate("document.querySelector('.wheel[data-wheel=t]').scrollTop += 2 * 44")
-    app.wait(250)
-    app.p.click('[data-act=pickOk]'); app.wait(300)
-    after = app.p.locator('.ovenfield').inner_text()
-    assert app.p.locator('.sheet.picker').count() == 0
-    assert after != before
-    h0, m0 = map(int, before.split(', ')[1].split(':')); h1, m1 = map(int, after.split(', ')[1].split(':'))
-    assert (h1 * 60 + m1) - (h0 * 60 + m0) == 60
 
 
 def test_save_keeps_the_choices_in_the_bake(app):
@@ -162,25 +111,6 @@ def test_returning_baker_starts_from_the_last_recipe(app):
     open_new(app)
     p = pressed(app)
     assert 'size=small' in p and 'water=72' in p
-
-
-def test_too_soon_offers_the_earliest_time(app):
-    app.start()
-    app.go('#/when?s=winter&a=twoWeeks&m=pot&mx=hand&n=2&sz=medium&f=regular&wl=70&d=2026-12-13&t=12:00')
-    t = app.text()
-    assert 'המועד קרוב מדי' in t and 'המועד המוקדם ביותר: מחר ב־18:30' in t
-    app.p.click('[data-act=earliest]'); app.wait(200)
-    assert app.p.locator('.ovenfield').inner_text() == 'מחר, 18:30'
-    assert 'המועד קרוב מדי' not in app.text()
-
-
-def test_oven_steps_of_half_an_hour(app):
-    app.start()
-    app.go('#/when?s=winter&a=twoWeeks&m=pot&mx=hand&n=2&sz=medium&f=regular&wl=70&d=2026-12-15&t=08:00')
-    app.p.click('[data-act=oven][data-val="30"]'); app.wait(150)
-    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 08:30'
-    app.p.click('[data-act=oven][data-val="-30"]'); app.wait(150)
-    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 08:00'
 
 
 def test_shared_plan_lists_every_step(app):
@@ -224,3 +154,109 @@ def test_guides_for_the_kitchen_and_baskets(app):
     assert 'סלסלת התפחה' in app.text()
     app.go('#/principles')
     assert app.p.locator('main .card.list .row, main li').count() >= 3, 'the principles have their own page'
+
+
+def test_choices_survive_back_and_close(app):
+    app.start()
+    open_new(app)
+    app.p.click('[data-key=size][data-val=large]')
+    app.p.click('[data-act=water][data-val="75"]')
+    app.p.click('[data-key=season][data-val=mild]')
+    want = sorted(pressed(app))
+    app.go('#/guides'); app.p.go_back(); app.wait(300)
+    assert sorted(pressed(app)) == want, 'browser back'
+    app.p.click('.closex'); app.wait(300)
+    app.p.click('button[data-act="newBake"] >> nth=0'); app.wait(300)
+    assert sorted(pressed(app)) == want, 'X, then a new bake'
+
+
+def test_one_screen_when_to_eat_then_the_recipe(app):
+    app.start()
+    open_new(app)
+    t = app.text()
+    assert app.p.locator('.flowsteps').count() == 0, 'no steps 1 and 2 any more'
+    assert 'מתי אוכלים?' in t and 'מומלץ לפרוס כשעתיים לאחר סיום האפייה.' in t
+    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 11:00'
+    assert app.text('.startsline') == 'מתחילים היום 13:15 · התנור ב־08:15'
+    names = [n for n in ['רענון', 'האכלה', 'בצק', 'עיצוב', 'תנור'] if n in app.text('.card.cal')]
+    assert names == ['רענון', 'האכלה', 'בצק', 'עיצוב', 'תנור']
+    assert t.index('מתי אוכלים?') < t.index('כמה ככרות?'), 'the time on top, the recipe under it'
+    assert app.p.locator('[data-act=save]').inner_text().strip() == 'שמירה'
+    # An old link to the times screen opens the same screen.
+    app.go('#/when?s=winter&a=twoWeeks&m=pot&mx=hand&n=2&sz=medium&f=regular&wl=70&d=2026-12-15&t=08:00')
+    assert 'מתי אוכלים?' in app.text() and 'כמה ככרות?' in app.text()
+
+
+def test_a_change_of_recipe_keeps_the_time_to_eat(app):
+    app.start()
+    open_new(app)
+    eat = app.p.locator('.ovenfield').inner_text()
+    app.p.click('[data-key=size][data-val=large]'); app.wait(200)
+    assert app.p.locator('.ovenfield').inner_text() == eat
+    assert app.text('.startsline').endswith('התנור ב־08:10'), 'a large loaf bakes five minutes longer'
+
+
+def test_time_to_eat_on_wheels(app):
+    app.start()
+    open_new(app)
+    before = app.p.locator('.ovenfield').inner_text()
+    app.p.click('.ovenfield'); app.wait(300)
+    assert app.text('.sheet h2') == 'מתי אוכלים?'
+    wheels = app.p.eval_on_selector_all('.wheel', 'els => els.map(e => e.dataset.wheel + ":" + e.children.length)')
+    assert wheels == ['day:21', 't:48']
+    sel = app.p.eval_on_selector_all('.wi.sel', 'els => els.map(e => e.textContent)')
+    assert sel[1] == before.split(', ')[1]
+    app.p.evaluate("document.querySelector('.wheel[data-wheel=t]').scrollTop += 2 * 44")
+    app.wait(250)
+    app.p.click('[data-act=pickOk]'); app.wait(300)
+    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 12:00'
+    assert app.text('.startsline').endswith('התנור ב־09:15'), 'the oven moves with it'
+
+
+def test_too_soon_offers_the_earliest_time(app):
+    app.start()
+    app.go('#/newbake?s=winter&a=twoWeeks&m=pot&mx=hand&n=2&sz=medium&f=regular&wl=70&d=2026-12-13&t=12:00')
+    t = app.text()
+    assert 'המועד קרוב מדי' in t and 'המועד המוקדם ביותר: מחר ב־21:30' in t
+    assert app.p.locator('[data-act=save]').get_attribute('aria-disabled') == 'true'
+    app.p.click('[data-act=earliest]'); app.wait(200)
+    assert app.p.locator('.ovenfield').inner_text() == 'מחר, 21:30'
+    assert 'המועד קרוב מדי' not in app.text()
+
+
+def test_half_an_hour_a_tap(app):
+    app.start()
+    app.go('#/newbake?s=winter&a=twoWeeks&m=pot&mx=hand&n=2&sz=medium&f=regular&wl=70&d=2026-12-15&t=08:15')
+    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 11:00'
+    app.p.click('[data-act=oven][data-val="30"]'); app.wait(150)
+    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 11:30'
+    app.p.click('[data-act=oven][data-val="-30"]'); app.wait(150)
+    assert app.p.locator('.ovenfield').inner_text() == 'שלישי, 11:00'
+
+
+def test_bakery_card_picks_when_to_eat(app):
+    app.start()
+    app.go('#/mine')
+    card = app.p.locator('.card.hero')
+    assert card.locator('.ovenfield').inner_text() == 'שלישי, 11:00', 'the nearest comfortable time'
+    assert 'מתחילים היום 13:15' in card.inner_text()
+    for x in ('כמו בפעם הקודמת', 'המועד הנוח הקרוב', 'שלבים בבית'):
+        assert x not in card.inner_text()
+    # Earlier only as far as the plan allows.
+    for _ in range(60):
+        card.locator('[data-act=heroShift][data-val="-30"]').click(); app.wait(60)
+        if app.p.locator('#toast').inner_text().strip():
+            break
+    assert app.p.locator('#toast').inner_text().strip() == 'המועד קרוב מדי'
+    early = card.locator('.ovenfield').inner_text()
+    card.locator('[data-act=heroShift][data-val="-30"]').click(); app.wait(100)
+    assert card.locator('.ovenfield').inner_text() == early
+    # A later day on the wheels, then planning takes it along.
+    card.locator('[data-act=heroPick]').click(); app.wait(300)
+    app.p.evaluate("document.querySelector('.wheel[data-wheel=day]').scrollTop = 5 * 44"); app.wait(250)
+    app.p.evaluate("document.querySelector('.wheel[data-wheel=t]').scrollTop = 22 * 44"); app.wait(250)
+    app.p.click('.sheet [data-act=pickOk]'); app.wait(250)
+    assert card.locator('.ovenfield').inner_text() == 'שישי, 11:00'
+    card.locator('[data-act=newBake]').click(); app.wait(300)
+    assert '/newbake' in app.p.url and app.p.locator('.ovenfield').inner_text() == 'שישי, 11:00'
+

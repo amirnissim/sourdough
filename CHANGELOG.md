@@ -1,5 +1,13 @@
 # Versions
 
+- **6.10.0** – When we eat, on one screen; a finish worth sharing.
+  - The time picked is when the bread is eaten: "מתי אוכלים?", with "מומלץ לפרוס כשעתיים לאחר סיום האפייה." under it. The plan runs back from it (the oven goes in two hours plus the baking before), shown as "מתחילים … · התנור ב־…". Bakes are named for that time ("לחם ליום שלישי, 11:00"). A change of recipe keeps the time to eat and moves the oven.
+  - The recipe and the times are one screen: when to eat, the plan and its calendar on top, the recipe under it, "שמירה" at the end. An old link to the times screen opens it.
+  - The bakery's next-bread card picks the time the same way (− [day, time] +, wheels on the field), from the nearest comfortable time, never earlier than the plan allows; "תכנון הלחם" takes it along. The suggestion label, the recipe line, the stages count and the starter line are gone from the card.
+  - Marking the baking done brings the finish at once: a large check, "בתיאבון!", the slicing advice, and "איך יצא?" leading to the rating and photo.
+  - After the bake: one "תמונה" button (the phone offers camera or gallery), and "שיתוף בוואטסאפ" in place of "לאפות שוב" and "מחיקה" – with the photo through the phone's share sheet, or straight to WhatsApp with the words: "יצא לי לחם מחמצת! …" and the app's address.
+  - "לא בבית באחת השעות?" now ends: "משנים את השעה שבה אוכלים".
+  - Browser tests follow the new flow; 96 in all.
 - **6.9.0** – What can move when you're not home (from a baker's question).
   - The calendars mark which stages can move: a refresh, the feeding and the oven are dashed ("גמיש"); the dough and shaping stay solid ("להיות בבית בזמן") – in planning, with both in the legend, and on the bake page.
   - Under the planning calendar, "לא בבית באחת השעות?" opens a sheet with each stage's leeway: a refresh up to two hours, the feeding up to an hour, about 5 hours at home for the dough (folds every 40–50 minutes by the kitchen, each a quarter-hour either way), shaping by the dough, the oven several hours (6 to 20 in the fridge); and if the dough doesn't fit the day, the oven time moves everything.

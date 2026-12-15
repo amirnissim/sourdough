@@ -135,8 +135,6 @@ class App:
                     self.p.click(f'button[data-act="loaves"][data-val="{1 if val > cur else -1}"]')
             else:
                 self.p.click(f'[data-key={key}][data-val="{val}"]')
-        self.p.click('a.btn >> text=אישור המתכון')
-        self.wait(200)
         self.p.click('button[data-act="save"]')
         self.wait(300)
         return self.p.url

@@ -21,7 +21,7 @@ def test_bakery_lists_a_bake_in_progress(app):
     app.at(app.steps()[0]['at'] + 60_000)
     app.go('#/mine')
     t = app.text()
-    assert 'בתהליך' in t and 'לחם ליום שלישי, 08:00' in t and 'רענון 1:2:2: עכשיו' in t
+    assert 'בתהליך' in t and 'לחם ליום שלישי, 11:00' in t and 'רענון 1:2:2: עכשיו' in t
     app.p.locator('.rowmenu').first.click(); app.wait(150)
     assert app.p.locator('.sheet [role=menuitem]').all_inner_texts() == ['המתכון', 'הוספה ליומן', 'שיתוף', 'ביטול האפייה']
 
@@ -55,23 +55,46 @@ def test_finished_bake_page(app):
     assert len(app.store('sourdough:history')[0]['tags']) == 1
 
 
-def test_finished_bake_again_and_delete(app):
+def test_finished_bake_photo_and_share(app):
     finished(app)
-    app.p.click('[data-act=again]'); app.wait(250)
-    assert '/newbake' in app.p.url
+    # One photo button: the phone offers camera or gallery (no capture forced).
+    inp = app.p.locator('input[data-photo]')
+    assert inp.get_attribute('accept') == 'image/*' and inp.get_attribute('capture') is None
+    assert app.p.locator('label.filebtn').inner_text().strip() == 'תמונה'
+    # Share in place of baking again and deleting.
+    assert app.p.locator('[data-act=again], [data-act=delPast]').count() == 0
+    opened = []
+    app.p.context.on('page', lambda pg: opened.append(pg))
+    app.p.context.route('https://wa.me/**', lambda r: r.fulfill(status=200, body='ok'))
+    btn = app.p.locator('[data-act=shareBake]')
+    assert btn.inner_text().strip() == 'שיתוף בוואטסאפ'
+    btn.click(); app.wait(500)
+    import urllib.parse
+    assert opened and opened[0].url.startswith('https://wa.me/?text=')
+    text = urllib.parse.unquote(opened[0].url.split('text=')[1])
+    assert text.startswith('יצא לי לחם מחמצת! כל התהליך, מהרענון ועד התנור') and text.endswith(app.base)
+
+
+def test_finished_bake_shares_its_photo_through_the_phone(app):
+    app.p.add_init_script("""window.__shared = null;
+      Object.defineProperty(navigator, 'canShare', { value: (d) => !!(d && d.files), configurable: true });
+      Object.defineProperty(navigator, 'share', { value: async (d) => { window.__shared = { text: d.text, files: d.files.map(f => f.type) }; }, configurable: true });""")
+    finished(app)
     hid = app.store('sourdough:history')[0]['id']
-    app.go(f'#/past?id={hid}')
-    app.p.click('[data-act=delPast]'); app.wait(120)
-    assert len(app.store('sourdough:history')) == 1, 'asks first'
-    app.p.click('[data-act=delPast]'); app.wait(400)
-    assert app.store('sourdough:history') == [] and '/mine' in app.p.url
+    app.p.set_input_files('input[data-photo]', files=[{'name': 'b.png', 'mimeType': 'image/png',
+        'buffer': __import__('base64').b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')}])
+    app.wait(800)
+    assert app.store('sourdough:history')[0]['photo'] is True
+    app.p.click('[data-act=shareBake]'); app.wait(500)
+    shared = app.p.evaluate('window.__shared')
+    assert shared and shared['files'] == ['image/jpeg'] and shared['text'].startswith('יצא לי לחם מחמצת!')
 
 
 def test_bakery_after_a_bake(app):
     finished(app)
     app.go('#/mine')
     t = app.text()
-    assert 'כמו בפעם הקודמת' in t and 'הסתיימו' in t
+    assert 'מתי הלחם הבא?' in t and 'הסתיימו' in t and 'כמו בפעם הקודמת' not in t
     app.p.locator('.rowmenu').last.click(); app.wait(150)
     assert app.p.locator('.sheet').inner_text().split('\n')[:3] == ['פרטים', 'לאפות שוב', 'מחיקה']
 
@@ -145,7 +168,6 @@ def test_times_of_a_new_bake_show_the_other_bakes(app):
     app.start()
     app.new_bake()
     app.go('#/mine')
-    app.p.click('.fab'); app.wait(200)
-    app.p.click('a.btn >> text=אישור המתכון'); app.wait(250)
+    app.p.click('.fab'); app.wait(250)
     assert app.p.locator('.blk.other').count() >= 1
     assert 'לחם ליום' in app.p.locator('.blk.other').first.inner_text() or app.p.locator('.legend .lg.other').count() == 1

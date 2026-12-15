@@ -47,6 +47,7 @@ const ICON = {
   bell: () => svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>', 24, '', 'var(--accent)'),
   undo: () => svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', 14),
   thermo: () => svg('<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 10v6"/>', 18),
+  whatsapp: () => svg('<path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.7z"/><path d="M9.5 9.2c0 2.6 2.7 5.3 5.3 5.3l1-1.2-1.6-.8-.8.8c-1-.4-2-1.4-2.4-2.4l.8-.8-.8-1.6z"/>', 20),
   checkBig: () => svg('<path d="M5 12l5 5 9-10"/>', 24),
 };
 
@@ -61,6 +62,8 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const pad = (n) => String(n).padStart(2, '0');
 const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// A day ('2026-12-18') and a time ('11:00') as one moment, on the wall clock.
+const atDayTime = (day, t) => { const [y, mo, d] = day.split('-').map(Number); const [h, mi] = t.split(':').map(Number); return new Date(y, mo - 1, d, h, mi).getTime(); };
 const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 
 function ovenDate(st) {
@@ -76,10 +79,28 @@ function toOpts(st) {
   };
 }
 
-// The first oven time to offer: the earliest that keeps every step out of the night.
+// The baker picks when they eat; the plan runs back from it. Eating is two hours after the last loaf
+// is out, so the oven goes in that long, plus the baking of every loaf, before. The oven's time is what
+// the plan and its links keep; the time to eat is worked out from it, and set through it.
+const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const HALF = 30 * E.MIN;
+function eatOffset(s) {
+  const steps = E.plan(toOpts(s), { fridge: s.fr ?? undefined, finalRatio: s.r ?? undefined }).steps;
+  const eat = steps.find((x) => x.type === 'eat');
+  return eat.at - ovenDate(s).getTime();
+}
+const eatOf = (s) => ovenDate(s).getTime() + eatOffset(s);
+function ovenFor(s, eat) {
+  const o = new Date(eat - eatOffset(s));
+  return { day: isoDay(o), time: hhmm(o) };
+}
+const roundUpHalf = (ms) => Math.ceil(ms / HALF) * HALF;
+
+// The first time to offer: the earliest that keeps every step out of the night, eating on the half hour.
 function suggested(base) {
   const t = E.suggestOven(toOpts({ ...base, day: isoDay(new Date()), time: '08:00' }));
-  return { day: isoDay(t), time: `${pad(t.getHours())}:${pad(t.getMinutes())}` };
+  const s = { ...base, day: isoDay(t), time: hhmm(t) };
+  return ovenFor(s, roundUpHalf(eatOf(s)));
 }
 
 function defaults() {
@@ -203,9 +224,12 @@ function save() {
 }
 
 function update(changes, { keepTuning = false } = {}) {
+  // A change of recipe on the new-bake screen keeps the time to eat; the oven moves instead.
+  const keepEat = ['newbake', 'when'].includes(route) && !('day' in changes) ? eatOf(st) : null;
   Object.assign(st, changes);
   st.wl = E.waterFor(st.flour, st.wl);
   if (!keepTuning) { st.fr = null; st.r = null; }
+  if (keepEat != null) Object.assign(st, ovenFor(st, keepEat));
   save();
   history.replaceState(null, '', `#/${route}?${q()}${extraQ()}`);
   render();
@@ -347,7 +371,8 @@ function inLabel(ms) {
   return tx('time.hoursAndMinutes', { h: hw, m });
 }
 function bakeName(b) {
-  const oven = (b.summary && b.summary.oven) || Date.now();
+  const eatStep = b.steps && b.steps.find((x) => x.type === 'eat');
+  const oven = eatStep ? eatStep.at : (b.summary && b.summary.oven) || Date.now();
   const d = new Date(oven);
   const far = oven - Date.now() > 6 * 24 * E.HOUR;
   const date = `${d.getDate()}.${d.getMonth() + 1}`;
@@ -462,25 +487,33 @@ function lastRecipe() {
 const ageFor = (days) => (days == null ? null : days <= 7 ? 'week' : days <= 14 ? 'twoWeeks' : 'more');
 
 // Nothing in progress or planned: offer the nearest convenient time, with last time's recipe.
-function nextBreadCard() {
+// The bakery with no bake: when do we eat next? The nearest comfortable time to start from, moved
+// on the same − [field] + as the new-bake screen; "תכנון הלחם" takes it there.
+let heroEat = null;
+function heroRecipe() {
   const days = starterDays();
   const base = { ...st, ...lastRecipe() };
-  const s = { ...base, ...suggested(base), fr: null, r: null, age: ageFor(days) || st.age };
-  const res = planFor(s);
-  const first = res.steps.find((x) => x.presence);
-  const n = E.homeBlocks(res.steps).length;
-  const oven = ovenDate(s).getTime();
-  const last = S.getHistory()[0];
+  return { ...base, ...suggested(base), fr: null, r: null, age: ageFor(days) || st.age };
+}
+// The earliest time to eat that the plan allows, on the half hour.
+function heroEarliest() {
+  const s = heroRecipe();
+  const res = planFor({ ...s, ...ovenFor(s, Date.now()) });
+  return roundUpHalf((res.earliest ? res.earliest.getTime() : Date.now()) + eatOffset(s));
+}
+function nextBreadCard() {
+  const s = heroRecipe();
+  const eat = heroEat || eatOf(s);
+  const plan = planFor({ ...s, ...ovenFor(s, eat) });
+  const first = plan.steps.find((x) => x.presence);
   return `<section class="card hero">
     <span class="lead strong">${ICON.bread('#fff')}</span>
     <div class="big">${T['bakery.heroTitle']}</div>
-    <div class="box soft"><span class="label">${T['bakery.heroSuggest']}</span><b class="sugg">${dayTime(oven)}</b>
-      <span class="small">${tx(res.conflicts.length ? 'bakery.heroStart' : 'bakery.heroStartDay', { when: dayTime(first.at), n })}</span>
-      <span class="small muted">${tx(last ? 'bakery.heroRecipeLast' : 'bakery.heroRecipe', { recipe: recipeLine(s.n, s.flour, s.wl, s.size) })}</span>
-      ${days != null ? `<span class="small muted">${days === 0 ? T['bakery.starterToday'] : days === 1 ? T['bakery.starterOneDay'] : tx('bakery.starterDays', { n: days })}</span>` : ''}</div>
+    ${eatPick(eat, { act: 'heroShift', open: 'heroPick' })}
+    <p class="small muted center-text">${tx('planned.starts', { when: dayTime(first.at) })}</p>
     <button type="button" class="btn" data-act="newBake">${T['bakery.heroButton']}</button>
     <a class="center small" href="${link('starter')}">${T['status.empty.noStarter']}</a>
-  </section>`;
+  </section>${pickerOpen === 'hero' ? ovenPicker(eat) : ''}`;
 }
 
 function viewMine() {
@@ -503,6 +536,25 @@ function viewMine() {
   ${empty ? '' : `<button type="button" class="fab" data-act="newBake">${ICON.plusPlain()}<span>${T['bakery.new']}</span></button>`}`;
 }
 
+// Sharing a finished bake with friends: its photo and a word about the app, through the phone's own
+// share sheet (WhatsApp among them); with no photo, or no sheet, straight to WhatsApp with the words.
+async function shareBake(id) {
+  const e = S.getEntry(id);
+  if (!e) return;
+  const text = tx('share.bake', { url: `${location.origin}${location.pathname}` });
+  const url = e.photo ? S.photoUrl(id) : null;
+  if (url && navigator.canShare) {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], 'sourdough.jpg', { type: blob.type || 'image/jpeg' });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // the baker closed the sheet
+    }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+}
+
 // ---------- a past bake: how it came out, photo and notes ----------
 function viewPast() {
   const id = routeId();
@@ -516,15 +568,13 @@ function viewPast() {
   <section class="card status">
     <div class="field-col"><div class="q" id="rq">${T['done.rateQ']}</div><div class="choices three-col" role="group" aria-labelledby="rq">${rate}</div></div>
     ${next && e.rating === 'great' ? `<div class="tip">${tx('done.nextWater', { n: next })} <button type="button" class="linkbtn" data-act="nextWater" data-id="${e.id}" data-val="${next}">${tx('done.nextWaterButton', { n: next })}</button></div>` : ''}
-    <div class="field-col"><div class="q">${T['done.photo']}</div>
-      <div class="photo-row">${photoThumb(e, 'thumb lg')}<label class="btn outline small filebtn">${ICON.camera()} ${T[e.photo ? 'done.photoRetake' : 'done.photoAdd']}<input type="file" accept="image/*" capture="environment" data-photo="${e.id}"></label></div></div>
+    <div class="field-col"><div class="photo-row">${photoThumb(e, 'thumb lg')}<label class="btn outline small filebtn">${ICON.camera()} ${T['done.photoPick']}<input type="file" accept="image/*" data-photo="${e.id}"></label></div></div>
     <div class="field-col"><label class="q" for="note">${T['done.notes']}</label><div class="tags" role="group">${tags}</div>
       <textarea id="note" rows="2" data-note="${e.id}" placeholder="${T['done.notesPlaceholder']}">${e.note || ''}</textarea></div>
     ${e.extras ? `<p class="small muted">${tx('past.extras', { g: e.extras })}</p>` : ''}
     ${(e.stepNotes || []).length ? `<div class="field-col"><div class="q">${T['past.stepNotes']}</div><ul class="stepnotes">${e.stepNotes.map((x) => `<li><b>${escHtml(x.title)}</b> ${escHtml(x.note)}</li>`).join('')}</ul></div>` : ''}
   </section>
-  <button type="button" class="btn" data-act="again" data-val="${e.id}">${ICON.repeat()} ${T['hist.again']}</button>
-  <div class="endlinks"><button type="button" class="linkbtn small" data-act="delPast" data-val="${e.id}">${T[confirmDelete ? 'hist.deleteConfirm' : 'hist.delete']}</button></div>`;
+  <button type="button" class="btn" data-act="shareBake" data-val="${e.id}">${ICON.whatsapp()} ${T['share.whatsapp']}</button>`;
 }
 
 // ---------- the bake page ----------
@@ -830,9 +880,10 @@ function viewBake() {
       </section>`;
     }
   } else if (t.state === 'ready') {
-    body = `<section class="card status">${chip(T['ready.chip'], '', ICON.check())}
-      <div><div class="big">${T['ready.title']}</div><p class="muted">${t.eatAt > now ? tx('ready.sliceAt', { time: whenShort(t.eatAt) }) : T['ready.slice']}</p></div>
-      <button type="button" class="btn" data-act="finishBake" data-val="${b.id}">${T['ready.finish']}</button></section>`;
+    body = `<section class="card status celebrate">
+      <span class="cbadge" aria-hidden="true">${ICON.checkBig()}</span>
+      <div class="big">${T['ready.title']}</div><p class="muted">${T['when.sliceNote']}</p>
+      <button type="button" class="btn" data-act="finishBake" data-val="${b.id}">${T['done.rateQ']}</button></section>`;
   } else {
     // Planned, or between stages: until when you are free, and what comes then.
     const nb = t.next || t.blocks[0];
@@ -956,20 +1007,39 @@ function liveBar() {
 const sessWhatShort = (blk) => T[`live.what.${blk.steps[0].type}`] || blk.steps[0].title;
 
 // ---------- new bake: recipe first, then the times ----------
-function flowHead(step) {
-  const one = (n, name) => {
-    const done = n < step; const cur = n === step;
-    const inner = `<span class="dot">${done ? ICON.check() : n}</span>${name}`;
-    return `<li class="${done ? 'done' : cur ? 'cur' : ''}"${cur ? ' aria-current="step"' : ''}>${done && n === 1 ? `<a href="${link('newbake')}">${inner}</a>` : inner}</li>`;
-  };
+// A new bake (or a change to one), on one screen: when you eat, the plan that makes it, the recipe.
+// A change of recipe keeps the time to eat and moves the plan.
+function newHead() {
   return `<header class="pagehead flowhead">
     <div class="titlerow"><h1>${T[editId ? 'new.editTitle' : 'new.title']}</h1><span class="grow"></span><a class="closex" href="${editId ? `#/bake?id=${editId}` : '#/mine'}" aria-label="${T['new.close']}">${ICON.close()}</a></div>
-    <ol class="flowsteps" aria-label="${T['new.title']}">${one(1, T['new.step1'])}<li class="line${step > 1 ? ' on' : ''}" aria-hidden="true"></li>${one(2, T['new.step2'])}</ol>
   </header>`;
 }
 
+// − [day, time] + : the time to eat, half an hour a tap; the field opens the wheels.
+function eatPick(eat, { act = 'oven', open = 'pickOven' } = {}) {
+  return `<div class="ovenpick">
+    <button type="button" data-act="${act}" data-val="-30" aria-label="${T['a11y.earlier']}">−</button>
+    <button type="button" class="ovenfield" data-act="${open}" aria-label="${T['when.pick']}" aria-haspopup="dialog"><b>${E.fmtDay(eat).replace(/^.*?, /, '')}, ${E.fmtTime(eat)}</b></button>
+    <button type="button" data-act="${act}" data-val="30" aria-label="${T['a11y.later']}">+</button>
+  </div>`;
+}
+
 function viewNewBake() {
-  return `${flowHead(1)}
+  const res = computePlan();
+  lastEarliest = res.tooSoon ? res.earliest : null;
+  const night = res.conflicts.length;
+  const eat = eatOf(st);
+  const first = res.steps.find((x) => x.presence);
+  return `${newHead()}
+  <h2 class="q-lg">${T['when.q']}</h2>
+  ${eatPick(eat)}
+  <p class="small muted center-text">${T['when.sliceNote']}</p>
+  ${res.tooSoon
+    ? `<div class="note"><b>${T['wizard.tooSoonTitle']}</b><span>${tx('wizard.tooSoonText', { when: ovenPhrase(roundUpHalf(res.earliest.getTime() + eatOffset(st))) })}</span><button type="button" class="btn" data-act="earliest">${T['common.takeTime']}</button></div>`
+    : `<p class="small center-text startsline">${tx('when.startsOven', { when: dayTime(first.at), time: E.fmtTime(ovenDate(st).getTime()) })}</p>`}
+  ${calendar(res.steps, otherBlocks())}
+  <button type="button" class="linkbtn flexask" data-act="flexInfo">${ICON.help()}<span>${T['flex.title']}</span></button>
+  ${night ? `<p class="small accent">${night === 1 ? T['when.nightOne'] : tx('when.nightMany', { n: night })}</p>` : ''}
   <section class="card"><div class="spread"><div class="q">${T['wizard.q2']}</div></div><div class="stepper">
     <button type="button" data-act="loaves" data-val="1" aria-label="${T['a11y.moreLoaves']}">+</button><div class="val" aria-live="polite">${st.n}</div><button type="button" data-act="loaves" data-val="-1" aria-label="${T['a11y.fewerLoaves']}">−</button>
   </div><p class="small muted">${T['wizard.loavesNote']}</p>
@@ -980,7 +1050,8 @@ function viewNewBake() {
   <section class="card"><div class="q" id="kq">${T['wizard.kitchenQ']}</div><div class="choices three-col" role="group" aria-labelledby="kq">${E.KITCHEN.map((k) => choice('season', k, `<span class="kic" aria-hidden="true">${KITCHEN_ICON[k]()}</span>${T[`kitchen.${k}`]}`, T[`kitchen.${k}.range`])).join('')}</div><div class="tip">${T['wizard.kitchenNote']}</div></section>
   <div class="q">${T['new.step1']}</div>
   ${recipeTable()}
-  <div class="actionbar"><div class="inner one"><a class="btn" href="${link('when')}">${T['new.approve']}</a></div></div>`;
+  <div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save" ${res.tooSoon ? 'aria-disabled="true"' : ''}>${T['when.plan']}</button></div></div>
+  ${pickerOpen ? ovenPicker(eat) : ''}${flexOpen ? flexSheet(res.steps) : ''}`;
 }
 
 const PXH = 16; // calendar: pixels per hour
@@ -1043,26 +1114,8 @@ function calendar(steps, others = []) {
   <div class="legend"><span><i class="lg flex"></i>${T['flex.legendFlex']}</span><span><i class="lg home"></i>${T['flex.legendHome']}</span><span><i class="lg night"></i>${T['cal.night']}</span><span><i class="lg fridge"></i>${T['cal.fridge']}</span>${others.length ? `<span><i class="lg other"></i>${T['cal.other']}</span>` : ''}</div>`;
 }
 
-function viewWhen() {
-  const res = computePlan();
-  lastEarliest = res.tooSoon ? res.earliest : null;
-  const night = res.conflicts.length;
-  return `${flowHead(2)}
-  <h2 class="q-lg">${T['when.q']}</h2>
-  <div class="ovenpick">
-    <button type="button" data-act="oven" data-val="-30" aria-label="${T['a11y.earlier']}">−</button>
-    <button type="button" class="ovenfield" data-act="pickOven" aria-label="${T['when.pick']}" aria-haspopup="dialog"><b>${E.fmtDay(ovenDate(st).getTime()).replace(/^.*?, /, '')}, ${st.time}</b></button>
-    <button type="button" data-act="oven" data-val="30" aria-label="${T['a11y.later']}">+</button>
-  </div>
-  ${res.tooSoon
-    ? `<div class="note"><b>${T['wizard.tooSoonTitle']}</b><span>${tx('wizard.tooSoonText', { when: ovenPhrase(res.earliest.getTime()) })}</span><button type="button" class="btn" data-act="earliest">${T['common.takeTime']}</button></div>`
-    : ''}
-  ${calendar(res.steps, otherBlocks())}
-  <button type="button" class="linkbtn flexask" data-act="flexInfo">${ICON.help()}<span>${T['flex.title']}</span></button>
-  ${night ? `<p class="small accent">${night === 1 ? T['when.nightOne'] : tx('when.nightMany', { n: night })}</p>` : ''}
-  <div class="actionbar"><div class="inner one"><button type="button" class="btn" data-act="save" ${res.tooSoon ? 'aria-disabled="true"' : ''}>${T['when.plan']}</button></div></div>
-  ${pickerOpen ? ovenPicker() : ''}${flexOpen ? flexSheet(res.steps) : ''}`;
-}
+// The times have no screen of their own any more: an old link to them opens the new-bake screen.
+const viewWhen = () => viewNewBake();
 
 // Not home at one of the times? How much each stage can move, and what to do when the dough can't.
 let flexOpen = false;
@@ -1082,7 +1135,8 @@ function flexSheet(steps) {
 // The oven's day and time, picked on wheels like the time a step was done: day, hour, minutes.
 let pickerOpen = false;
 const WHEEL_H = 44;
-function ovenPicker() {
+function ovenPicker(sel) {
+  const at = new Date(sel); const selDay = isoDay(at); const selTime = hhmm(at);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const days = Array.from({ length: 21 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d; });
   const dayLabel = (d, i) => (i === 0 ? T['days.today'] : i === 1 ? T['days.tomorrow'] : `${E.DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`);
@@ -1091,8 +1145,8 @@ function ovenPicker() {
   return `<div class="scrim" data-act="pickClose"></div><div class="sheet picker" role="dialog" aria-label="${T['when.pick']}">
     <h2>${T['when.q']}</h2>
     <div class="wheels dt">
-      ${col('day', days.map((d, i) => [isoDay(d), dayLabel(d, i)]), Math.max(0, days.findIndex((d) => isoDay(d) === st.day)), T['picker.day'])}
-      ${col('t', times.map((x) => [x, x]), Math.max(0, times.indexOf(st.time)), T['picker.time'])}
+      ${col('day', days.map((d, i) => [isoDay(d), dayLabel(d, i)]), Math.max(0, days.findIndex((d) => isoDay(d) === selDay)), T['picker.day'])}
+      ${col('t', times.map((x) => [x, x]), Math.max(0, times.indexOf(selTime)), T['picker.time'])}
     </div>
     <div class="row2"><button type="button" class="btn outline" data-act="pickClose">${T['common.cancel']}</button><button type="button" class="btn" data-act="pickOk">${T['picker.ok']}</button></div>
   </div>`;
@@ -1699,6 +1753,14 @@ app.addEventListener('click', async (e) => {
       update({ wl: Number(val) }, { keepTuning: true });
       break;
     case 'pickOven': pickerOpen = true; render(); initWheels(); break;
+    case 'heroPick': pickerOpen = 'hero'; render(); initWheels(); break;
+    case 'heroShift': {
+      const s0 = heroRecipe();
+      const next = (heroEat || eatOf(s0)) + Number(val) * E.MIN;
+      if (next < heroEarliest()) { toast(T['wizard.tooSoonTitle']); break; }
+      heroEat = next; render();
+      break;
+    }
     case 'pickClose': pickerOpen = false; markPick = null; extraPick = false; render(); break;
     case 'extraAdd': {
       const b = bakeOfRoute();
@@ -1717,8 +1779,13 @@ app.addEventListener('click', async (e) => {
         if (b && !Number.isNaN(g)) { b.extras = { ...(b.extras || {}), olives: g }; B.putBake(b); }
         render(); break;
       }
+      if (pickerOpen === 'hero') {
+        pickerOpen = false;
+        if (day && tm) heroEat = Math.max(atDayTime(day, tm), heroEarliest());
+        render(); break;
+      }
       pickerOpen = false;
-      if (day && tm) update({ day, time: tm }); else render();
+      if (day && tm) update(ovenFor(st, atDayTime(day, tm))); else render();
       break;
     }
     case 'oven': {
@@ -1728,14 +1795,16 @@ app.addEventListener('click', async (e) => {
     }
     case 'newBake':
       editId = null;
-      if (val !== 'welcome' && loadDraft()) { save(); go('newbake'); break; }
+      if (val !== 'welcome' && loadDraft()) { if (heroEat) Object.assign(st, ovenFor(st, heroEat)); heroEat = null; save(); go('newbake'); break; }
       st.season = E.defaultSeason();
       if (val === 'welcome') Object.assign(st, welcomeBake());
       else {
         Object.assign(st, lastRecipe());
         Object.assign(st, suggested(st)); st.fr = null; st.r = null;
         if (ageFor(starterDays())) st.age = ageFor(starterDays());
+        if (heroEat) Object.assign(st, ovenFor(st, heroEat));
       }
+      heroEat = null;
       save(); go('newbake');
       break;
     case 'save': {
@@ -1942,8 +2011,9 @@ app.addEventListener('click', async (e) => {
     }
     case 'ratio': update({ r: Number(val) }, { keepTuning: true }); break;
     case 'earliest':
-      if (lastEarliest) update({ day: isoDay(lastEarliest), time: `${pad(lastEarliest.getHours())}:${pad(lastEarliest.getMinutes())}` });
+      if (lastEarliest) update(ovenFor(st, roundUpHalf(lastEarliest.getTime() + eatOffset(st))));
       break;
+    case 'shareBake': { shareBake(val); break; }
     case 'finishBake': {
       const b = bk();
       if (!b) break;

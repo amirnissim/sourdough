@@ -774,3 +774,12 @@ body.has-actions #toast { bottom: calc(var(--tabh, calc(67px + env(safe-area-ins
 .ftag.home { background: var(--accent); border-style: solid; color: #fff; }
 .flexline { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; padding: 7px 10px; border-radius: 10px; background: var(--soft, #F5EFE9); color: var(--accent-text); font-size: 14px; line-height: 1.45; }
 .flexline svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+/* 6.10: when to eat on the new-bake screen and the bakery card; a finish that feels like one */
+.center-text { text-align: center; }
+.startsline { margin: 2px 0 10px; color: var(--accent-text); font-weight: 500; }
+.card.hero .ovenpick { margin: 4px 0 0; }
+.card.status.celebrate { align-items: center; text-align: center; padding-top: 26px; }
+.cbadge { width: 68px; height: 68px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.cbadge svg { width: 34px; height: 34px; stroke-width: 2.4; }
+.card.status.celebrate .big { font-size: 30px; }
+.card.status.celebrate .btn { align-self: stretch; }

@@ -5,8 +5,7 @@ HOUR = 60 * MIN
 
 def to_times(app):
     app.go('#/mine')
-    app.p.click('button[data-act="newBake"] >> nth=0'); app.wait(200)
-    app.p.click('a.btn >> text=אישור המתכון'); app.wait(250)
+    app.p.click('button[data-act="newBake"] >> nth=0'); app.wait(250)
 
 
 def test_planning_calendar_marks_flexible_stages(app):
@@ -29,7 +28,7 @@ def test_not_home_sheet(app):
     t = app.text('.sheet')
     assert 'כל 50 דקות' in t, 'the folds of a winter kitchen'
     assert 'הבצק במקרר: 6 עד 20 שעות מתאימות.' in t
-    assert 'משנים את שעת התנור, וכל השלבים זזים איתה.' in t
+    assert 'משנים את השעה שבה אוכלים, וכל השלבים זזים איתה.' in t
     app.p.click('.sheet [data-act=flexClose]'); app.wait(150)
     assert app.p.locator('.sheet').count() == 0
 
@@ -38,8 +37,7 @@ def test_folds_follow_the_kitchen(app):
     app.start()
     app.go('#/mine')
     app.p.click('button[data-act="newBake"] >> nth=0'); app.wait(200)
-    app.p.click('[data-key=season][data-val=summer]')
-    app.p.click('a.btn >> text=אישור המתכון'); app.wait(250)
+    app.p.click('[data-key=season][data-val=summer]'); app.wait(200)
     app.p.click('[data-act=flexInfo]'); app.wait(200)
     assert 'כל 40 דקות' in app.text('.sheet')
 
