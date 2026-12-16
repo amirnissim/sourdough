@@ -1,8 +1,8 @@
 # מחשבון מחמצת
 
-A small static site that plans a sourdough bake **backwards**: you choose when the bread goes into the oven, and it builds the whole schedule (starter wake-up feedings, final feeding, mixing, folds, shaping, fridge, bake) around your sleep and work hours.
+A small static site that plans a sourdough bake **backwards**: you choose when you eat the bread, and it builds the whole schedule (starter wake-up feedings, final feeding, mixing, folds, shaping, fridge, bake) around your sleep and work hours.
 
-Live at **https://sourdough.amirnissim.com** (GitHub Pages). Version 2: aimed at first-time bakers, with a path for people who already have a starter.
+Live at **https://sourdough.amirnissim.com** (GitHub Pages). Working on it, by hand or with Claude: start with `CLAUDE.md`; open work is in `docs/backlog.md`. Version 2: aimed at first-time bakers, with a path for people who already have a starter.
 
 ## Run locally
 
@@ -43,11 +43,11 @@ python3 -m pytest tests/e2e -q
 | `js/store.js` | What stays on the phone: the plan being prepared, previous bakes (local storage) and their photos (IndexedDB, shrunk to 1200 px) |
 | `js/content.js` | How the texts are arranged: photos, lists, guide links, WhatsApp username. `SHOW_PLACEHOLDERS` hides the empty photo slots |
 | `js/bakes.js` | Bakes side by side: storage, where each bake stands by the clock (times at home, times counted from what was done), delays that come out of the fridge time first |
-| `js/app.js` | Screens and navigation: bottom tabs (welcome, המאפייה lists, help), a page per bake that follows the clock (actions, timers, ⋮ menu), live bar, new bake (recipe, then times), plan, full-screen baking mode, recipe, guide pages; share link, calendar export |
+| `js/app.js` | Screens and navigation: bottom tabs (welcome, המאפייה lists, help), a page per bake that follows the clock (actions, timers, ⋮ menu), live bar, new bake (when we eat, the plan and the recipe on one screen), plan, full-screen baking mode, recipe, guide pages; share link, calendar export |
 | `js/ics.js` | Calendar (.ics) export with a reminder for each hands-on step |
 | `tests/engine.test.mjs` | Engine tests |
 | `images/` | Photos. Drop `<name>.jpg` here and it shows up; see `images/README.md` for the shot list |
-| `tools/` | `texts-export.mjs` builds the editing doc, `texts-import.mjs` brings edits back, `texts-docsync.py` updates the doc when the site's texts change |
+| `tools/` | `tedit.py` edits `js/texts.js` by key; `board/` puts screenshots on the design board; `texts-export.mjs`, `texts-import.mjs` and `texts-docsync.py` sync the texts Google Doc (on hold) |
 | `js/version.js` | The version shown at the bottom of the help screen |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Add to home screen and offline support |
 | `CHANGELOG.md` | What changed in each version |
@@ -56,7 +56,7 @@ python3 -m pytest tests/e2e -q
 ## How the plan is built
 
 - Times come from the spec: one value per range (the middle) for each season. See `SEASONS` and `RATIO_HOURS` in `js/engine.js`.
-- The plan is anchored to the oven time and built backwards. The fridge window (6 hours up to 18–24, depending on whole-wheat share) and the final feeding ratio are the two flexible parts.
+- The baker picks when they eat; the oven time is two hours plus the baking (all rounds) before that. The plan is anchored to the oven time and built backwards. The fridge window (6 hours up to 18–24, depending on whole-wheat share) and the final feeding ratio are the two flexible parts.
 - Hands-on steps are checked against sleep and work hours. Folds may slide ±15 minutes. If something clashes, the plan page offers the closest alternative (fridge time and/or feeding ratio).
 - Wake-up feedings: 1, 2 or 3, depending on how long the starter sat in the fridge.
 - The whole plan lives in the URL, so a shared link opens the same plan. The last plan is also kept in the browser.
@@ -64,6 +64,8 @@ python3 -m pytest tests/e2e -q
 - Water starts at 70% and goes up one level at a time (70 → 72 → 75 → 78 → 82%; regular flour stops at 75%).
 
 ## Editing the texts
+
+On hold for now: texts are edited directly in `js/texts.js` (with `tools/tedit.py`). The flow below is kept for when the Google Doc is used again.
 
 The texts are edited in a Google Doc, one table per screen (where it appears | text | ID).
 

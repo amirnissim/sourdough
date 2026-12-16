@@ -1,0 +1,77 @@
+{
+ "page": "v611",
+ "pageName": "גרסה 6.11 (15.12)",
+ "label": "צילום מסך מגרסה 6.11",
+ "shots": "/tmp/board/shots/shots.json",
+ "assets": {
+  "01-welcome": "2d89617c5027295f7c6648043f896811",
+  "02-bakery": "1a8f8ba2d02274f8017b8d79be79bffb",
+  "03-newbake": "ca3642a6e376be69671181f144469f30",
+  "04-eat-wheels": "7d443407da2cd9797ce9564f1e3f6546",
+  "05-not-home": "4bdad744f8685d78469d0b0a3b9d6a86",
+  "06-planned": "cbed21fb2c890137f035f8edbf8f3c0d",
+  "07-menu": "d8077805e2086afaa98da61fae486521",
+  "08-refresh-now": "8be5ea78454fcf75591f20558dcf317b",
+  "09-away": "8a02b999d38778449817f1d17a3df747",
+  "10-timer": "70ba6e69303ab95285e45248d1bf1382",
+  "11-mix": "39a312b0e7cb4b97573cd9797ac2755a",
+  "12-instructions": "5528106507e3164a71f45c1276477ee8",
+  "13-rest": "83a76f13da6bbdc95aad81566e41de2b",
+  "21-missed": "f365def8cf04796438a4e0266fda3f63",
+  "22-late": "8377bfb35a47ab5790d47e03b8d1ce19",
+  "23-ahead": "944ce0c220e030e28475b5c1a32960d1",
+  "14-additions": "b86d1250aa0060d9795e5640f005cb44",
+  "15-ready-q": "b1f32bb3ffb4c1a325f6364cb9bd71c2",
+  "16-oven": "8d974c7394562f3ac1f978958bba6a13",
+  "17-finish": "78cd0d567353d5bb70c1385a895b6e19",
+  "19-after": "e77296de7d7dfd2918dd4b695bc3d094",
+  "20-bakery-after": "573fe5175469b9e63dd185112238d077",
+  "18-help": "46dcf2ca83864e56fbfb1ed79d69c91d"
+ },
+ "rows": [
+  [
+   "תכנון: מהמאפייה ועד שמירה",
+   [
+    "01-welcome",
+    "02-bakery",
+    "03-newbake",
+    "04-eat-wheels",
+    "05-not-home"
+   ]
+  ],
+  [
+   "דף האפייה: לפני, במהלך, ובין השלבים",
+   [
+    "06-planned",
+    "07-menu",
+    "08-refresh-now",
+    "09-away",
+    "10-timer",
+    "11-mix",
+    "12-instructions",
+    "13-rest"
+   ]
+  ],
+  [
+   "סימון צעדים, ושלבי הבצק והתנור",
+   [
+    "21-missed",
+    "22-late",
+    "23-ahead",
+    "14-additions",
+    "15-ready-q",
+    "16-oven"
+   ]
+  ],
+  [
+   "סיום ואחרי",
+   [
+    "17-finish",
+    "19-after",
+    "20-bakery-after",
+    "18-help"
+   ]
+  ]
+ ],
+ "note": "צילומי מסך מהאפליקציה החיה, גרסה 6.11, על מסך של 390 פיקסלים. אפייה לדוגמה: 2 ככרות בינוניות, 70% מים, קמח רגיל, אוכלים בשלישי 12:00.\nאפשר להשאיר הערה על כל מסך, או על נקודה בתוכו.\nהעיצוב הקודם (6.0) נשאר בעמוד \"עיצוב 6.0\"."
+}

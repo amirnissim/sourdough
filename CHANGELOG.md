@@ -1,5 +1,6 @@
 # Versions
 
+- **6.11.1** – Notes for picking up the work, no change on screen. `CLAUDE.md` holds the working rules (Hebrew in chat, English in the repo; approval before building; texts, terms and publishing), how the code fits together, the tests and the design board. `docs/backlog.md` lists what is open: texts awaiting approval, the board's comments, and what was deferred (a real timer, push, a native app, the info icon, the busy amounts). `tools/tedit.py` edits texts by key; `tools/board/` takes the board's screenshots and builds its pages. README brought up to date.
 - **6.11.0** – Loaves baked in rounds.
   - The loaves card asks, once there is more than one loaf, "כמה ככרות נכנסות יחד לתנור?" (1 up to the loaves, at most 4; 1 unless chosen, then as last time), and says what it does: "4 סבבים בתנור · 3 שעות ו־30 דקות". It also has the title "גודל ככר" over the sizes; "עד שמונה ככרות." is gone.
   - The plan bakes in rounds: each round as long as one bake, the pot heating again 10 minutes between rounds (5 for a tray or a stone). The time to eat stays; the oven goes in that much earlier. Links keep the choice (`k`).
