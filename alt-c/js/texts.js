@@ -8,6 +8,17 @@ export const T = {
 
   phases: { starter: 'מחמצת', bulk: 'תפיחה', shape: 'עיצוב', fridge: 'מקרר', oven: 'תנור' },
 
+  // Intro (first visit)
+  introTitle: 'איך המד עובד',
+  introSteps: [
+    'כף בצק עוברת לצנצנת צרה, וגובהה נמדד בסרגל.',
+    'מדי שעה מודדים שוב. המד מחשב כמה הבצק תפח.',
+    'לכל חום יש יעד. המד מעריך מתי הבצק יגיע אליו.',
+  ],
+  introOk: 'הבנתי',
+  introMore: 'עוד על השיטה',
+  whyTarget: 'למה?',
+
   // Demo bar
   demo: 'הדגמה',
   demoClock: 'שעון מדומה',
@@ -48,7 +59,7 @@ export const T = {
   target: 'יעד',
   targetStarter: 'הכפלה',
   targetFor: (t) => `לבצק ב־${fmtT(t)}`,
-  targetNudged: (n) => `כולל ${n > 0 ? '+' : '−'}${Math.abs(n)}% מהלחם הקודם`,
+  targetNudged: (n) => `${n > 0 ? '+' : '−'}${Math.abs(n)}% מהלחם הקודם`,
   readyBand: 'מוכן בין',
   starterBand: 'בשיא בין',
   freeUntil: 'פנויים עד',
@@ -91,6 +102,9 @@ export const T = {
   simSnap: 'לסמן לפי הציור',
   doughTemp: 'חום הבצק',
   height: 'גובה',
+  heightCm: 'גובה בסרגל',
+  undo: 'מחיקה',
+  foldNow: 'עכשיו',
   save: 'שמירה',
   close: 'סגירה',
   cm: 'ס״מ',

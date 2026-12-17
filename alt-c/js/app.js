@@ -11,8 +11,11 @@ const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 let ui = { poke: null, result: null, confirm: null };
+// Values typed into steppers, kept across re-renders (the clock re-renders every minute).
+let form = {};
 
 const NOW = () => clock(S);
+let lastPhase = null;
 const commit = () => { save(S); render(); };
 
 function dayKey(t) { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
@@ -44,7 +47,7 @@ function shell(body, route) {
   return `
   <div class="demo" role="note">
     <span class="demo-tag">${T.demo}</span>
-    <span class="demo-clock">${T.demoClock}: <b>${when(n)}</b></span>
+    <span class="demo-clock"><span class="dl">${T.demoClock}: </span><b>${when(n)}</b></span>
     <span class="demo-btns">
       <button data-act="plus15">${T.demoPlus15}</button>
       <button data-act="plus">${T.demoPlus}</button>
@@ -115,7 +118,7 @@ function gauge(b, phase) {
       ${pred.near ? `<div class="f-kicker">${T.nearTitle}</div><p class="f-near">${T.nearBody}</p>` : ''}
       <div class="f-row">
         <div class="f-cell main"><span class="f-l">${isS ? T.starterBand : T.readyBand}</span><span class="f-v">${range(pred.early, pred.late)}</span></div>
-        <div class="f-cell"><span class="f-l">${T.freeUntil}</span><span class="f-v sm">${pred.freeUntil <= n ? '—' : when(pred.freeUntil)}</span></div>
+        ${pred.freeUntil <= n ? '' : `<div class="f-cell"><span class="f-l">${T.freeUntil}</span><span class="f-v sm">${when(pred.freeUntil)}</span></div>`}
       </div>
       <p class="f-note"><span class="est">≈</span> ${T.estimateN(pred.used)}</p>
       <button class="primary big" data-act="measure">${T.measure}</button>
@@ -127,15 +130,15 @@ function gauge(b, phase) {
     .map((f, i) => {
       const due = p.start + (i + 1) * 30 * MIN;
       const firstOpen = p.folds.findIndex((x) => !x) === i;
-      return `<li class="${f ? 'done' : ''}"><span class="fold-n">${T.foldN(i + 1)}</span><span class="fold-t">${f ? fmtTime(f) : T.foldDue(fmtTime(due))}</span>${f ? '<span class="check" aria-label="סומן">✓</span>' : firstOpen ? `<button class="small" data-act="fold" data-i="${i}">${T.done}</button>` : ''}</li>`;
+      return `<li class="${f ? 'done' : ''}"><span class="fold-n">${T.foldN(i + 1)}</span><span class="fold-t">${f ? fmtTime(f) : firstOpen && due <= n ? `<b class="due">${T.foldNow}</b>` : T.foldDue(fmtTime(due))}</span>${f ? '<span class="check" aria-label="סומן">✓</span>' : firstOpen ? `<button class="small" data-act="fold" data-i="${i}">${T.done}</button>` : ''}</li>`;
     })
     .join('')}</ol></section>` : '';
 
   const pts = [{ at: p.start, rise: 0 }, ...p.ms];
   const ch = `<section class="card chart"><h3>${T.chartTitle}</h3>${chart({ start: p.start, pts, pred, now: n, target, labels: { target: T.chartTarget, now: T.chartNow, aria: T.chartTitle }, narrow: window.innerWidth < 600 })}
-    <ul class="mlist">${p.ms.slice().reverse().map((m) => `<li><span>${when(m.at)}</span><span>${m.h.toFixed(1)} ${T.cm}</span><span>${fmtT(m.temp)}</span><b>${m.rise}%</b></li>`).join('') || `<li class="none">${T.noMeasureYet}</li>`}</ul></section>`;
+    <ul class="mlist">${p.ms.slice().reverse().map((m, i) => `<li><span>${when(m.at)}</span><span>${m.h.toFixed(1)} ${T.cm}</span><span>${fmtT(m.temp)}</span><b>${m.rise}%</b>${i === 0 ? `<button class="link undo" data-act="undoMeasure">${T.undo}</button>` : '<span></span>'}</li>`).join('') || `<li class="none">${T.noMeasureYet}</li>`}</ul></section>`;
 
-  return `${phaseBar(b)}
+  return `${phaseBar(b)}${intro()}
   <section class="gauge">
     <div class="gauge-face">
       <h1 class="g-title">${isS ? T.starterTitle : T.bulkTitle}</h1>
@@ -146,8 +149,7 @@ function gauge(b, phase) {
           <div class="lbl">${isS ? T.riseNow : T.riseNowDough}</div>
           <div class="meter" aria-hidden="true"><i style="width:${Math.min(100, (rise / target) * 100)}%"></i></div>
           <div class="tgt"><span class="tgt-l">${T.target}</span> <b>${isS ? `${T.targetStarter} · 100%` : `${target}%`}</b></div>
-          ${isS ? '' : `<div class="tgt-sub">${T.targetFor(temp)}</div>`}
-          ${!isS && p.nudge ? `<a class="tgt-sub nudge" href="#/log">${T.targetNudged(p.nudge)}</a>` : ''}
+          ${isS ? '' : `<div class="tgt-sub">${T.targetFor(temp)}${p.nudge ? ` · <a class="nudge" href="#/log">${T.targetNudged(p.nudge)}</a>` : ''} · <a class="nudge" href="#/how">${T.whyTarget}</a></div>`}
           ${pace ? `<div class="pace ${ratio < 1 ? 'slow' : 'fast'}">${pace}</div>` : ''}
         </div>
       </div>
@@ -158,12 +160,24 @@ function gauge(b, phase) {
   </section>`;
 }
 
+function intro() {
+  if (S.introSeen) return '';
+  return `<section class="intro" aria-labelledby="introT">
+    <h2 id="introT">${T.introTitle}</h2>
+    <ol>${T.introSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
+    <div class="row start"><button class="primary" data-act="introOk">${T.introOk}</button><a class="link" href="#/how">${T.introMore}</a></div>
+  </section>`;
+}
+
 // ---------- other phases ----------
 
+const fmtNum = (v, step) => (step < 0.5 ? Number(v).toFixed(1) : String(Math.round(v * 10) / 10));
+
 function stepper(id, value, step, unit) {
+  if (form[id] != null) value = form[id];
   return `<div class="stepper" data-id="${id}" data-step="${step}">
     <button type="button" data-act="dec" aria-label="פחות">−</button>
-    <output id="${id}" data-v="${value}">${value}${unit}</output>
+    <output id="${id}" data-v="${value}"><bdi dir="ltr" class="n">${fmtNum(value, step)}${unit === '°' ? '°' : ''}</bdi>${unit === '°' ? '' : `<span class="u">${unit}</span>`}</output>
     <button type="button" data-act="inc" aria-label="יותר">+</button>
   </div>`;
 }
@@ -173,8 +187,8 @@ function feedScreen(b) {
     <h1>${T.feedTitle}</h1>
     <ul class="ing">${T.feedItems(20, 40, 40).map((x) => `<li>${x}</li>`).join('')}</ul>
     <ol class="steps">${T.feedSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
-    <div class="field"><label>${T.feedHeight}</label>${stepper('h0', '3.0', 0.1, ` ${T.cm}`)}</div>
-    <div class="field"><label>${T.kitchenTemp}</label>${stepper('temp', '21', 0.5, '°')}</div>
+    <div class="field"><label>${T.feedHeight}</label>${stepper('h0', 3, 0.1, ` ${T.cm}`)}</div>
+    <div class="field"><label>${T.kitchenTemp}</label>${stepper('temp', 21, 0.5, '°')}</div>
     <button class="primary big" data-act="feedDone">${T.feedDone}</button>
   </section>`;
 }
@@ -192,8 +206,8 @@ function mixScreen(b) {
     <div>
       <h2>${T.jarTitle}</h2>
       <ol class="steps">${T.jarSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
-      <div class="field"><label>${T.jarHeight}</label>${stepper('h0', '4.0', 0.1, ` ${T.cm}`)}</div>
-      <div class="field"><label>${T.doughTemp}</label>${stepper('temp', String(temp), 0.5, '°')}<small>${T.tempHint}</small></div>
+      <div class="field"><label>${T.jarHeight}</label>${stepper('h0', 4, 0.1, ` ${T.cm}`)}</div>
+      <div class="field"><label>${T.doughTemp}</label>${stepper('temp', temp, 0.5, '°')}<small>${T.tempHint}</small></div>
       <p class="preview" id="tprev">${T.targetPreview(temp, targetRise(temp, S.nudge))}</p>
       ${S.nudge ? `<p class="tgt-sub">${T.newNudge(S.nudge)}</p>` : ''}
       <button class="primary big" data-act="mixDone">${T.mixDone}</button>
@@ -222,7 +236,7 @@ function fridgeScreen(b) {
     <h1>${T.fridgeTitle}</h1>
     <p class="kicker">${T.sinceFridge(duration(n - b.shapeAt))}</p>
     <div class="f-row solo"><div class="f-cell main"><span class="f-l">${T.fridgeWindow}</span><span class="f-v">${range(a, z)}</span></div>
-    <div class="f-cell"><span class="f-l">${T.freeUntil}</span><span class="f-v sm">${a <= n ? '—' : when(a)}</span></div></div>
+    ${a <= n ? '' : `<div class="f-cell"><span class="f-l">${T.freeUntil}</span><span class="f-v sm">${when(a)}</span></div>`}</div>
     <p class="muted">${T.fridgeBody}</p>
     <h2>${T.pokeTitle}</h2>
     <p>${T.pokeHelp}</p>
@@ -251,14 +265,12 @@ function resultScreen(b) {
 }
 
 function doneScreen(b) {
-  const last = b.bulk.ms[b.bulk.ms.length - 1];
   return `<section class="paper center">
     <h1>${T.doneTitle}</h1>
     <p class="summary">${logLine(b)}</p>
     <p class="big-line">${T.nextBakeLine(b.nextNudge)}</p>
     <div class="row"><button class="primary big" data-act="new">${T.newBake}</button><a class="secondary" href="#/log">${T.navLog}</a></div>
   </section>`;
-  void last;
 }
 
 function logLine(b) {
@@ -268,7 +280,7 @@ function logLine(b) {
 
 function emptyScreen() {
   return `<section class="paper center empty">
-    <div class="empty-jar">${jar({ h0: 4, h: 4, targetPct: null, label: '' })}</div>
+    ${intro()}<div class="empty-jar">${jar({ h0: 4, h: 4, targetPct: null, label: '' })}</div>
     <h1>${T.emptyTitle}</h1>
     <p>${T.emptyBody}</p>
     <button class="primary big" data-act="new">${T.newBake}</button>
@@ -354,9 +366,10 @@ function sheet() {
         ${jar({ h0: p.h0, h: M.h, sim, marker: M.h, targetPct: target, label: '', phase: M.phase })}
       </div>
       <div class="m-side">
-        <div class="m-read"><span class="num" id="mpct">${risePct(p.h0, M.h)}%</span><span id="mcm">${M.h.toFixed(1)} ${T.cm}</span></div>
+        <div class="m-read"><span class="num" id="mpct">${risePct(p.h0, M.h)}%</span></div>
+        <div class="field"><label>${T.heightCm}</label>${stepper('mh', M.h, 0.1, ` ${T.cm}`)}</div>
         <p class="sim-note">${T.simNote} <button class="link" data-act="snap">${T.simSnap}</button></p>
-        <div class="field"><label>${M.phase === 'starter' ? T.kitchenTemp : T.doughTemp}</label>${stepper('mtemp', String(M.temp), 0.5, '°')}</div>
+        <div class="field"><label>${M.phase === 'starter' ? T.kitchenTemp : T.doughTemp}</label>${stepper('mtemp', M.temp, 0.5, '°')}</div>
         <button class="primary big" data-act="saveMeasure">${T.save}</button>
       </div>
     </div>
@@ -378,7 +391,9 @@ function bindJar() {
     const x = +m.querySelector('rect').getAttribute('x') + 11;
     m.querySelector('path').setAttribute('d', `M${x},${y - 3} l6,-6 l6,6 M${x},${y + 3} l6,6 l6,-6`);
     $('#mpct').textContent = `${risePct(p.h0, M.h)}%`;
-    $('#mcm').textContent = `${M.h.toFixed(1)} ${T.cm}`;
+    const o = $('#mh');
+    if (o) { o.dataset.v = String(M.h); o.querySelector('.n').textContent = M.h.toFixed(1); }
+    form.mh = M.h;
     el.setAttribute('aria-valuenow', M.h.toFixed(1));
     el.setAttribute('aria-valuetext', `${M.h.toFixed(1)} ${T.cm}, ${risePct(p.h0, M.h)}%`);
   };
@@ -408,6 +423,8 @@ function route() {
 
 function render() {
   const r = route();
+  const ph = S.active ? S.active.phase : null;
+  if (ph !== lastPhase) { form = {}; lastPhase = ph; }
   let body;
   if (r === 'log') body = logScreen();
   else if (r === 'how') body = howScreen();
@@ -433,7 +450,7 @@ const actions = {
   plus() { S.offset += HOUR; commit(); },
   reset() { ui.confirm = { text: T.demoResetAsk, yes: () => { S = reset(); save(S); M = null; ui = { poke: null, result: null, confirm: null }; go('#/'); } }; render(); },
   confirmYes() { const f = ui.confirm.yes; ui.confirm = null; f(); },
-  closeSheet() { M = null; ui.confirm = null; render(); },
+  closeSheet() { M = null; ui.confirm = null; delete form.mh; delete form.mtemp; render(); },
   new() { S.justDone = null; save(S); go('#/new'); },
   cancelNew() { go('#/'); },
   startFeed() { S.active = newBake(S, true); S.justDone = null; save(S); go('#/'); },
@@ -460,6 +477,7 @@ const actions = {
     const p = b[phase];
     const last = p.ms[p.ms.length - 1];
     M = { phase, h: last ? last.h : p.h0, temp: last ? last.temp : p.temp };
+    form.mh = M.h; form.mtemp = M.temp;
     render();
     $('#mjar')?.focus();
   },
@@ -471,8 +489,17 @@ const actions = {
     p.ms.push({ at: NOW(), h: M.h, rise: risePct(p.h0, M.h), temp });
     if (M.phase === 'bulk') p.target = targetRise(temp, p.nudge || 0);
     M = null;
+    delete form.mh; delete form.mtemp;
     commit();
   },
+  undoMeasure() {
+    const p = S.active[S.active.phase];
+    p.ms.pop();
+    const last = p.ms[p.ms.length - 1];
+    if (S.active.phase === 'bulk') p.target = targetRise(last ? last.temp : p.temp, p.nudge || 0);
+    commit();
+  },
+  introOk() { S.introSeen = true; commit(); },
   early() {
     const isS = S.active.phase === 'starter';
     ui.confirm = { text: isS ? T.starterEarlyAsk : T.readyEarlyAsk, yes: () => (isS ? actions.toMix() : actions.toShape()) };
@@ -508,13 +535,15 @@ document.addEventListener('click', (e) => {
     const st = el.closest('.stepper');
     const out = st.querySelector('output');
     const step = parseFloat(st.dataset.step);
-    const unit = out.textContent.replace(/^[\d.]+/, '');
     let v = parseFloat(out.dataset.v) + (act === 'inc' ? step : -step);
     v = Math.round(v * 10) / 10;
-    const min = st.dataset.id === 'h0' ? 1 : 10, max = st.dataset.id === 'h0' ? 8 : 35;
+    const isH = st.dataset.id === 'h0' || st.dataset.id === 'mh';
+    const min = isH ? 0.5 : 10, max = isH ? 14 : 35;
     v = Math.max(min, Math.min(max, v));
     out.dataset.v = String(v);
-    out.textContent = (step < 1 ? v.toFixed(1) : String(v)) + unit;
+    form[st.dataset.id] = v;
+    if (st.dataset.id === 'mh' && M) { M.set(v); return; }
+    out.querySelector('.n').textContent = fmtNum(v, step) + (st.dataset.id.includes('temp') ? '°' : '');
     if (st.dataset.id === 'temp' && $('#tprev')) $('#tprev').textContent = T.targetPreview(v, targetRise(v, S.nudge));
     if (st.dataset.id === 'mtemp' && M) M.temp = v;
     return;

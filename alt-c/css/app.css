@@ -174,7 +174,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px s
 .field small { display: block; color: var(--muted); font-size: 13px; margin-top: 6px; }
 .stepper { display: inline-flex; align-items: center; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
 .stepper button { width: 52px; height: 52px; border: 0; background: var(--soft); font-size: 24px; }
-.stepper output { min-width: 96px; text-align: center; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; }
+.stepper output { min-width: 96px; text-align: center; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stepper .u { font-size: 15px; font-weight: 500; color: var(--muted); }
 .preview { font-weight: 700; color: var(--warm-ink); }
 .summary { background: var(--soft); border-radius: 10px; padding: 8px 12px; font-variant-numeric: tabular-nums; }
 .big-line { font-size: 19px; font-weight: 700; }
@@ -251,4 +252,26 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px s
   .picks { grid-template-columns: 1fr; }
   .pick { flex-direction: row; text-align: start; }
   .pick-svg { max-width: 90px; }
+}
+
+/* Round 1 */
+.intro { background: #fff; border: 2px solid var(--ink); border-radius: 18px; padding: 16px 18px; margin-bottom: 16px; }
+.intro h2 { margin: 0 0 8px; }
+.intro ol { margin: 0 0 12px; padding-inline-start: 22px; }
+.intro li { margin-bottom: 4px; }
+.row.start { justify-content: flex-start; align-items: center; gap: 16px; }
+.tgt-sub .nudge { color: var(--warm-ink); border-bottom: 1px dotted currentColor; }
+.mlist li { grid-template-columns: 1.3fr 1fr .7fr .7fr .8fr; }
+.mlist .undo { font-size: 13px; text-align: end; }
+.due { color: var(--warm-ink); }
+.f-row:has(> .f-cell:only-child) { grid-template-columns: 1fr; }
+@media (max-width: 600px) {
+  .demo { flex-wrap: nowrap; padding: 6px 12px; }
+  .demo .dl { display: none; }
+  .demo button { padding: 4px 8px; }
+  .g-body { grid-template-columns: 46% 1fr; }
+  .m-body { grid-template-columns: 44% 1fr; }
+  .m-read .num { font-size: 48px; }
+  .stepper button { width: 46px; height: 48px; }
+  .stepper output { min-width: 84px; font-size: 20px; }
 }
