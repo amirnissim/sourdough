@@ -46,7 +46,7 @@ export function jar({ h0, h, targetPct, sim, marker, label, ghost, phase = 'bulk
     const ym = yOfCm(marker);
     mk = `<g class="marker"><line x1="${x0 - 8}" x2="${x1 + 8}" y1="${ym}" y2="${ym}"/><rect x="${x1 + 8}" y="${ym - 13}" width="34" height="26" rx="13"/><path d="M${x1 + 19},${ym - 3} l6,-6 l6,6 M${x1 + 19},${ym + 3} l6,6 l6,-6" class="grip"/></g>`;
   }
-  return `<svg viewBox="0 0 210 320" class="jar-svg" role="img" aria-label="${esc(label || '')}">
+  return `<svg viewBox="0 0 210 320" class="jar-svg" direction="ltr" role="img" aria-label="${esc(label || '')}">
     <defs><clipPath id="jarclip"><rect x="${x0}" y="${top}" width="${x1 - x0}" height="${bottom - top}" rx="10"/></clipPath></defs>
     <rect x="${x0}" y="${top - 10}" width="${x1 - x0}" height="${bottom - top + 10}" rx="12" class="glass"/>
     <g clip-path="url(#jarclip)">${dough}</g>
@@ -70,15 +70,17 @@ function bubbles(x0, x1, y0, y1, seed) {
 }
 
 // The rise chart. Time runs left to right (a chart convention kept in RTL, like a thermometer's log).
-export function chart({ start, pts, pred, now, target, labels }) {
-  const W = 640, H = 240, L = 40, R = 18, Tp = 16, B = 30;
+export function chart({ start, pts, pred, now, target, labels, narrow }) {
+  // On a phone the chart is drawn narrower, so its labels stay readable when scaled down.
+  const W = narrow ? 360 : 640, H = narrow ? 230 : 260, L = 38, R = 12, Tp = 18, B = 28;
   const end = Math.max(pred.late + 0.4 * HOUR, now + 0.5 * HOUR, start + 4 * HOUR);
   const maxY = Math.max(target * 1.3, ...pts.map((p) => p.rise + 10), 40);
   const x = (t) => L + ((t - start) / (end - start)) * (W - L - R);
   const y = (r) => H - B - (r / maxY) * (H - B - Tp);
   const g = [];
   // Hour grid
-  const stepH = end - start > 9 * HOUR ? 2 : 1;
+  const span = (end - start) / HOUR;
+  const stepH = narrow ? (span > 10 ? 3 : 2) : span > 12 ? 2 : 1;
   const first = new Date(start);
   first.setMinutes(0, 0, 0);
   for (let t = first.getTime() + HOUR; t < end; t += HOUR) {

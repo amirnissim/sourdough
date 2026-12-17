@@ -59,7 +59,7 @@ function shell(body, route) {
       <a href="#/how" class="${route === 'how' ? 'on' : ''}">${T.navHow}</a>
     </nav>
   </header>
-  <main class="main ${route}">${body}</main>
+  <main class="main route-${route}">${body}</main>
   ${sheet()}`;
 }
 
@@ -132,7 +132,7 @@ function gauge(b, phase) {
     .join('')}</ol></section>` : '';
 
   const pts = [{ at: p.start, rise: 0 }, ...p.ms];
-  const ch = `<section class="card chart"><h3>${T.chartTitle}</h3>${chart({ start: p.start, pts, pred, now: n, target, labels: { target: T.chartTarget, now: T.chartNow, aria: T.chartTitle } })}
+  const ch = `<section class="card chart"><h3>${T.chartTitle}</h3>${chart({ start: p.start, pts, pred, now: n, target, labels: { target: T.chartTarget, now: T.chartNow, aria: T.chartTitle }, narrow: window.innerWidth < 600 })}
     <ul class="mlist">${p.ms.slice().reverse().map((m) => `<li><span>${when(m.at)}</span><span>${m.h.toFixed(1)} ${T.cm}</span><span>${fmtT(m.temp)}</span><b>${m.rise}%</b></li>`).join('') || `<li class="none">${T.noMeasureYet}</li>`}</ul></section>`;
 
   return `${phaseBar(b)}
