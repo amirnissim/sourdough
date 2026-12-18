@@ -298,3 +298,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px s
   .log .nx::before { content: 'הבא: '; color: var(--muted); }
   .log th, .log td { padding-inline: 4px; }
 }
+
+.forecast.ready.over { background: var(--warm-soft); }
+.forecast.ready.over .f-kicker { color: var(--warm-ink); }
+.abandon { text-align: center; margin-top: 18px; }

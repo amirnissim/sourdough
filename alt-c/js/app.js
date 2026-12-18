@@ -62,7 +62,7 @@ function shell(body, route) {
       <a href="#/how" class="${route === 'how' ? 'on' : ''}">${T.navHow}</a>
     </nav>
   </header>
-  <main class="main route-${route}">${body}</main>
+  <main class="main route-${route}">${body}${route === 'gauge' && S.active && location.hash !== '#/new' ? `<p class="abandon"><button class="link quiet" data-act="abandon">${T.abandon}</button></p>` : ''}</main>
   ${sheet()}`;
 }
 
@@ -105,10 +105,11 @@ function gauge(b, phase) {
   }
 
   let state;
+  const over = !isS && rise >= target + 15;
   if (pred.reached) {
-    state = `<div class="forecast ready">
-      <div class="f-kicker">${isS ? T.readyStarter : T.readyDough}</div>
-      <p>${isS ? T.readyStarterBody : T.readyDoughBody}</p>
+    state = `<div class="forecast ready${over ? ' over' : ''}">
+      <div class="f-kicker">${isS ? T.readyStarter : over ? T.overTitle : T.readyDough}</div>
+      <p>${isS ? T.readyStarterBody : over ? T.overBody : T.readyDoughBody}</p>
       <button class="primary big" data-act="${isS ? 'toMix' : 'toShape'}">${isS ? T.toMix : T.toShape}</button>
     </div>`;
   } else {
@@ -150,7 +151,7 @@ function gauge(b, phase) {
           <div class="meter" aria-hidden="true"><i style="width:${Math.min(100, (rise / target) * 100)}%"></i></div>
           <div class="tgt"><span class="tgt-l">${T.target}</span> <b>${isS ? `${T.targetStarter} · 100%` : `${target}%`}</b></div>
           ${isS ? '' : `<div class="tgt-sub">${T.targetFor(temp)}${p.nudge ? ` · <a class="nudge" href="#/log">${T.targetNudged(p.nudge)}</a>` : ''} · <a class="nudge" href="#/how">${T.whyTarget}</a></div>`}
-          ${pace ? `<div class="pace ${ratio < 1 ? 'slow' : 'fast'}">${pace}</div>` : ''}
+          ${pace && !pred.reached ? `<div class="pace ${ratio < 1 ? 'slow' : 'fast'}">${pace}</div>` : ''}
         </div>
       </div>
       ${state}
@@ -305,7 +306,7 @@ function doneScreen(b) {
 
 function logLine(b) {
   const last = b.bulk.ms[b.bulk.ms.length - 1];
-  return `${fmtT(last ? last.temp : b.bulk.temp)} · ${last ? last.rise : 0}% / ${b.bulk.target}% · ${T.resultShort[b.result.choice]}`;
+  return T.doneLine(fmtT(last ? last.temp : b.bulk.temp), last ? last.rise : 0, b.bulk.target, T.resultShort[b.result.choice]);
 }
 
 function emptyScreen() {
@@ -381,7 +382,7 @@ let M = null; // measure sheet state: { phase, h, temp }
 function sheet() {
   if (ui.confirm) {
     return `<div class="scrim" data-act="closeSheet"></div><div class="sheet small" role="dialog" aria-modal="true" aria-label="${esc(ui.confirm.text)}">
-      <p>${ui.confirm.text}</p><div class="row"><button class="primary" data-act="confirmYes">${T.done}</button><button class="secondary" data-act="closeSheet">${T.cancel}</button></div></div>`;
+      <p>${ui.confirm.text}</p><div class="row"><button class="primary" data-act="confirmYes">${ui.confirm.ok}</button><button class="secondary" data-act="closeSheet">${T.back}</button></div></div>`;
   }
   if (!M) return '';
   const b = S.active;
@@ -479,7 +480,7 @@ function go(path) { if (location.hash !== path) location.hash = path; else rende
 const actions = {
   plus15() { S.offset += 15 * MIN; commit(); },
   plus() { S.offset += HOUR; commit(); },
-  reset() { ui.confirm = { text: T.demoResetAsk, yes: () => { S = reset(); save(S); M = null; ui = { poke: null, result: null, confirm: null }; go('#/'); } }; render(); },
+  reset() { ui.confirm = { text: T.demoResetAsk, ok: T.demoReset, yes: () => { S = reset(); save(S); M = null; ui = { poke: null, result: null, confirm: null }; go('#/'); } }; render(); },
   confirmYes() { const f = ui.confirm.yes; ui.confirm = null; f(); },
   closeSheet() { M = null; ui.confirm = null; delete form.mh; delete form.mtemp; render(); },
   new() { S.justDone = null; save(S); go('#/new'); },
@@ -530,10 +531,11 @@ const actions = {
     if (S.active.phase === 'bulk') p.target = targetRise(last ? last.temp : p.temp, p.nudge || 0);
     commit();
   },
+  abandon() { ui.confirm = { text: T.abandonAsk, ok: T.undo, yes: () => { S.active = null; save(S); go('#/'); } }; render(); },
   introOk() { S.introSeen = true; commit(); },
   early() {
     const isS = S.active.phase === 'starter';
-    ui.confirm = { text: isS ? T.starterEarlyAsk : T.readyEarlyAsk, yes: () => (isS ? actions.toMix() : actions.toShape()) };
+    ui.confirm = { text: isS ? T.starterEarlyAsk : T.readyEarlyAsk, ok: isS ? T.toMix : T.toShape, yes: () => (isS ? actions.toMix() : actions.toShape()) };
     render();
   },
   toShape() { S.active.bulk.doneAt = NOW(); S.active.phase = 'shape'; commit(); window.scrollTo(0, 0); },

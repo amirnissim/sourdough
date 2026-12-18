@@ -41,6 +41,7 @@ export const T = {
   newPeakSub: 'ישר לערבוב הבצק.',
   newNudge: (n) => `היעד בלחם הזה ${n > 0 ? 'גבוה' : 'נמוך'} ב־${Math.abs(n)}% מהטבלה, לפי הלחם הקודם.`,
   cancel: 'ביטול',
+  back: 'חזרה',
 
   // Feeding
   feedTitle: 'האכלה',
@@ -76,6 +77,10 @@ export const T = {
   readyStarter: 'המחמצת בשיא',
   readyStarterBody: 'מערבבים את הבצק בשעה הקרובה.',
   toShape: 'לעיצוב',
+  overTitle: 'הבצק עבר את היעד',
+  overBody: 'מעצבים עכשיו. בלחם הבא מודדים לעיתים קרובות יותר לקראת היעד.',
+  abandon: 'ביטול הלחם',
+  abandonAsk: 'לבטל את הלחם הזה? המדידות שלו יימחקו.',
   toMix: 'לערבוב הבצק',
   starterTitle: 'המחמצת תופחת',
   bulkTitle: 'הבצק תופח',
@@ -187,6 +192,7 @@ export const T = {
   },
   resultSave: 'שמירה',
   doneTitle: 'בתיאבון!',
+  doneLine: (temp, rise, target, res) => `בצק ב־${temp}. תפח ${rise}%, היעד היה ${target}%. ${res}.`,
   nextBakeLine: (n) => (n === 0 ? 'הלחם הבא: יעד לפי הטבלה.' : `הלחם הבא: יעד ${n > 0 ? 'גבוה' : 'נמוך'} ב־${Math.abs(n)}% מהטבלה.`),
 
   // Log

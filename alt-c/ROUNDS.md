@@ -53,3 +53,27 @@ Built the main journey with sample data, the rise model (`js/model.js`, 11 node 
 - Jar up to 440 px tall on desktop.
 - Log on phones: five columns, with the next-bake change shown under the result.
 - Class clash fixed (`.muted.fine`).
+
+## Round 3
+
+**First-time baker**
+- I can't stop a bake. With the sample bake running there was no way to start my own; "לחם חדש" only appears when nothing is in progress. *(biggest)*
+- I forgot to measure for three hours and the dough went 15 points past the target. The screen said "ready to shape", the same as a dough right on target; it should tell me I'm late and what to do differently.
+- The finish line "22° · 85% / 77% · אוורירי" read backwards in RTL (the two percentages swap places).
+
+**Senior designer**
+- The "slower than expected" pill stayed on the ready screen, where it no longer means anything.
+- Confirmations all had "סיימתי" as the yes button, also for resetting the demo and abandoning a bake.
+
+**Senior engineer**
+- The journey test didn't cover abandoning a bake; added. 13 tests pass (11 model, 2 journey at phone and desktop size), no page errors, no horizontal overflow.
+
+**Changed**
+- "ביטול הלחם" under every in-progress screen, with a confirmation ("מחיקה" / "חזרה").
+- Past the target by 15 points or more: "הבצק עבר את היעד", in the warm colour, with "מעצבים עכשיו" and a lesson for next time.
+- Finish line written as a sentence: "בצק ב־22°. תפח 85%, היעד היה 77%. אוורירי."
+- Pace pill hidden once ready; each confirmation names its own action.
+
+## Round 4
+
+Walked the whole journey again at both sizes after round 3, critiquing the same three ways. What I noticed was small: the intro card on desktop runs the full width; the poke test pictures are simple drawings; the jar marker's knob can cover the target label when they meet. None blocks the journey or misleads the baker, so I stopped here. The larger gaps are listed in the README under "What it needs to become real".

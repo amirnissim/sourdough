@@ -93,6 +93,11 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['deskto
       await page.click('[data-act=mixDone]');
       assert.match(await page.textContent('.g-title'), /הבצק תופח/);
 
+      // A bake can be abandoned, after a confirmation.
+      await page.click('[data-act=abandon]');
+      await page.click('[data-act=confirmYes]');
+      assert.match(await page.textContent('h1'), /אין לחם בתהליך/);
+
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.equal(overflow, 0, 'no horizontal overflow');
       assert.deepEqual(errors, []);
