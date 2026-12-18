@@ -94,6 +94,11 @@ export const T = {
   faster: (pct) => `הבצק מהיר מהצפוי ב־${pct}%.`,
   onPace: 'הבצק בקצב הצפוי.',
 
+  // The rest of the bake, from the forecast
+  planTitle: 'המשך האפייה',
+  planRows: { mix: 'ערבוב', shape: 'עיצוב', oven: 'תנור', bread: 'לחם לפרוסה' },
+  planNote: 'הזמנים זזים עם כל מדידה. המקרר גמיש: 8–16 שעות, כך שהתנור אינו נופל בלילה.',
+
   // Measure sheet
   measureTitle: 'מדידה',
   measureHelp: 'מזיזים את הסימון לגובה הבצק בצנצנת.',

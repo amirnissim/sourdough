@@ -156,7 +156,7 @@ function gauge(b, phase) {
       ${state}
       ${pred.reached ? '' : `<button class="link quiet" data-act="early">${T.readyEarly}</button>`}
     </div>
-    <div class="gauge-side">${folds}${ch}</div>
+    <div class="gauge-side">${pred.reached ? '' : planCard(b, phase, pred)}${folds}${ch}</div>
   </section>`;
 }
 
@@ -167,6 +167,36 @@ function intro() {
     <ol>${T.introSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
     <div class="row start"><button class="primary" data-act="introOk">${T.introOk}</button><a class="link" href="#/how">${T.introMore}</a></div>
   </section>`;
+}
+
+// The rest of the bake falls out of the forecast: shape when bulk ends, 8–16 hours in the fridge,
+// about an hour of oven, two hours of cooling before slicing.
+function planCard(b, phase, pred) {
+  let shapeA = pred.early, shapeZ = pred.late;
+  const rows = [];
+  if (phase === 'starter') {
+    rows.push(['mix', pred.early, pred.late]);
+    // Bulk from the prior alone, at the kitchen temperature plus one degree.
+    const t = (b.starter.temp || 21) + 1;
+    const bp = predict({ phase: 'bulk', tempC: t, start: pred.eta, measurements: [], target: targetRise(t, S.nudge || 0) });
+    shapeA = bp.early; shapeZ = bp.late;
+  }
+  rows.push(['shape', shapeA, shapeZ]);
+  // The fridge absorbs the night: the oven window starts no earlier than 07:00.
+  let ovenA = shapeA + 8 * HOUR;
+  const ovenZ = shapeZ + 16 * HOUR;
+  const hA = new Date(ovenA).getHours();
+  if (hA >= 23 || hA < 7) {
+    const d = new Date(ovenA);
+    if (hA >= 23) d.setDate(d.getDate() + 1);
+    d.setHours(7, 0, 0, 0);
+    ovenA = Math.min(d.getTime(), ovenZ);
+  }
+  rows.push(['oven', ovenA, ovenZ]);
+  rows.push(['bread', ovenA + 3 * HOUR, null]);
+  return `<section class="card plan"><h3>${T.planTitle}</h3><ol>${rows
+    .map(([k, a, z]) => `<li class="${k}"><span class="pl">${T.planRows[k]}</span><span class="pv">${z ? range(a, z) : when(a)}</span></li>`)
+    .join('')}</ol><p class="muted fine">${T.planNote}</p></section>`;
 }
 
 // ---------- other phases ----------
@@ -311,6 +341,7 @@ function logScreen() {
     const max = Math.max(120, b.bulk.target + 20, rise + 10);
     return `<div class="lbar" aria-hidden="true"><i style="width:${(rise / max) * 100}%"></i><u style="inset-inline-start:${(b.bulk.target / max) * 100}%"></u></div>`;
   };
+  const nx = (b) => (b.nextNudge ? `${b.nextNudge > 0 ? '+' : '−'}${Math.abs(b.nextNudge)}%` : '0');
   const tr = (b, live) => {
     const last = b.bulk.ms[b.bulk.ms.length - 1];
     return `<tr${live ? ' class="live"' : ''}>
@@ -318,15 +349,15 @@ function logScreen() {
       <td>${fmtT(last ? last.temp : b.bulk.temp)}</td>
       <td>${b.bulk.target}%</td>
       <td class="rise">${last ? last.rise : 0}%${bar(b)}</td>
-      <td>${live ? `<span class="tag live">${T.logInProgress}</span>` : T.resultShort[b.result.choice]}</td>
-      <td>${live ? '' : b.nextNudge ? `${b.nextNudge > 0 ? '+' : '−'}${Math.abs(b.nextNudge)}%` : '0'}</td>
+      <td>${live ? `<span class="tag live">${T.logInProgress}</span>` : `${T.resultShort[b.result.choice]}<span class="nx">${nx(b)}</span>`}</td>
+      <td class="next">${live ? '' : nx(b)}</td>
     </tr>`;
   };
   return `<section class="paper wide">
     <h1>${T.logTitle}</h1>
     <p>${T.logBody}</p>
     <p class="big-line">${T.nudgeNow(S.nudge)}</p>
-    ${rows.length || a ? `<div class="table-wrap"><table class="log"><thead><tr>${T.logCols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>
+    ${rows.length || a ? `<div class="table-wrap"><table class="log"><thead><tr>${T.logCols.map((c, i) => `<th${i === 5 ? ' class="next"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>
       ${a ? tr(a, true) : ''}${rows.map((b) => tr(b, false)).join('')}</tbody></table></div>` : `<p class="muted">${T.logEmpty}</p>`}
   </section>`;
 }

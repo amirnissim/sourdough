@@ -32,3 +32,24 @@ Built the main journey with sample data, the rise model (`js/model.js`, 11 node 
 - Stepper values live in a `form` map, cleared when the phase changes, so the minute refresh no longer resets them. Units render with `<bdi>`.
 - Due fold says "עכשיו"; empty "free until" cells are hidden; demo strip is one line on phones; jar column 46%.
 - `tests/e2e.test.mjs`: the whole journey at phone and desktop size in Playwright, failing on any page error or horizontal overflow. 13 tests pass (11 model, 2 journey).
+
+## Round 2
+
+**First-time baker**
+- The gauge tells me when the dough is ready, but not what that means for my evening and tomorrow. The promise was "planning falls out of the prediction", and on screen it doesn't. *(biggest)*
+- On the starter gauge I can't see how far away the bread is at all.
+
+**Senior designer**
+- On a wide screen the jar is under 300 px tall next to a 120 px number; the instrument should lead.
+- The log's six columns don't fit a phone; the last column ("הלחם הבא", the point of the log) scrolled out of view.
+- A note under the new plan card picked up the dark pill style of `.small` buttons (class clash).
+
+**Senior engineer**
+- The first version of the plan put the oven window at 01:47 at night. The fridge is the buffer (8–16 hours), so the window has to skip the night.
+- No new bugs from round 1; the journey test and the 11 model tests still pass.
+
+**Changed**
+- A "המשך האפייה" card on the gauge: ערבוב (starter phase only), עיצוב, תנור and לחם לפרוסה, each as a window derived from the current forecast, moving with every measurement. In the starter phase the bulk part comes from the prior at kitchen temperature + 1°. The oven window starts no earlier than 07:00.
+- Jar up to 440 px tall on desktop.
+- Log on phones: five columns, with the next-bake change shown under the result.
+- Class clash fixed (`.muted.fine`).
