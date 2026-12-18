@@ -75,3 +75,15 @@ Changed:
 - The next-loaf card drops the change when the result above already shows it.
 - `tools/journey.mjs` also walks the starter path: not ready after one day of doubling, ready after
   two. Passes (12 checks), no page errors. Logic tests: 7 of 7 pass.
+
+## Round 4 (last)
+
+Walked the "late" case (sample bake, clock +1 hour) at 1440 px, re-ran the screenshots at both
+sizes, the journey script and the logic tests.
+
+Found only one thing, a wording bug: "הזזת ההמשך ב־שעה ו־15 דקות" (a prefix glued to a word). The
+late note and the log now read "דחיית ההמשך (שעה ו־15 דקות)" and "ההמשך נדחה: שעה ו־15 דקות, על
+חשבון המקרר". Nothing important left at this level, so the rounds stop here.
+
+Known and left as is: the sample bake is slid in time so its end-of-bulk check is due "now"; at the
+default clock that puts its (already done) final feeding at 04:55. It is labelled "נתוני דוגמה".

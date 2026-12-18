@@ -286,7 +286,7 @@ function logText(l) {
     return w('log.waited', { d: C.dur(l.mins * E.MIN), where });
   }
   if (l.key === 'log.reshape') return W['log.reshape'];
-  if (l.key === 'log.moved') return w('log.moved', { d: C.dur(l.mins * E.MIN) });
+  if (l.key === 'log.moved') return w('log.moved', { d: C.dur(l.mins * E.MIN), where: l.moved ? w('log.where.moved', { d: C.dur(l.moved * E.MIN) }) : W['log.where.absorbed'] });
   return '';
 }
 
@@ -620,7 +620,7 @@ document.addEventListener('click', (ev) => {
       const mins = Number(el.dataset.mins);
       const r = C.shiftFrom(b.steps, s.id, mins);
       b.steps = r.steps;
-      b.log.push({ at: now(), key: 'log.moved', mins });
+      b.log.push({ at: now(), key: 'log.moved', mins, absorbed: r.absorbed, moved: r.moved });
       commit(); break;
     }
     case 'db': { const [q, o] = val.split(':'); ui.db[q] = o; render(); if (Object.keys(C.DEBRIEF).every((k) => ui.db[k])) document.getElementById('result')?.scrollIntoView({ behavior: 'smooth' }); break; }
