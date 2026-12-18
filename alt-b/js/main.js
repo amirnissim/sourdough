@@ -13,8 +13,9 @@ const params = new URLSearchParams(location.search);
 const FAST = params.has('fast') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let st = load();
+let fresh = false;
 if (params.has('sample')) st = buildSample();
-if (params.has('new') || !st) { st = newState(); st.offset = 0; start(st, Date.now()); }
+if (params.has('new') || !st) { st = newState(); st.offset = 0; start(st, Date.now()); fresh = true; }
 const now = () => Date.now() + (st.offset || 0);
 // ?sample and ?new act once; a reload continues the conversation.
 if (params.has('sample') || params.has('new')) {
@@ -22,7 +23,8 @@ if (params.has('sample') || params.has('new')) {
   history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}`);
 }
 
-let shown = FAST ? st.thread.length : Math.min(st.thread.length, Math.max(0, st.thread.length - 0));
+// A new conversation types out Noa's first messages; an existing one opens as it was.
+let shown = FAST || !fresh ? st.thread.length : 0;
 let revealTimer = null;
 let lastShown = -1;
 

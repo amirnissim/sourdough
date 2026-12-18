@@ -30,7 +30,6 @@ const shots = {
   async check(size) {
     const p = await page(size, 'sample');
     await p.click('#skip'); await p.waitForTimeout(300);
-    console.log('quick', size, (await p.$eval('#quick', (e) => e.getBoundingClientRect().y + ' ' + e.innerHTML.length)));
     await p.screenshot({ path: `${out}/${size}-check.png` });
     return p;
   },

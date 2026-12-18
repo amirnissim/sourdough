@@ -51,3 +51,13 @@ Changed:
 - When a loaf asks for the opposite of the last bulk change, Noa goes half the way back (rounded to five minutes) and says so: "באמצע בין השניים". Test added (13 engine tests).
 - `?sample` and `?new` act once and are removed from the address; reload continues.
 - Panel text for the next bake; the flat-loaf drawing is centred.
+
+## Round 4 (stop)
+
+Used it without `?fast` (the real typing pauses), by keyboard, and re-shot every screen at both sizes for `alt-b/screenshots/`.
+
+Found:
+- **First-time baker (small):** a brand-new conversation appeared all at once; the typing pause only started after the first tap. Fixed: a new conversation now types out Noa's first messages; a saved one opens as it was.
+- Checked and fine: quick replies wait until Noa has finished "typing"; Tab reaches the replies in order; no page errors or overflow at 320, 390 and 1440 px; 13 engine tests pass.
+
+Nothing important left that the prototype itself can fix. What remains is structural and is listed in `README.md` under "What it needs to become real": messages that reach a locked phone, real photo reading, and texts Amir has approved.
