@@ -127,8 +127,7 @@ function q3() {
   if (!d.eatAt || d.eatAt <= t) d.eatAt = picks[0];
   const cards = picks.map((p) => {
     const pl = C.makePlan(d, n, change, p, t);
-    const home = C.stages(pl.steps).reduce((a, g) => a + (g.home ? 1 : 0), 0);
-    return choice('eat', p, `${E.fmtDay(p, t)} ${time(p)}`, `${w('plan.home', { n: homeCount(pl.steps) })}`, d.eatAt === p) + (home ? '' : '');
+    return choice('eat', p, `${E.fmtDay(p, t)} ${time(p)}`, w('q.eat.sub', { start: when(pl.steps[0].at), n: homeCount(pl.steps) }), d.eatAt === p);
   });
   // Another time: a day and an hour.
   const days = Array.from({ length: 10 }, (_, i) => { const x = new Date(t); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + i + 1); return x.getTime(); });
@@ -234,7 +233,7 @@ function today() {
     <div class="col-main">
       ${b.sample ? `<p class="sample-note">${W['sample.badge']}</p>` : ''}
       ${card}
-      ${b.change ? `<section class="card slim">${changeNote(b.change)}</section>` : ''}
+      ${b.change && !(sd.next && (sd.phase === 'now' || ui.peek === sd.next.id) && (b.change.step === sd.next.id || b.change.step === sd.next.type)) ? `<section class="card slim">${changeNote(b.change)}</section>` : ''}
       ${logCard(b)}
       ${pathCard()}
     </div>
@@ -285,22 +284,19 @@ function nowCard(b, sd) {
   const blocked = cp && (ask && (!picked || picked === cp.wait));
   const late = sd.late > 20 ? `<p class="late">${w('today.late', { d: C.dur(sd.late * E.MIN) })} <button class="link" data-act="move-rest" data-mins="${Math.ceil(sd.late / 15) * 15}">${w('today.moveRest', { d: C.dur(Math.ceil(sd.late / 15) * 15 * E.MIN) })}</button></p>` : '';
   const start = stepStart(s), done = stepDone(s);
+  const whyBox = `<div class="why-box">
+        <h3>${W['today.why']}</h3><p>${esc(stepWhy(s))}</p>
+        ${start ? `<h3>${W['today.startWhen']}</h3><p>${esc(start)}</p>` : ''}
+        ${done ? `<h3>${W['today.doneWhen']}</h3><p>${esc(done)}</p>` : ''}
+      </div>`;
   return `<section class="card now-card">
     <div class="now-top"><span class="tag now">${W['today.now']} · ${stage}</span><span class="small muted">${w('today.progress', { a: sd.doneCount + 1, b: sd.total })}</span></div>
     <h1>${esc(s.title)}</h1>
     <p class="when">${when(s.at)}</p>
     ${late}
     ${s.detail ? `<p class="detail">${esc(s.detail)}</p>` : ''}
-    <div class="now-body">
-      ${fig(A.stepArt(s), `${W['today.look']} · ${W['today.illus']}`)}
-      <div class="why-box">
-        <h3>${W['today.why']}</h3><p>${esc(stepWhy(s))}</p>
-        ${start ? `<h3>${W['today.startWhen']}</h3><p>${esc(start)}</p>` : ''}
-        ${done ? `<h3>${W['today.doneWhen']}</h3><p>${esc(done)}</p>` : ''}
-      </div>
-    </div>
-    ${tips(b, s)}
-    ${cpHtml}
+    ${cp ? `${cpHtml}${tips(b, s)}<details class="why-more"><summary>${W['today.whyMore']}</summary>${whyBox}</details>`
+      : `<div class="now-body">${fig(A.stepArt(s), `${W['today.look']} · ${W['today.illus']}`)}${whyBox}</div>${tips(b, s)}`}
     ${blocked ? '' : `<button class="btn primary big done-btn" data-act="done" data-id="${s.id}">${W['today.done']}</button>`}
   </section>`;
 }
@@ -323,7 +319,7 @@ function checkpoint(b, s, cp, picked) {
       reply += `<button class="btn primary" data-act="reshape">${W['log.reshape']}</button>`;
     }
   }
-  return `<div class="checkpoint"><h2>${W[`cp.q.${cp.key}`]}</h2><div class="choices three pics">${opts}</div>${reply}</div>`;
+  return `<div class="checkpoint"><span class="tag accent">${W['cp.tag']}</span><h2>${W[`cp.q.${cp.key}`]}</h2><div class="choices three pics">${opts}</div>${reply}</div>`;
 }
 
 function waitCard(b, sd) {
@@ -341,10 +337,21 @@ function waitCard(b, sd) {
       <h2>${esc(s.title)}</h2>
       <p class="when">${when(s.at)}</p>
       ${s.detail ? `<p class="detail small">${esc(s.detail)}</p>` : ''}
+      <p class="small">${esc(stepWhy(s))}</p>
       <button class="link" data-act="peek" data-id="${s.id}">${W['today.early']}</button>
     </div>
+    ${sd.doneCount === 0 ? prepBox(b) : ''}
     ${wt ? `<div class="meanwhile"><div><h3>${W['today.meanwhile']}: ${esc(wt.title)}</h3><p>${esc(waitText)}</p></div>${fig(waitArt)}</div>` : ''}
   </section>`;
+}
+
+// Before the first step: what to have at home.
+function prepBox(b) {
+  const r = C.makePlan(b.profile, b.n, b.change, b.eatAt, b.createdAt).recipe;
+  const g = (k) => r.rows.find((x) => x.key === k);
+  const need = [g('white'), g('whole'), g('salt')].map((x) => `${esc(x.name)}: ${x.grams} גרם`);
+  return `<div class="prep"><h3>${W['prep.title']}</h3>
+    <ul>${[...need, W['prep.jar'], W['prep.box'], W['prep.basket'], W['prep.pot']].map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
 }
 
 // No bake in progress: the next loaf, with its one change.

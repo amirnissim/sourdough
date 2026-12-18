@@ -261,6 +261,16 @@ export function sampleState(now = Date.now()) {
   // Keep "now" at the end-of-bulk check: slide the whole bake back by the 30 minutes.
   steps = shiftAll(r.steps, -30 * MIN);
   for (const s of steps.filter(isTask)) { if (s.at < now - 10 * MIN && !done2[s.id]) done2[s.id] = s.at + 5 * MIN; }
+  // Sliding the bake put the oven at an odd hour: the fridge ends at 08:30 the next morning instead.
+  const fw = steps.find((s) => s.id === 'fridgeWait');
+  const morning = new Date(fw.at); morning.setDate(morning.getDate() + 1); morning.setHours(8, 30, 0, 0);
+  const len = (morning.getTime() - fw.at) / MIN;
+  if (len >= E.FRIDGE_MIN && len <= E.fridgeMax()) {
+    const d = morning.getTime() - fw.until;
+    fw.until += d;
+    steps.forEach((s) => { if (s.at > fw.at) { s.at += d; if (s.until) s.until += d; } });
+    fw.title = fridgeTitle(fw);
+  }
   const peakAt = steps.find((s) => s.id === 'levain').at;
   const bake2 = {
     id: 'sample-2', n: 2, sample: true, profile, water: waterFor(profile, 2, change), change, eatAt: steps.find((s) => s.type === 'eat').at,

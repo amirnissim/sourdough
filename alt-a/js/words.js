@@ -39,6 +39,7 @@ export const W = {
   'q.eat': 'מתי רוצים לאכול?',
   'q.eat.note': 'התוכנית נבנית אחורה מהארוחה, כך שאף צעד אינו נופל בלילה.',
   'q.eat.other': 'מועד אחר',
+  'q.eat.sub': 'מתחילים {start} · {n} פעמים בבית',
   'q.eat.day': 'יום',
   'q.eat.time': 'שעה',
   'q.eat.night': 'במועד זה יש צעד בלילה: {steps}.',
@@ -100,6 +101,13 @@ export const W = {
   'today.focusTip': 'המיקוד של ככר זו',
   'today.plan.title': 'התוכנית',
   'today.log': 'מה השתנה',
+  'today.whyMore': 'למה, ואיך יודעים',
+  'cp.tag': 'בודקים יחד',
+  'prep.title': 'לפני שמתחילים, בבית יש',
+  'prep.jar': 'צנצנת למחמצת וגומייה לסימון',
+  'prep.box': 'קופסה שקופה עם מכסה לבצק',
+  'prep.basket': 'קערה עם מגבת מקומחת',
+  'prep.pot': 'סיר עם מכסה שנכנס לתנור',
 
   // Checkpoints
   'cp.q.peak': 'איך נראית המחמצת?',

@@ -227,3 +227,11 @@ main.narrow, main.q-screen, main.debrief, main.starter { max-width: 720px; }
   .choices.three { gap: 6px; }
   .detail { font-size: 17px; }
 }
+
+/* round 1 */
+.why-more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.why-more summary { cursor: pointer; color: var(--accent-ink); font-weight: 500; min-height: 32px; }
+.checkpoint .tag { margin-bottom: 6px; }
+.now-card > .checkpoint:first-of-type { margin-top: 10px; }
+.prep { margin-top: 16px; padding: 14px 16px; border-radius: 14px; border: 1px dashed var(--line); }
+.prep ul { margin: 6px 0 0; padding-inline-start: 20px; font-size: 15px; }

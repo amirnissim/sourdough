@@ -38,6 +38,7 @@ for (const [sz, opts] of Object.entries(sizes)) {
     await p.waitForSelector('#app header');
     try { await go(p); } catch (e) { errors++; console.log(`[${sz} ${name}] step failed: ${e.message.split('\n')[0]}`); }
     await p.waitForTimeout(250);
+    await p.addStyleTag({ content: '.top{position:static !important}' });
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (over > 0) console.log(`[${sz} ${name}] horizontal overflow ${over}px`);
     await p.screenshot({ path: `${out}/${sz}-${name}.png`, fullPage: true });
