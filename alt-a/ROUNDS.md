@@ -53,3 +53,25 @@ Changed:
 - A day strip on the plan and beside the bake: one bar per day, the night shaded, each step at home
   as a mark (green once done), the meal as a dot, a line for now, and "9 צעדים" per day.
 - On the phone the path moved below the plan while a bake is in progress.
+
+## Round 3
+
+Checked at 320 px too (no overflow, no page errors), and walked loaf 2 and the starter path.
+
+Found:
+- **First-time user:** before the bake starts, the waiting screen led with "עוד 18 שעות ו־35 דקות".
+  The useful fact is *when it starts*.
+- **First-time user (starter path):** right after "האכלתי" the screen asked "what do you see in the
+  jar?", which can't be known yet. The question belongs to the next day, about the last feeding.
+- **Designer:** after the debrief, the next-loaf screen showed the same change twice (in the result
+  and in the next-loaf card).
+- **Engineer:** the starter's "two days of doubling" rule wasn't exercised by anything; on a day with
+  a feeding but no answer yet it broke the streak.
+
+Changed:
+- Before the first step: "האפייה מתחילה / מחר 13:45", with the free time under it.
+- Starter path: each day first asks "מה קרה בצנצנת מאז ההאכלה הקודמת?" (from day 2), then
+  "האכלתי"; the streak skips today until it's answered.
+- The next-loaf card drops the change when the result above already shows it.
+- `tools/journey.mjs` also walks the starter path: not ready after one day of doubling, ready after
+  two. Passes (12 checks), no page errors. Logic tests: 7 of 7 pass.

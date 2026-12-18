@@ -62,6 +62,25 @@ await p.click('text=זו התוכנית');
 const st = await p.evaluate(() => JSON.parse(localStorage.getItem('coach-a.v1')));
 ok(st.bakes.length === 2 && st.bakes[1].change?.key === 'tension', 'loaf 2 stored with the change');
 if (shots) await p.screenshot({ path: `${shots}/journey-loaf2.png`, fullPage: true });
+// The starter path: no starter → daily feedings → ready after two days of doubling.
+const p2 = await ctx.newPage();
+await p2.evaluate(() => localStorage.clear()).catch(() => {});
+await p2.goto('http://localhost:8766/alt-a/');
+await p2.evaluate(() => { localStorage.clear(); location.reload(); });
+await p2.waitForSelector('text=מתחילים');
+await p2.click('text=מתחילים');
+await p2.click('text=עוד אין לי');
+await p2.click('text=המשך');
+await p2.click('[data-act=st-fed]');
+const day = async (seen) => {
+  await p2.click('[data-act=sim]'); await p2.click('[data-act=clock][data-mins="1440"]'); await p2.click('.sheet-back');
+  await p2.click(`.checkpoint >> text=${seen}`);
+  if (await p2.isVisible('[data-act=st-fed]')) await p2.click('[data-act=st-fed]');
+};
+await day('יש בועות'); await day('הכפילה את נפחה');
+ok(!(await p2.isVisible('text="המחמצת מוכנה"')), 'one day of doubling is not enough');
+await day('הכפילה את נפחה');
+ok(await p2.waitForSelector('text="המחמצת מוכנה"', { timeout: 3000 }).then(() => true, () => false), 'starter ready after two days of doubling');
 await b.close();
 log(errs.length ? `${errs.length} problems: ${errs.join(' | ')}` : 'journey passed, no page errors');
 process.exit(errs.length ? 1 : 0);

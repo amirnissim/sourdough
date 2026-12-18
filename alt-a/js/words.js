@@ -82,6 +82,7 @@ export const W = {
   'today.now': 'עכשיו',
   'today.next': 'הצעד הבא',
   'today.free': 'פנויים עד {time}',
+  'today.startsAt': 'האפייה מתחילה',
   'today.freeFor': 'עוד {d}',
   'today.meanwhile': 'בינתיים',
   'today.early': 'התחלתי מוקדם',
@@ -244,7 +245,7 @@ export const W = {
   'st.day': 'יום {n}',
   'st.today': 'היום, יום {n}',
   'st.fed': 'האכלתי',
-  'st.q': 'מה רואים בצנצנת?',
+  'st.q': 'מה קרה בצנצנת מאז ההאכלה הקודמת?',
   'st.a.none': 'אין שינוי',
   'st.a.bubbles': 'יש בועות',
   'st.a.doubled': 'הכפילה את נפחה',
@@ -252,7 +253,7 @@ export const W = {
   'st.readyNote': 'הכפילה את נפחה יומיים ברציפות. אפשר לתכנן את הלחם הראשון.',
   'st.toBread': 'לתוכנית הלחם',
   'st.wait': 'האכלה הבאה: מחר',
-  'st.progress': 'עוד {n} ימים של הכפלה עד שהיא מוכנה',
+  'st.progress': 'נדרשים עוד {n} ימים של הכפלה',
   'st.start': 'מתחילים היום',
 };
 

@@ -359,9 +359,11 @@ function waitCard(b, sd) {
   const freeUntil = s.at - 10 * E.MIN;
   const waitText = wt ? (T[`wait.${wt.id.replace(/\d+$/, '')}`] || '') : '';
   const waitArt = wt ? (wt.id.startsWith('bulk') ? A.tub({ rise: 0.45, top: 'dome', n: 8 }) : wt.id.startsWith('fridge') ? A.shaped({ state: 'taut' }) : A.jar({ level: 0.55, top: 'dome', n: 10, band: 0.3 })) : '';
+  const head = sd.doneCount === 0
+    ? `<p class="eyebrow">${W['today.startsAt']}</p><h1 class="free">${when(s.at)}</h1><p class="muted">${w('today.freeFor', { d: C.dur(freeUntil - t) })}</p>`
+    : `<p class="eyebrow">${w('today.free', { time: time(freeUntil) })}</p><h1 class="free">${w('today.freeFor', { d: C.dur(freeUntil - t) })}</h1>`;
   return `<section class="card now-card waiting">
-    <p class="eyebrow">${w('today.free', { time: time(freeUntil) })}</p>
-    <h1 class="free">${w('today.freeFor', { d: C.dur(freeUntil - t) })}</h1>
+    ${head}
     <div class="next-box">
       <span class="tag">${W['today.next']} · ${W[`stage.${C.stageKey(s)}`]}</span>
       <h2>${esc(s.title)}</h2>
@@ -397,7 +399,7 @@ function nextLoafScreen() {
         <p class="eyebrow">${W['today.noBake']}</p>
         <h1>${w('today.nextLoaf', { lesson: lesson.title })}</h1>
         <p><strong>${esc(lesson.skill)}</strong></p><p class="muted">${esc(lesson.tip)}</p>
-        ${change ? changeNote(change) : ''}
+        ${change && !last?.debrief ? changeNote(change) : ''}
         <a class="btn primary big" href="#/q/3" data-act="new-loaf">${W['today.plan']}</a>
       </section>
     </div>
@@ -488,7 +490,8 @@ function starterScreen() {
       <h2>${esc(T[`starter.day.${part}`])}</h2>
       <p class="detail">${esc(T[`starter.day.${part}.do`])}</p>
       <p><strong>${T['starter.expect']}</strong> ${esc(T[`starter.day.${part}.expect`])}</p>
-      ${todayLog ? `<div class="checkpoint"><h2>${W['st.q']}</h2><div class="choices three pics">${pics}</div></div><p class="small muted">${W['st.wait']} · ${w('st.progress', { n: Math.max(0, 2 - run) })}</p>`
+      ${n > 1 && !todayLog?.seen ? `<div class="checkpoint"><span class="tag accent">${W['cp.tag']}</span><h2>${W['st.q']}</h2><div class="choices three pics">${pics}</div></div>`
+        : todayLog?.fed ? `<p class="reply">${W['st.wait']}${n > 1 ? ` · ${w('st.progress', { n: Math.max(0, 2 - run) })}` : ''}</p>`
         : `<button class="btn primary big" data-act="st-fed">${W['st.fed']}</button>`}`;
   }
   return `<main class="starter"><section class="card"><p class="eyebrow">${W['path.starter']}</p><h1>${W['st.title']}</h1><p class="muted">${W['st.lead']}</p>
@@ -498,7 +501,11 @@ function starterScreen() {
 }
 function streak(log, n) {
   let c = 0;
-  for (let i = n; i >= 1; i--) { if (log[i]?.seen === 'doubled') c++; else if (i !== n || log[i]) break; }
+  for (let i = n; i >= 1; i--) {
+    if (log[i]?.seen === 'doubled') c++;
+    else if (i === n && !log[i]?.seen) continue; // today not answered yet
+    else break;
+  }
   return c;
 }
 
@@ -626,10 +633,10 @@ document.addEventListener('click', (ev) => {
     }
     case 'cancel': if (confirm('לבטל את האפייה?')) { st.bakes = st.bakes.filter((x) => x !== b); commit(); } break;
     case 'new-loaf': ui.draft = { ...st.profile }; break;
-    case 'st-fed': { const n = dayIndex(now()); st.starter.log[n] = { fed: now() }; commit(); break; }
+    case 'st-fed': { const n = dayIndex(now()); st.starter.log[n] = { ...(st.starter.log[n] || {}), fed: now() }; commit(); break; }
     case 'st-seen': {
       const n = dayIndex(now());
-      st.starter.log[n].seen = val;
+      st.starter.log[n] = { ...(st.starter.log[n] || {}), seen: val };
       if (streak(st.starter.log, n) >= 2) st.starter.ready = true;
       commit(); break;
     }
