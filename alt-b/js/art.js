@@ -69,8 +69,8 @@ function poke(state) {
 function crumb(type) {
   if (type === 'flat') {
     return svg(`
-      <path d="M6 70 Q8 50 60 46 Q112 50 114 70 Q114 80 104 80 H16 Q6 80 6 70 Z" fill="${CRUMB}" stroke="${CRUST}" stroke-width="4"/>
-      ${bubbles(5, 16, 16, 104, 54, 74, 0.8, 2.2, '#fff', '#C9A877')}
+      <path d="M6 54 Q8 34 60 30 Q112 34 114 54 Q114 64 104 64 H16 Q6 64 6 54 Z" fill="${CRUMB}" stroke="${CRUST}" stroke-width="4"/>
+      ${bubbles(5, 16, 16, 104, 38, 58, 0.8, 2.2, '#fff', '#C9A877')}
     `);
   }
   const outline = '<path d="M14 78 Q8 40 40 22 Q60 12 80 22 Q112 40 106 78 Q106 84 98 84 H22 Q14 84 14 78 Z" fill="' + CRUMB + '" stroke="' + CRUST + '" stroke-width="4"/>';

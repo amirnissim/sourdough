@@ -152,7 +152,7 @@ p { margin: 0; }
 .recipe td { padding: 3px 0; border-bottom: 1px solid var(--line); }
 .recipe .num { text-align: left; font-variant-numeric: tabular-nums; direction: rtl; }
 .debrief { border: 2px solid var(--crust); }
-.debrief-art { display: flex; gap: 8px; }
+.debrief-art { display: flex; gap: 8px; justify-content: center; }
 .debrief-art svg, .debrief-art img { width: 110px; height: 82px; object-fit: cover; border-radius: 10px; background: #fff; }
 .debrief-rows { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
 .debrief-rows dt { color: var(--muted); }

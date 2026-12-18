@@ -35,3 +35,19 @@ Changed:
 - Starter day 1 waits until 08:00 at night, and Noa says when she will start.
 - New "מחמצת" stage chip for the growing days; postponed steps round to five minutes.
 - Engine tests: 12, all passing.
+
+## Round 3
+
+Ran the sample to the end of bake 2 with the opposite result of bake 1 (dough over-risen, flat loaf), started bake 3, reloaded the page, and checked 320 px.
+
+Found:
+- **Senior baker / engineer (big):** the debrief swung back and forth. Bake 1 (tunnels) added 45 minutes of bulk; bake 2 (over-risen, flat) took the same 45 away, so bake 3 would repeat bake 1. A mentor narrows in; the rules only reacted to the last loaf.
+- **Engineer:** reloading a `?sample` or `?new` link threw the conversation away and rebuilt it, so the link given to Amir would lose progress on every refresh.
+- **First-time baker:** after a finished bake the side panel said "the plan appears after Noa's four questions", which is wrong for a returning baker.
+- **Designer:** the "flat loaf" drawing sat at the bottom of its frame, leaving a gap in the debrief card.
+- Checked and fine: no horizontal overflow at 320 px, no page errors, the conversation and simulated clock survive a reload.
+
+Changed:
+- When a loaf asks for the opposite of the last bulk change, Noa goes half the way back (rounded to five minutes) and says so: "באמצע בין השניים". Test added (13 engine tests).
+- `?sample` and `?new` act once and are removed from the address; reload continues.
+- Panel text for the next bake; the flat-loaf drawing is centred.

@@ -337,7 +337,20 @@ function debrief(st, now, crumb) {
   const p = st.profile;
   const d = diagnoseLoaf(b, crumb, p);
   if (d.change.water) p.water = (p.water || 70) + d.change.water;
-  if (d.change.bulkDelta) p.bulkDelta = Math.max(-90, Math.min(120, (p.bulkDelta || 0) + d.change.bulkDelta));
+  if (d.change.bulkDelta) {
+    // A mentor converges: when this loaf asks for the opposite of the last change, go half the way back.
+    const prev = p.lastBulk || 0;
+    let delta = d.change.bulkDelta;
+    if (prev && Math.sign(prev) !== Math.sign(delta)) {
+      delta = Math.sign(delta) * Math.max(15, Math.round(Math.abs(prev) / 2 / 5) * 5);
+      d.changeText = `בלחם הקודם הארכנו את התפיחה, והפעם היא הייתה ארוכה מדי. מקצרים ב־${delta === -15 ? '15' : -delta} דקות: באמצע בין השניים.`;
+      if (delta > 0) d.changeText = `בלחם הקודם קיצרנו את התפיחה, והפעם היא הייתה קצרה מדי. מאריכים ב־${delta} דקות: באמצע בין השניים.`;
+    }
+    p.bulkDelta = Math.max(-90, Math.min(120, (p.bulkDelta || 0) + delta));
+    p.lastBulk = delta;
+  } else {
+    p.lastBulk = 0;
+  }
   if (d.change.extraWake) p.extraWake = 1;
   p.focus = d.change.focus || null;
   const entry = { n: b.n, eat: b.eat, crumb, crumbLabel: CRUMB_LABEL[crumb], cause: d.cause, change: d.changeText, photos: b.photos.slice(), water: b.recipe.water, kitchen: b.kitchen };

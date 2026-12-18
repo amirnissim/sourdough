@@ -197,3 +197,20 @@ test('an early meal uses an overnight feeding at a higher ratio instead of a nig
   assert.equal(busy(p.anchors.F, 'home'), null);
   assert.equal(new Date(p.anchors.F).getMinutes() % 15, 0);
 });
+
+test('the debrief converges instead of swinging back and forth', async () => {
+  const { diagnoseLoaf } = await import('../js/chat.js');
+  const st = newState();
+  setup(st, T0, ['counter', 'mild', 'home']);
+  tap(st, T0, st.prompt.options[0].id);
+  tap(st, T0, 'ok');
+  let now = runBake(st, T0, { starter: ['peak'], rise: ['50'], poke: ['slow'], crumb: ['tunnel'] });
+  assert.equal(st.profile.bulkDelta, 45);
+  now += 24 * H;
+  tap(st, now, 'yes'); tap(st, now, 'week'); tap(st, now, 'mild');
+  tap(st, now, st.prompt.options[0].id); tap(st, now, 'ok');
+  runBake(st, now, { starter: ['peak'], rise: ['90'], poke: ['stays'], crumb: ['flat'] });
+  assert.equal(st.profile.bulkDelta, 45 - 25, 'half way back, rounded to five minutes');
+  assert.match(st.history[1].change, /באמצע/);
+  assert.ok(diagnoseLoaf);
+});

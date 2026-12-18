@@ -16,6 +16,11 @@ let st = load();
 if (params.has('sample')) st = buildSample();
 if (params.has('new') || !st) { st = newState(); st.offset = 0; start(st, Date.now()); }
 const now = () => Date.now() + (st.offset || 0);
+// ?sample and ?new act once; a reload continues the conversation.
+if (params.has('sample') || params.has('new')) {
+  params.delete('sample'); params.delete('new');
+  history.replaceState(null, '', `${location.pathname}${params.toString() ? `?${params}` : ''}`);
+}
 
 let shown = FAST ? st.thread.length : Math.min(st.thread.length, Math.max(0, st.thread.length - 0));
 let revealTimer = null;
@@ -328,7 +333,9 @@ function renderPanel() {
   } else if (st.grow && !st.grow.done) {
     html += `<section><h3>מגדלים מחמצת</h3><p>יום ${st.grow.day}. מוכנה אחרי שתי הכפלות ברצף, בדרך כלל בימים 7–14.</p></section>`;
   } else {
-    html += '<section><h3>עוד אין תוכנית</h3><p class="muted">התוכנית תופיע כאן אחרי ארבע השאלות של נועה.</p></section>';
+    html += st.history.length
+      ? '<section><h3>הלחם הבא</h3><p class="muted">התוכנית תופיע כאן אחרי שתבחרו מתי לאכול.</p></section>'
+      : '<section><h3>עוד אין תוכנית</h3><p class="muted">התוכנית תופיע כאן אחרי ארבע השאלות של נועה.</p></section>';
   }
   const pr = st.profile;
   const known = [
