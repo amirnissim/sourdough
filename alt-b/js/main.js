@@ -1,6 +1,6 @@
 // The page: renders the thread, the pinned card, the quick replies and the side panel from the state.
 import { newState, start, answer, tick, nextEvent, text, photo, currentStep, visits } from './chat.js';
-import { STAGES, CHECKS } from './content.js';
+import { STAGES, CHECKS, TOPICS } from './content.js';
 import { KITCHENS, H, MIN } from './plan.js';
 import { art, AVATAR } from './art.js';
 import { when, hm, day, dur, until, hours, DAYS } from './fmt.js';
@@ -19,6 +19,7 @@ const now = () => Date.now() + (st.offset || 0);
 
 let shown = FAST ? st.thread.length : Math.min(st.thread.length, Math.max(0, st.thread.length - 0));
 let revealTimer = null;
+let lastShown = -1;
 
 $('avatar').innerHTML = AVATAR;
 
@@ -79,11 +80,16 @@ function render() {
   // Messages from the baker appear at once; Noa's appear one by one, with a short "typing" pause.
   if (FAST) shown = st.thread.length;
   while (shown < st.thread.length && st.thread[shown].from !== 'noa') shown++;
+  const el = $('thread');
+  const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 80 || shown !== lastShown || revealing();
   renderThread();
   renderPinned();
   renderQuick();
   renderPanel();
   renderSim();
+  // Scroll after the dock has its final height, so the newest message is never hidden behind the replies.
+  if (stick) el.scrollTop = el.scrollHeight;
+  lastShown = shown;
   if (revealing() && !revealTimer) {
     revealTimer = setTimeout(() => { revealTimer = null; shown++; render(); }, 650);
   }
@@ -138,7 +144,7 @@ function planCard(m) {
   const v = visits(m.steps).filter((x) => x.stage !== 'eat');
   const rows = v.map((x) => `
     <li class="${x.flex ? 'flex' : 'fixed'}">
-      <span class="v-name">${esc(x.name)}</span>
+      <span class="v-name">${esc(x.name)}<small>${esc(PURPOSE[x.stage])}</small></span>
       <span class="v-when">${esc(when(x.from, m.at))}</span>
       <span class="v-span">${esc(spanText(x))}</span>
     </li>`).join('');
@@ -150,6 +156,11 @@ function planCard(m) {
     <p>בבית ${v.length} פעמים. ${away}</p>
     <p class="muted">הבצק נח במקרר ${esc(hours(m.fridge))}: זה החלק הגמיש. מקווקו: אפשר להזיז בשעה־שעתיים.</p>`;
 }
+
+const PURPOSE = {
+  refresh: 'מעירים את המחמצת', feed: 'מחמצת לבצק', dough: 'ערבוב וקיפולים',
+  shape: 'עיצוב ולמקרר', oven: 'אופים', eat: '',
+};
 
 function spanText(x) {
   if (x.stage === 'refresh' || x.stage === 'feed') return '5 דקות';
@@ -185,10 +196,8 @@ function debriefCard(m) {
     </dl>`;
 }
 
-let lastRenderedDay = null;
 function renderThread() {
   const el = $('thread');
-  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   let html = '';
   let prevFrom = null;
   let prevDay = null;
@@ -205,11 +214,7 @@ function renderThread() {
   }
   if (revealing()) html += `<div class="row noa"><span class="avatar sm">${AVATAR}</span><div class="bubble noa typing" aria-label="נועה כותבת"><i></i><i></i><i></i></div></div>`;
   el.innerHTML = html;
-  if (atBottom || revealing() || shown !== lastShown) el.scrollTop = el.scrollHeight;
-  lastShown = shown;
-  lastRenderedDay = prevDay;
 }
-let lastShown = -1;
 
 function dayTitle(t) {
   const d = new Date(t);
@@ -253,7 +258,15 @@ function renderPinned() {
 function renderQuick() {
   const el = $('quick');
   const p = st.prompt;
-  if (!p || revealing()) { el.innerHTML = ''; el.className = 'quick'; return; }
+  if (revealing()) { el.innerHTML = ''; el.className = 'quick'; return; }
+  if (!p) {
+    // Nothing to answer: offer the questions Noa knows, so typing is discoverable.
+    el.innerHTML = st.bake || st.grow
+      ? `<div class="topics"><span class="topics-k">שאלה לנועה?</span>${TOPICS.slice(0, 4).map((t) => `<button type="button" class="pill small" data-topic="${esc(t)}">${esc(t)}</button>`).join('')}</div>`
+      : '';
+    el.className = 'quick';
+    return;
+  }
   const big = p.options.filter((o) => o.art);
   const small = p.options.filter((o) => !o.art);
   let html = '';
@@ -341,6 +354,10 @@ function renderPanel() {
 $('quick').addEventListener('click', (e) => {
   const b = e.target.closest('[data-id]');
   if (b) onQuick(b.dataset.id);
+});
+$('quick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-topic]');
+  if (b) { text(st, now(), b.dataset.topic); commit(); }
 });
 $('thread').addEventListener('click', (e) => {
   const b = e.target.closest('[data-topic]');
