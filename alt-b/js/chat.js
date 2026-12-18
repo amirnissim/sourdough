@@ -164,7 +164,7 @@ export function nextEvent(st) {
     const s = currentStep(st);
     if (s) return { at: s.at, title: s.title, stage: s.stage };
   }
-  if (st.grow && !st.grow.done && !st.grow.awaiting) return { at: st.grow.next, title: `מחמצת, יום ${st.grow.day}`, stage: 'refresh' };
+  if (st.grow && !st.grow.done && !st.grow.awaiting) return { at: st.grow.next, title: `מחמצת, יום ${st.grow.day}`, stage: 'grow' };
   return null;
 }
 
@@ -195,6 +195,10 @@ function stepDone(st, now, s) {
 function explainDelay(st, now, r) {
   const b = st.bake;
   const lines = [];
+  if (r.foldsOnly) {
+    lines.push(`בדיקת הבצק נשארת ${when(b.steps[stepIdx(b, 'rise')].at, now)}: הבצק תופח גם בלי הקיפולים.`);
+    return lines;
+  }
   if (r.eatMoved) lines.push(`שעת האכילה זזה ל־${when(b.eat, now)}.`);
   else if (b.steps[b.cursor].stage !== 'oven' && b.steps[b.cursor].stage !== 'eat') lines.push(`הזמן נלקח מהמקרר: הבצק יהיה בו ${hours(b.fridge)}. שעת האכילה לא משתנה.`);
   return lines;
@@ -204,7 +208,7 @@ function postpone(st, now, s, ms, lead) {
   const b = st.bake;
   const idx = stepIdx(b, s.id);
   // A step that was due earlier is postponed from now, not from its old time.
-  const target = Math.ceil((Math.max(now, s.at) + ms) / (5 * MIN)) * 5 * MIN;
+  const target = Math.round((Math.max(now, s.at) + ms) / (5 * MIN)) * 5 * MIN;
   const shift = target - s.at;
   const r = delay(b, idx, shift, st.profile.away);
   s.status = 'pending';
@@ -361,7 +365,12 @@ function nextBake(st, now) {
 // ---- growing a starter from scratch ----------------------------------------------------------
 
 function startGrow(st, now) {
-  st.grow = { day: 1, next: now, doubles: 0, awaiting: null, done: false, started: now };
+  // Day 1 starts now, unless it is night: then at 08:00.
+  const h = new Date(now).getHours();
+  const first = new Date(now);
+  if (h >= 23) first.setDate(first.getDate() + 1);
+  if (h >= 23 || h < 7) first.setHours(8, 0, 0, 0);
+  st.grow = { day: 1, next: first.getTime(), doubles: 0, awaiting: null, done: false, started: now };
   st.phase = 'grow';
   say(st, now, [
     'מגדלים מחמצת בשבוע עד שבועיים, כמה דקות ביום. אכתוב לכם כל ערב.',
@@ -373,13 +382,13 @@ function sendGrow(st) {
   const g = st.grow;
   g.awaiting = true;
   if (g.day === 1) {
-    push(st, g.next, { from: 'noa', kind: 'step', stage: 'refresh', title: 'מחמצת, יום 1', lines: [
+    push(st, g.next, { from: 'noa', kind: 'step', stage: 'grow', title: 'מחמצת, יום 1', lines: [
       'בצנצנת נקייה מערבבים 50 גרם קמח מלא ו־50 גרם מים פושרים.',
       'מכסים בחופשיות ומשאירים במקום חמים, 24°–26° אם אפשר.',
     ] });
     return ask(st, 'growDay1', [opt('done', 'סיימתי')]);
   }
-  push(st, g.next, { from: 'noa', kind: 'step', stage: 'refresh', title: `מחמצת, יום ${g.day}`, lines: ['מה רואים בצנצנת מאז האתמול?'] });
+  push(st, g.next, { from: 'noa', kind: 'step', stage: 'grow', title: `מחמצת, יום ${g.day}`, lines: ['מה רואים בצנצנת מאז האתמול?'] });
   ask(st, 'grow', CHECKS.grow.map((c) => opt(c.id, c.label, { art: c.art })), { photo: true, grid: true });
 }
 
@@ -462,7 +471,13 @@ export function answer(st, now, id) {
   }
   if (key === 'noStarter') {
     me(st, now, label);
-    if (id === 'grow') { startGrow(st, now); st.prompt = null; return tick(st, now); }
+    if (id === 'grow') {
+      startGrow(st, now);
+      st.prompt = null;
+      tick(st, now);
+      if (!st.grow.awaiting) say(st, now, `נתחיל ${when(st.grow.next, now)}.`);
+      return;
+    }
     say(st, now, 'מבקשים כ־2 כפות מחמצת פעילה, שהואכלה ביממה האחרונה. כשתהיה אצלכם, לחצו כאן.');
     return ask(st, 'friendWait', [opt('have', 'יש לי מחמצת')]);
   }

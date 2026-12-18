@@ -21,6 +21,7 @@ export const PREHEAT = 45 * MIN;
 export const DOUGH_SPAN = 160 * MIN; // mixing to the end of the last fold
 export const SHAPE_SPAN = 40 * MIN; // pre-shape, rest, shape, into the fridge
 export const WAKE_GAP = 12 * H;
+export const SLOW = 1.8; // a 1:5:5 final feeding peaks about 1.8 times later than 1:2.5:2.5
 
 export const FLOUR = 350;
 export const WATER_MIN = 68;
@@ -85,7 +86,10 @@ export function planFor({ eat, kitchen = 'mild', wakes = 1, away = 'home', now =
       const fridge = O - (B + SHAPE_SPAN);
       if (!free(M, M + DOUGH_SPAN, away) || !free(B, B + SHAPE_SPAN, away)) continue;
       // The starter holds its peak for an hour or two, so the final feeding may come up to 2 hours early.
-      const F = slotNear(M - k.peak, range(0, -2 * H, -30 * MIN), away);
+      let F = slotNear(M - k.peak, range(0, -2 * H, -30 * MIN), away);
+      // Otherwise an overnight feeding at a higher ratio (1:5:5), which takes about 1.8 times as long to peak.
+      const slow = F == null;
+      if (slow) F = slotNear(Math.round((M - k.peak * SLOW) / (15 * MIN)) * 15 * MIN, byDistance(range(-90 * MIN, 90 * MIN, 30 * MIN)), away);
       if (F == null) continue;
       const wakeTimes = [];
       let prev = F;
@@ -100,9 +104,9 @@ export function planFor({ eat, kitchen = 'mild', wakes = 1, away = 'home', now =
       const first = wakeTimes[0] ?? F;
       if (first < now) { why = 'soon'; continue; }
       // Score: a fridge near 14 hours, a loaf eaten fresh, and fewer hours of waiting overall.
-      const score = Math.abs(fridge - FRIDGE.ideal) / H + (eat - O - COOL - BAKE) / H * 0.6;
+      const score = Math.abs(fridge - FRIDGE.ideal) / H + (eat - O - COOL - BAKE) / H * 0.6 + (slow ? 1.5 : 0);
       if (!best || score < best.score) {
-        best = { ok: true, score, fridge, anchors: { wakes: wakeTimes, F, M, B, O, eat }, bulk };
+        best = { ok: true, score, fridge, anchors: { wakes: wakeTimes, F, M, B, O, eat, slow }, bulk };
       }
     }
     if (best && best.score < 1) break;
@@ -175,6 +179,15 @@ export function delay(bake, idx, ms, away) {
   const fridgeIdx = steps.findIndex((s) => s.id === 'shape');
   const ovenIdx = steps.findIndex((s) => s.stage === 'oven');
   const oldEat = bake.eat;
+  const mixIdx = steps.findIndex((x) => x.id === 'mix');
+  if (steps[idx].stage === 'dough' && idx > mixIdx) {
+    // After mixing the dough ferments whatever the baker does: a late fold moves the folds, not the end of bulk.
+    const riseAt = steps.find((x) => x.id === 'rise').at;
+    for (let i = idx; i < steps.length && steps[i].stage === 'dough'; i++) {
+      steps[i].at = Math.min(steps[i].at + ms, riseAt - 30 * MIN);
+    }
+    return { fridge: bake.fridge, eatMoved: 0, foldsOnly: true };
+  }
   if (idx <= fridgeIdx) {
     for (let i = idx; i <= fridgeIdx; i++) steps[i].at += ms;
     const fridgeIn = steps[fridgeIdx].at + 10 * MIN;

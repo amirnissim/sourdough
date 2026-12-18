@@ -105,7 +105,7 @@ test('messages are in time order and checkpoints never mark steps on their own',
   assert.equal(st.profile.water, 72);
 });
 
-test('a late step takes its time out of the fridge, not out of eating', () => {
+test('a late step before mixing comes out of the fridge; a late fold moves only the folds', () => {
   const st = newState();
   setup(st, T0, ['counter', 'mild', 'home']);
   tap(st, T0, st.prompt.options[0].id);
@@ -120,10 +120,22 @@ test('a late step takes its time out of the fridge, not out of eating', () => {
     tap(st, now, st.prompt.options[0].id === 'done' ? 'done' : st.prompt.options[1].id);
   }
   const fridge = st.bake.fridge;
+  const rise = st.bake.steps.find((s) => s.id === 'rise').at;
   now = nextEvent(st).at; tick(st, now);
   tap(st, now, 'later'); tap(st, now, 'm60');
   assert.equal(st.bake.eat, eat);
-  assert.equal(st.bake.fridge, fridge - H);
+  assert.equal(st.bake.fridge, fridge, 'a late fold does not move the end of bulk');
+  assert.equal(st.bake.steps.find((s) => s.id === 'rise').at, rise);
+  // A late final feeding does: the time comes out of the fridge.
+  const st2 = newState();
+  setup(st2, T0, ['counter', 'mild', 'home']);
+  tap(st2, T0, st2.prompt.options[0].id);
+  tap(st2, T0, 'ok');
+  let t2 = nextEvent(st2).at; tick(st2, t2);
+  const f2 = st2.bake.fridge;
+  tap(st2, t2, 'later'); tap(st2, t2, 'm60');
+  assert.equal(st2.bake.fridge, f2 - H);
+  assert.equal(st2.bake.eat, st2.bake.steps[st2.bake.steps.length - 1].at);
 });
 
 test('the fold can be skipped when the baker is out', () => {
@@ -174,4 +186,14 @@ test('visits group steps into times at home', () => {
   tap(st, T0, st.prompt.options[0].id);
   const v = visits(st.draftEat.steps);
   assert.deepEqual(v.map((x) => x.key), ['wake1', 'wake2', 'feed', 'dough', 'shape', 'oven', 'eat']);
+});
+
+test('an early meal uses an overnight feeding at a higher ratio instead of a night alarm', () => {
+  const now = new Date(2026, 11, 24, 20, 0).getTime(); // Thursday 20:00
+  const eat = new Date(2026, 11, 26, 8, 0).getTime(); // Saturday 08:00
+  const p = planFor({ eat, kitchen: 'warm', wakes: 0, away: 'home', now });
+  assert.ok(p.ok);
+  assert.ok(p.anchors.slow);
+  assert.equal(busy(p.anchors.F, 'home'), null);
+  assert.equal(new Date(p.anchors.F).getMinutes() % 15, 0);
 });
