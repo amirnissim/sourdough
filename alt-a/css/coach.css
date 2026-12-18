@@ -235,3 +235,24 @@ main.narrow, main.q-screen, main.debrief, main.starter { max-width: 720px; }
 .now-card > .checkpoint:first-of-type { margin-top: 10px; }
 .prep { margin-top: 16px; padding: 14px 16px; border-radius: 14px; border: 1px dashed var(--line); }
 .prep ul { margin: 6px 0 0; padding-inline-start: 20px; font-size: 15px; }
+
+/* round 2: the plan as days */
+.daystrip { margin: 14px 0 4px; }
+.ds-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 58px; gap: 8px; align-items: center; margin: 5px 0; }
+.ds-day { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-n { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.ds-bar { position: relative; height: 22px; border-radius: 6px; background: #fff; border: 1px solid var(--line); overflow: hidden; }
+.ds-bar i { position: absolute; top: 0; bottom: 0; }
+.ds-bar .night { background: repeating-linear-gradient(135deg, #ece3d4 0 4px, #f4ede1 4px 8px); }
+.ds-bar .m { background: var(--accent); top: 3px; bottom: 3px; border-radius: 3px; min-width: 4px; }
+.ds-bar .m.done { background: var(--ok); }
+.ds-bar .eat { width: 10px; margin-inline-start: -5px; top: 3px; bottom: 3px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px #fff; }
+.ds-bar .nowline { width: 2px; background: var(--ink); }
+.ds-axis { margin-top: 0; }
+.ds-ticks { position: relative; height: 16px; font-size: 11px; color: var(--muted); }
+.ds-ticks span { position: absolute; transform: translateX(50%); }
+.ds-key { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.ds-key .k { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-inline-start: 6px; }
+.ds-key .k.m { background: var(--accent); }
+.ds-key .k.night { background: repeating-linear-gradient(135deg, #ece3d4 0 3px, #f4ede1 3px 6px); border: 1px solid var(--line); }
+.ds-key .k.eat { background: var(--ok); width: 10px; border-radius: 50%; }

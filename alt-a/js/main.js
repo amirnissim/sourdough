@@ -170,6 +170,7 @@ function planPreview() {
       <p class="eyebrow">${esc(lesson.title)}</p>
       <h1>${w('plan.eat', { when: when(d.eatAt) })}</h1>
       <p class="muted">${w('plan.home', { n: homeCount(pl.steps) })}</p>
+      ${dayStrip(pl.steps)}
       ${change ? changeNote(change) : ''}
       ${lesson.tip ? `<div class="focus"><span class="tag">${W['plan.focus']}</span> <strong>${esc(lesson.skill)}</strong><p>${esc(lesson.tip)}</p></div>` : ''}
       <div class="row">
@@ -187,6 +188,34 @@ function changeNote(change) {
   return `<div class="change"><span class="tag accent">${W['plan.change']}</span> <strong>${esc(change.title)}</strong><p>${esc(change.tip)}</p></div>`;
 }
 
+// The plan as days: when you're needed (dark marks) and when you're free, night shaded. Time runs
+// from right to left, as the text does.
+function dayStrip(steps, done = {}) {
+  const t = now();
+  const first = new Date(steps[0].at); first.setHours(0, 0, 0, 0);
+  const eat = steps.find((s) => s.type === 'eat');
+  const last = new Date(eat.at); last.setHours(0, 0, 0, 0);
+  const DAYMS = 24 * E.HOUR;
+  const pct = (ms, d0) => Math.max(0, Math.min(100, ((ms - d0) / DAYMS) * 100));
+  const rows = [];
+  for (let d0 = first.getTime(); d0 <= last.getTime(); d0 = new Date(new Date(d0).setDate(new Date(d0).getDate() + 1)).getTime()) {
+    const d1 = d0 + DAYMS;
+    const marks = steps.filter((s) => s.presence && s.at < d1 && s.at + (s.dur || 5) * E.MIN > d0).map((s) => {
+      const a = pct(s.at, d0), b = pct(s.at + Math.max(s.dur || 5, 15) * E.MIN, d0);
+      return `<i class="m ${done[s.id] ? 'done' : ''}" style="inset-inline-start:${a}%;width:${Math.max(b - a, 1.2)}%" title="${time(s.at)} ${esc(s.title)}"></i>`;
+    }).join('');
+    const eatMark = eat.at >= d0 && eat.at < d1 ? `<i class="eat" style="inset-inline-start:${pct(eat.at, d0)}%" title="${time(eat.at)}"></i>` : '';
+    const nowMark = t >= d0 && t < d1 ? `<i class="nowline" style="inset-inline-start:${pct(t, d0)}%"></i>` : '';
+    const homeN = steps.filter((s) => s.presence && s.at >= d0 && s.at < d1).length;
+    rows.push(`<div class="ds-row"><span class="ds-day">${E.fmtDay(d0 + 12 * E.HOUR, t)}</span>
+      <div class="ds-bar"><i class="night" style="inset-inline-start:0;width:${700 / 24}%"></i><i class="night" style="inset-inline-start:${2300 / 24}%;width:${100 / 24}%"></i>${marks}${eatMark}${nowMark}</div>
+      <span class="ds-n">${homeN ? w('ds.steps', { n: homeN }) : ''}</span></div>`);
+  }
+  return `<div class="daystrip" aria-hidden="true">${rows.join('')}
+    <div class="ds-row ds-axis"><span class="ds-day"></span><div class="ds-ticks">${[6, 12, 18].map((h) => `<span style="inset-inline-start:${h / 24 * 100}%">${String(h).padStart(2, '0')}:00</span>`).join('')}</div><span class="ds-n"></span></div>
+    <p class="ds-key small muted"><i class="k m"></i>${W['ds.home']} <i class="k night"></i>${W['ds.night']} <i class="k eat"></i>${W['ds.eat']}</p></div>`;
+}
+
 // The plan as five stages, each with one sentence and its steps.
 function timeline(bake, preview = false) {
   const t = now();
@@ -195,6 +224,7 @@ function timeline(bake, preview = false) {
   const groups = C.stages(bake.steps);
   return `<section class="card timeline" aria-label="${W['today.plan.title']}">
     <h2>${W['today.plan.title']}</h2>
+    ${preview ? '' : dayStrip(bake.steps, bake.done)}
     <ol class="stages">${groups.map((g) => {
       const tasks = g.steps.filter((s) => s.presence);
       const allDone = tasks.length && tasks.every((s) => bake.done[s.id]);
@@ -235,12 +265,12 @@ function today() {
       ${card}
       ${b.change && !(sd.next && (sd.phase === 'now' || ui.peek === sd.next.id) && (b.change.step === sd.next.id || b.change.step === sd.next.type)) ? `<section class="card slim">${changeNote(b.change)}</section>` : ''}
       ${logCard(b)}
-      ${pathCard()}
     </div>
     <aside class="col-side">
       <section class="card slim lesson"><p class="eyebrow">${esc(lesson.title)}</p><p><strong>${esc(lesson.skill)}</strong></p><p class="small">${esc(lesson.tip)}</p>
         <p class="small muted">${w('plan.eat', { when: when(sd.eat.at) })}</p></section>
       ${timeline(b)}
+      ${pathCard()}
       <button class="link danger small" data-act="cancel">${T['common.cancel'] || 'ביטול'} האפייה</button>
     </aside>
   </main>`;

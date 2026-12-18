@@ -72,6 +72,11 @@ export const W = {
   'stage.oven': 'תנור',
   'plan.steps': '{n} צעדים',
 
+  'ds.steps': '{n} צעדים',
+  'ds.home': 'בבית',
+  'ds.night': 'לילה',
+  'ds.eat': 'ארוחה',
+
   // Today
   'today.title': 'היום',
   'today.now': 'עכשיו',
